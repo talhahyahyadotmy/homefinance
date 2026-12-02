@@ -12,7 +12,7 @@ export default async function Dashboard() {
   const supabase = await createClient();
   const { data: { user }, error } = await supabase.auth.getUser();
   if (error || !user || user.app_metadata.provider !== "google") redirect("/?error=session");
-  const { data: membership, error: memberError } = await supabase.from("household_members").select("household_id,role").eq("user_id", user.id).eq("active", true).maybeSingle();
+  const { data: membership, error: memberError } = await supabase.from("household_members").select("household_id,role,households!inner(is_uat)").eq("user_id", user.id).eq("active", true).eq("households.is_uat",false).maybeSingle();
   if (memberError || !membership) redirect("/?error=access");
   const [profile, household, categories, commitments, balances] = await Promise.all([
     supabase.from("profiles").select("display_name").eq("user_id", user.id).maybeSingle(),
@@ -35,6 +35,7 @@ export default async function Dashboard() {
     <section className="rounded-2xl border border-blue-100 bg-blue-50 p-5"><p className="text-sm font-semibold text-blue-800">LIVE · Household database</p><h3 className="mt-2 text-sm text-slate-700">Baki semua komitmen direkodkan (termasuk anggaran)</h3><p className="mt-2 text-3xl font-bold text-blue-800">{failed ? "—" : formatted}</p><p className="mt-2 text-xs text-slate-600">Bukan baki bank. Data sebenar belum diimport. Jika jumlah tidak tersedia, data mungkin belum lengkap.</p></section>
     {failed ? <p role="alert" className="mt-5 rounded-xl bg-white p-4 text-sm text-red-700">Data belum dapat dimuatkan. Sila cuba semula.</p> : <div className="mt-5 grid grid-cols-2 gap-3">{cards.map(c=><div key={c.label} className="rounded-2xl border border-slate-200 bg-white p-5"><p className="text-sm text-slate-600">{c.label}</p><p className="mt-2 text-3xl font-bold">{c.value ?? "—"}</p></div>)}</div>}
     <p className="mt-6 text-sm text-slate-600">Financial entry dikunci sehingga UAT dan backup/restore selesai. Jangan masukkan data kewangan sebenar.</p>
+    <section className="mt-6 rounded-2xl border border-amber-200 bg-white p-5"><h3 className="font-bold">UAT-003 · Database Bills</h3><p className="mt-2 text-sm text-slate-600">Ruang ujian berasingan. Bayaran simulasi kekal selepas refresh tanpa mengubah household sebenar.</p><a href="/dashboard/uat" className="mt-4 inline-block rounded-xl bg-[#2563EB] px-4 py-3 text-sm font-semibold text-white">Open database sandbox</a></section>
     <BillsDemo/>
   </main>;
 }
