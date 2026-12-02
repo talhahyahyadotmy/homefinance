@@ -1,4 +1,4 @@
-import BillsDemo from "./bills-demo";
+import LegacyDemo from "./legacy-demo";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient, appOrigin } from "../../lib/supabase/server";
@@ -42,6 +42,6 @@ export default async function Dashboard() {
     <section className="mt-6 zaimu-card p-5"><h3 className="font-bold">Shopping &amp; Price History</h3><p className="mt-2 text-sm text-slate-600">Shared shopping lists, actual prices and one confirmed expense per list.</p><Link href="/dashboard/shopping" prefetch={false} className="zaimu-action mt-4 text-sm">Open shopping sandbox</Link></section>
     <section className="mt-6 zaimu-card p-5"><h3 className="font-bold">Financial Calendar</h3><p className="mt-2 text-sm text-slate-600">Upcoming bills, service, renewals and shopping with known forecast amounts.</p><Link href="/dashboard/calendar" prefetch={false} className="zaimu-action mt-4 text-sm">Open calendar sandbox</Link></section>
     <section className="mt-6 zaimu-card p-5"><h3 className="font-bold">Reports &amp; Family Contribution</h3><p className="mt-2 text-sm text-slate-600">Cash flow, actual funding, principal and interest, category reports and CSV/JSON export.</p><Link href="/dashboard/reports" prefetch={false} className="zaimu-action mt-4 text-sm">Open reports sandbox</Link></section>
-    <details className="zaimu-card mt-6 p-5"><summary className="cursor-pointer font-semibold">Legacy bills demo (internal testing)</summary><BillsDemo/></details>
+    <LegacyDemo/>
   </main>;
 }
