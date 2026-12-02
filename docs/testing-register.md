@@ -18,7 +18,7 @@ Baseline 3 December 2026 MYT. This register distinguishes previous user tests, i
 | Snapshot | DB rollback checks passed | Sandbox/admin and private exclusions; partial only |
 | Manual transactions | DB rollback checks passed | Create, exact retry, edit revision, funding total, delete/restore, debt overrestore, audit and outsider isolation; commit 15de615625a3e3ed58de9e97570fcc3e8f84903f |
 | Build | READY | Latest checked ebabb51a2ac69c8299317ea62082c6f764edd73e; build does not prove UI flows |
-| Crypto / file restore | Not verified | Prior claim crypto tests passed was incorrect; only snapshot SQL verified |
+| Crypto / file restore | Crypto unit tests 10/10 passed; restore pending | Node 22.16.0 Web Crypto, exact library blob 21e13002c82d46469270a2df66a117f4ff3e0697. Synthetic fixture; browser and database restore not tested |
 | XLSX/ZIP file validity | Not verified | Build READY, actual file test pending |
 | V2 browser and accessibility | Not verified | Approved prototype only |
 
@@ -43,7 +43,7 @@ Baseline not yet measured. Record production-build sandbox commit, deployment, f
 | PERF-T03 | LCP <= 2.5 seconds | Pending |
 | PERF-T04 | INP <= 200 ms | Pending |
 | PERF-T05 | CLS <= 0.1 | Pending |
-| PERF-T06 | Verify sin1 runtime region, compare cold/warm latency and free-plan cost | Pending |
+| PERF-T06 | Verify sin1 runtime region, compare cold/warm latency and free-plan cost | Deployment region confirmed; authenticated timing and account billing pending |
 | PERF-T07 | Security regression: auth, revocation, RLS, no cross-user/household cache leaks, financial totals unchanged | Pending |
 
 Targets are engineering benchmarks, not established measurements. Measure representative mobile and desktop conditions; for field Web Vitals use p75 when sufficient samples exist, otherwise clearly label lab results. Report deviations and corrective action before release; no additional module UAT.
@@ -52,3 +52,7 @@ Targets are engineering benchmarks, not established measurements. Measure repres
 Not started. Only one consolidated owner UAT after all in-scope P0 functions and internal SIT pass. No request for module-by-module UAT. Owner sign-off, backup/recovery verified, real data migration explicitly approved before go-live. See security-gates.md.
 
 For new tests append date, test ID, fixture, expected, actual, result and commit/migration/deployment reference; record failures and retests. Never record sensitive data.
+
+## Internal evidence — 3 December 2026 MYT
+- BACKUP-C01 through C10: PASS. Exact plaintext byte roundtrip independently recovered, counts and created_at match; random salt/IV; wrong passphrase; modified ciphertext, salt, IV; modified KDF iterations; incomplete snapshot; short passphrase; oversize input/envelope. Node 22.16.0, synthetic data. Executed `node --experimental-strip-types --test tests/backup-crypto.test.mjs`, 10 pass, 0 fail. Library git blob 21e13002c82d46469270a2df66a117f4ff3e0697; executed test file git blob 7e6cdcc0b8a129771815d09539c22d0a4afa5e7c matches committed regression test 6426b8754cf4848bb51dc563d1ffdde2150d29ee. Historical correction remains: earlier crypto claim was unverified at that time; now locally verified. This is not DB restore or browser end-to-end testing.
+- PERF-T06 partial: prior canonical deployment dpl_6Wd9RDas3Feop84AAnY8YQbQb9mP READY iad1; dpl_BxVcEGdRoD87AoNMN2wKBWB4gDYY READY sin1 after bfc5aa731359bd76653498319d88d8af0f4877e4; alias verified. Runtime error/fatal query returned no logs in specified 15-minute window; traffic unknown. Observability query HTTP 400; no valid pre-change latency measurements. Account plan not returned; billing endpoint 404 costs_not_found. No claim of performance improvement or cost verification. No release gate waived.
