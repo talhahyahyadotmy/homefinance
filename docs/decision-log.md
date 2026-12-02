@@ -21,3 +21,6 @@ Recorded 3 December 2026 MYT. Earlier decisions consolidated from project contex
 | D-015 | Retain Next.js, React, TypeScript, Tailwind CSS, Supabase and Vercel. Performance Engineering is a formal P0 requirement (BR-065). Add the proposed optimization backlog and performance benchmarks; preserve security, private-data isolation and RM0 target. | Approved 3 Dec 2026 MYT; implementation and measurements pending |
 
 For new decisions record date (MYT), scope, rationale, impact, affected BR and owner approval status. Both chats must refer to the same repository. No secrets or financial exports in this log.
+
+## D-016 — 3 December 2026 MYT
+Product owner approved secure authenticated V2 Preview, Google-only, sandbox isolation, exact redirects, unchanged production security, RM0. Technical decision: separate Supabase project; fail closed until activation gates pass. Draft patch isolated from concurrent UI commits. Requirement approved; implementation partial and provisioning/configuration pending. See [Preview auth contract](preview-auth-contract.md).
