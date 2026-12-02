@@ -43,3 +43,6 @@ Use feature/ui-ux-v2 with Vercel Preview for visual changes and synthetic fixtur
 
 ### Authenticated Preview provisioning
 Separate Supabase project zaimu-preview (gzdabhybuelnbphrgumf), Singapore, 18 schema migrations, synthetic-only data, separate Google OAuth client and branch-scoped environment. Production ref and credentials never shared. Preview ref set; publishable key withheld until provider/hook/redirect gates. See [Preview Auth Contract](preview-auth-contract.md) for exact integration and verification status.
+
+### Dashboard Increment 3 and backup transport
+Read-only sandbox-only uat_dashboard_overview(uuid) added to both DBs with canonical main migration 20261202184145; Preview migration assigned 20261202184055. [Dashboard API contract](dashboard-api-contract.md) is authoritative for UI calculation/scope; preserve legacy RPCs. No production parent financial reads. [Backup recovery contract](backup-recovery-contract.md) defines operator-only encrypted Drive transport, test scope and remaining automation/recovery gates. Authentication security unchanged.
