@@ -51,3 +51,11 @@ export async function managePayment(form:FormData){
  const {error}=await db.rpc("manage_uat_payment",{p_household:sandbox.id,p_transaction:id,p_action:action});
  finish(error?"recovery_error":action==="restore"?"restored":"deleted");
 }
+
+export async function readNotification(form:FormData){
+ const {db,user,sandbox}=await uatContext();
+ const id=form.get("notification");
+ if(!sandbox||!uuid(id))finish("invalid");
+ const {error}=await db.from("notifications").update({read_at:new Date().toISOString()}).eq("id",id).eq("household_id",sandbox.id).eq("recipient_id",user.id).is("read_at",null);
+ finish(error?"error":"read");
+}
