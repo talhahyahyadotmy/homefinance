@@ -1,4 +1,24 @@
 @import "tailwindcss";
-:root { color-scheme: light; }
-body { margin:0; background:#f8fafc; color:#172033; font-family:Arial,system-ui,sans-serif; }
-button:focus-visible, a:focus-visible { outline:3px solid #2563eb; outline-offset:3px; }
+:root {
+  color-scheme: light;
+  --zaimu-primary: #2563eb;
+  --zaimu-text: #172033;
+  --zaimu-muted: #64748b;
+  --zaimu-canvas: #f8fafc;
+  --zaimu-surface: #fff;
+  --zaimu-border: #e2e8f0;
+  --zaimu-success: #166534;
+  --zaimu-warning: #92400e;
+  --zaimu-danger: #b91c1c;
+  --zaimu-radius: 1rem;
+  --zaimu-space: 0.25rem;
+  --zaimu-shadow: 0 1px 3px rgb(23 32 51 / 0.06);
+  --zaimu-font: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+body { margin: 0; background: var(--zaimu-canvas); color: var(--zaimu-text); font-family: var(--zaimu-font); }
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible { outline: 3px solid var(--zaimu-primary); outline-offset: 3px; }
+.zaimu-card { min-width: 0; border: 1px solid var(--zaimu-border); border-radius: var(--zaimu-radius); background: var(--zaimu-surface); box-shadow: var(--zaimu-shadow); }
+.zaimu-money { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.zaimu-action { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: .625rem 1rem; border-radius: .75rem; background: var(--zaimu-primary); color: white; font-weight: 600; }
+.zaimu-action:hover { background: #1d4ed8; }
+@media (prefers-reduced-motion: reduce) { .zaimu-skeleton { animation: none; } }
