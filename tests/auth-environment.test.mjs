@@ -1,0 +1,15 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { resolveAuthEnvironment, isAuthHost, productionRef, productionOrigin, previewOrigin } from '../lib/auth-environment.ts';
+const prod={VERCEL_ENV:'production',NEXT_PUBLIC_SUPABASE_URL:`https://${productionRef}.supabase.co`,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'production-fixture'};
+const preview={...prod,VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'feature/ui-ux-v2',ZAIMU_PREVIEW_SUPABASE_REF:'abcdefghijklmnopqrst',ZAIMU_PREVIEW_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_test'};
+test('production pinned',()=>{const r=resolveAuthEnvironment({...prod,ZAIMU_PREVIEW_SUPABASE_REF:preview.ZAIMU_PREVIEW_SUPABASE_REF});assert.equal(r.origin,productionOrigin);assert.equal(r.config.url,prod.NEXT_PUBLIC_SUPABASE_URL);});
+test('preview pinned',()=>{const r=resolveAuthEnvironment(preview);assert.equal(r.origin,previewOrigin);assert.equal(r.config.url,'https://abcdefghijklmnopqrst.supabase.co');assert.equal(r.config.key,'sb_publishable_test');});
+test('preview refuses production database',()=>assert.equal(resolveAuthEnvironment({...preview,ZAIMU_PREVIEW_SUPABASE_REF:productionRef}).config,null));
+test('missing preview credentials never fall back',()=>assert.equal(resolveAuthEnvironment({...preview,ZAIMU_PREVIEW_SUPABASE_PUBLISHABLE_KEY:undefined}).config,null));
+test('other preview branches denied',()=>assert.equal(resolveAuthEnvironment({...preview,VERCEL_GIT_COMMIT_REF:'main'}).config,null));
+test('secret and legacy keys rejected',()=>{for(const key of ['sb_secret_test','eyJfixture'])assert.equal(resolveAuthEnvironment({...preview,ZAIMU_PREVIEW_SUPABASE_PUBLISHABLE_KEY:key}).config,null);});
+test('malformed project ref denied',()=>assert.equal(resolveAuthEnvironment({...preview,ZAIMU_PREVIEW_SUPABASE_REF:'evil.example.com'}).config,null));
+test('production refuses other database',()=>assert.equal(resolveAuthEnvironment({...prod,NEXT_PUBLIC_SUPABASE_URL:'https://abcdefghijklmnopqrst.supabase.co'}).config,null));
+test('unknown environment disabled',()=>assert.equal(resolveAuthEnvironment({...prod,VERCEL_ENV:undefined}).config,null));
+test('host is exact',()=>{assert.equal(isAuthHost(new URL(previewOrigin).host,previewOrigin),true);for(const host of [null,'myzaimu.vercel.app',new URL(previewOrigin).host+'.evil.example','evil.vercel.app'])assert.equal(isAuthHost(host,previewOrigin),false);});
