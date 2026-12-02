@@ -1,0 +1,22 @@
+# Zaimu — Decision Log (SSOT)
+
+Recorded 3 December 2026 MYT. Earlier decisions consolidated from project context; original individual dates not reconstructed. Only explicit approvals are recorded as approved; proposals remain pending. Append dated entries rather than silently rewriting decisions.
+
+| ID | Decision | Status |
+|---|---|---|
+| D-001 | Zaimu, private two-member household, MYR, Malaysian time zone; no commercial use | Approved |
+| D-002 | RM0 target; no paid upgrade without explicit owner approval | Approved |
+| D-003 | Google-only private sign-in; household membership and roles | Approved |
+| D-004 | Fresh start 1 Jan 2027 target, confirmed opening data only, archive historical financial records | Approved; date is target |
+| D-005 | Actual source contribution; joint separate, no assumed equal split | Approved |
+| D-006 | No module UAT; internal testing and consolidated Final UAT; no real data until backup/recovery and owner approval | Approved (BR-060–062) |
+| D-007 | Shared Notes and Smart Receipt OCR after Final UAT; manual entry remains | Approved (BR-063–064) |
+| D-008 | Separate dedicated Google Drive backup, encryption; no paid storage | Approved direction; OAuth/key procedure pending |
+| D-009 | Monthly retention 12 copies and pre-change manual backup; 80% alert | Proposed details; confirm before irreversible retention/purge changes |
+| D-010 | Light-only Zaimu V2 Premium SaaS Finance visual benchmark; shared design tokens, mobile five-tab navigation, desktop sidebar | Approved 3 Dec 2026; see UI/UX SSOT |
+| D-011 | Repository is master SSOT; Backend Development & Project Control chat owns requirements, backend, security, integration, costs, release/SIT/Final UAT. Separate UI/UX & Design Studio chat owns frontend/design. Owner is Product Owner; assistant supports technical lead/project coordination. | Approved 3 Dec 2026 |
+| D-012 | Concise progress reports based on actual implementation/test evidence; record blockers; request owner input only when needed | Approved working approach |
+| D-013 | Generic lifecycle currently blocks linked service/shopping invoices to prevent inconsistency; standalone edits restricted to creator | Temporary implementation limitation, not a change to equal-rights requirement |
+| D-014 | Permanent purge and retention policy not finalized; preserve recoverability until approved | Pending |
+
+For new decisions record date (MYT), scope, rationale, impact, affected BR and owner approval status. Both chats must refer to the same repository. No secrets or financial exports in this log.
