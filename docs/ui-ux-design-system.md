@@ -31,3 +31,8 @@ Reusable buttons, inputs, selects, search, date controls, tabs, cards, tables, p
 - Shared Notes and Smart Receipt OCR remain Post-UAT; no paid services without explicit approval.
 - No per-module user UAT. Internal tests/SIT first; one consolidated Final UAT. No real financial data before backup/recovery testing and final approval.
 - Detailed UI/UX discussion may continue in a separate project chat. Record approved changes here so development uses one consistent visual baseline.
+
+## V2 implementation increment 1 — 3 December 2026 MYT
+- Branch feature/ui-ux-v2 only; no merge. Global light tokens, card/action primitives, focus and tabular money; Inter fallback stack (font asset not bundled). Responsive dashboard spacing/cards and navigation at 1024px, active route semantics. Existing routes, dashboard calculations and authorization retained. Desktop grouped navigation and full V2 KPI layout remain pending.
+- PERF-05 partial: six dashboard module links converted to Next Link; explicit prefetch=false for private routes pending security/performance review. PERF-06 partial: route loading skeleton with reduced-motion support. PERF-07 partial: legacy demo dynamically imported after explicit opening, existing demo retained. PERF-08: no dependency added; bundle and hydration measurements pending.
+- Static checks 7/7 passed; build and browser QA not verified. Preview deployment dpl_HgeuayhwGr67W2FiZygr5FYv3JEP for 514aca8b0a3e0d0cc73f974ede0c1a04f42f8ee4 observed QUEUED. Existing canonical host guard redirects Preview to official domain; authenticated Preview tests blocked pending coordinated sandbox auth design. Do not bypass. No module UAT. Hobby plan confirmed; actual billing not verified.
