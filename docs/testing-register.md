@@ -33,6 +33,21 @@ Last confirmed real transaction count 0; sandbox 5. Test fixtures rolled back; n
 - UI/PWA: 360/390/768/1024/1440 viewport, navigation, keyboard/focus, contrast, forms/errors, install and no private offline cache.
 - Operations: build/typecheck, runtime logs, dependency/security review, quota/cost, migration and legacy archive.
 
+## Performance Engineering (BR-065) — pending
+Baseline not yet measured. Record production-build sandbox commit, deployment, function region, device/browser, network, dataset size, cold/warm state, repeated sample count and median/tail latency. Measure authenticated dashboard end-to-end and menu transitions; profile TTFB, auth, DB requests, query plans, JS/hydration and Core Web Vitals. Do not use a login redirect as a dashboard measurement. Compare before/after under equivalent conditions. Do not log tokens or private financial data.
+
+| Test ID | Acceptance target | Status |
+|---|---|---|
+| PERF-T01 | Initial authenticated dashboard load < 2 seconds | Pending |
+| PERF-T02 | Menu navigation < 500 ms | Pending |
+| PERF-T03 | LCP <= 2.5 seconds | Pending |
+| PERF-T04 | INP <= 200 ms | Pending |
+| PERF-T05 | CLS <= 0.1 | Pending |
+| PERF-T06 | Verify sin1 runtime region, compare cold/warm latency and free-plan cost | Pending |
+| PERF-T07 | Security regression: auth, revocation, RLS, no cross-user/household cache leaks, financial totals unchanged | Pending |
+
+Targets are engineering benchmarks, not established measurements. Measure representative mobile and desktop conditions; for field Web Vitals use p75 when sufficient samples exist, otherwise clearly label lab results. Report deviations and corrective action before release; no additional module UAT.
+
 ## Final UAT gate
 Not started. Only one consolidated owner UAT after all in-scope P0 functions and internal SIT pass. No request for module-by-module UAT. Owner sign-off, backup/recovery verified, real data migration explicitly approved before go-live. See security-gates.md.
 
