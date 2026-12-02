@@ -62,7 +62,11 @@ Baseline: 3 December 2026 MYT. Product owner approved repository-based project c
 | BR-062 | Real data only after backup/recovery tests and final owner approval | P0 |
 | BR-063 | Shared Notes deferred until after Final UAT | Approved |
 | BR-064 | Smart Receipt OCR deferred until after Final UAT; manual entry retained | Approved |
+| BR-065 | Performance Engineering: retain the existing technology stack; optimize hosting region, authenticated data access, queries, rendering and navigation; benchmark before release without weakening security or increasing cost without approval | P0 (approved 3 Dec 2026 MYT) |
 
 Categories: Hartanah & Aset; Utiliti; Telekomunikasi; Langganan Digital; Hutang & Pembiayaan; Simpanan & Pelaburan; Maintenance; Insurans & Takaful; Kesihatan; Keperluan Rumah; Makanan & Minuman; Pengangkutan; Keluarga; Haiwan Peliharaan; Keperluan Peribadi; Hiburan & Percutian; Pendidikan; Sumbangan; Lain-lain.
 
 No real financial records, bank details, secrets or private exports in Git. See [Decision Log](decision-log.md), [Development Tracker](development-tracker.md), [UI/UX](ui-ux-design-system.md) and [Release Gates](security-gates.md).
+
+## BR-065 performance targets
+Initial authenticated dashboard load < 2 s; menu navigation < 500 ms; LCP <= 2.5 s, INP <= 200 ms, CLS <= 0.1. These are engineering targets, not measured results or guarantees on every network/device. Record test conditions, baseline and post-change results in [Testing Register](testing-register.md); resolve material regressions before Final UAT. See [Development Tracker](development-tracker.md) for optimization work items.
