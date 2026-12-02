@@ -25,9 +25,9 @@ export async function shoppingAction(form:FormData){
  if(!uuid(item)||actual===undefined)finish("invalid");
  payload={item,actual_sen:actual,checked};
  }else if(action==="checkout"){
- const request=form.get("request"),d=form.get("date"),merchant=form.get("merchant"),personal=sen(form.get("personal"));
- if(!uuid(request)||!date(d)||typeof merchant!=="string"||!merchant.trim()||merchant.length>120||personal===null||personal===undefined)finish("invalid");
- payload={request,date:d,merchant,personal_sen:personal};
+ const request=form.get("request"),d=form.get("date"),merchant=form.get("merchant"),personal=sen(form.get("personal")),revision=form.get("revision");
+ if(!uuid(request)||!date(d)||typeof merchant!=="string"||!merchant.trim()||merchant.length>120||personal===null||personal===undefined||typeof revision!=="string"||!/^\d{1,15}$/.test(revision))finish("invalid");
+ payload={request,date:d,merchant,personal_sen:personal,revision};
  }else finish("invalid");
  const {error}=await db.rpc("shopping_uat",{p_household:sandbox.id,p_action:action,p_list:list,p_payload:payload});
  finish(error?"error":"saved");
