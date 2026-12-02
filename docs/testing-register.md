@@ -63,3 +63,6 @@ For new tests append date, test ID, fixture, expected, actual, result and commit
 
 ## Preview auth evidence — 3 December 2026 MYT
 PREVIEW-A01–A10 PASS (unit config guards only, Node 22.16.0, exact source/test blob hashes, commit 200917b34ca8405d010893406f1e63766865d04e). Actual Google login, isolated project RLS and production regression E2E pending; see [Preview auth contract](preview-auth-contract.md). No module UAT.
+
+## PREVIEW-DB internal tests — 3 December 2026 MYT
+18/18 migrations applied to gzdabhybuelnbphrgumf; all 20 public tables RLS. PASS rollback: hook logic (operator context; supabase_auth_admin SET ROLE denied; explicit grants verified), admin/member Google identity claim fixtures, UAT child/context, atomic payment/audit, parent write denial, admin snapshot/member denial, unrelated household RLS isolation, uninvited claim denial, revoked membership denial, anon grants and direct ledger insert denial. Post-rollback: 1 synthetic parent, 0 child, 0 users, 0 transactions, 2 unclaimed approved invites. Actual hook invocation by Auth service and real Google browser flow NOT tested; E2E blocked on manual console configuration. Preview advisor only invitation RLS no-policy INFO. See [Preview Auth Contract](preview-auth-contract.md).

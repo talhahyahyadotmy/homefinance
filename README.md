@@ -27,3 +27,5 @@ Approved 3 December 2026 MYT. This repository is the shared source of truth for 
 - [Google Authentication](docs/google-auth-setup.md)
 
 Update approved decisions, implementation progress and test evidence here. Preserve sandbox isolation. One consolidated Final UAT only; no real data before recovery verification and owner approval.
+
+- [Preview Authentication Contract](docs/preview-auth-contract.md) — secure UI/UX V2 integration and activation gates.

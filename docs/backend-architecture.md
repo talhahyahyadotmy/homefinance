@@ -40,3 +40,6 @@ Operator-only regression script tests/backup-restore-rehearsal.sql copies the sy
 
 ### Parallel frontend integration
 Use feature/ui-ux-v2 with Vercel Preview for visual changes and synthetic fixtures. Existing canonical host/auth restrictions remain; do not weaken them or copy production credentials to preview. Rebase/merge after integration review. Main SSOT remains authoritative.
+
+### Authenticated Preview provisioning
+Separate Supabase project zaimu-preview (gzdabhybuelnbphrgumf), Singapore, 18 schema migrations, synthetic-only data, separate Google OAuth client and branch-scoped environment. Production ref and credentials never shared. Preview ref set; publishable key withheld until provider/hook/redirect gates. See [Preview Auth Contract](preview-auth-contract.md) for exact integration and verification status.

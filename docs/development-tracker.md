@@ -60,3 +60,6 @@ Performance targets: initial authenticated dashboard < 2 s; menu navigation < 50
 
 ## Preview authentication integration — 3 December 2026 MYT
 P0: fail-closed branch/host/project config patch prepared in draft PR #1 (fix/preview-auth-v2 -> feature/ui-ux-v2). 10/10 config tests pass. Activation blocked by separate zero-cost Supabase project, Google console/provider/hook and exact redirects, branch-specific Vercel variables and internal E2E. No production authentication changes. See [Preview auth contract](preview-auth-contract.md). Mock-only Preview remains until activation gates pass.
+
+## Preview provisioning update — 3 December 2026 MYT
+Separate zaimu-preview project ACTIVE_HEALTHY Singapore; provider cost quote 0/month. 18/18 schema migrations applied, 20/20 public tables RLS. Synthetic parent and two initial invitations; rollback isolation/payment/authorization tests passed. Branch-only Preview project ref configured, key intentionally withheld pending owner OAuth/provider/hook/exact redirect setup. Draft PR #1 and authenticated browser E2E pending. See [Preview Auth Contract](preview-auth-contract.md). Production 5 sandbox/0 real transactions unchanged.

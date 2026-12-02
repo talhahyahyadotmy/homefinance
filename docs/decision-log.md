@@ -24,3 +24,6 @@ For new decisions record date (MYT), scope, rationale, impact, affected BR and o
 
 ## D-016 — 3 December 2026 MYT
 Product owner approved secure authenticated V2 Preview, Google-only, sandbox isolation, exact redirects, unchanged production security, RM0. Technical decision: separate Supabase project; fail closed until activation gates pass. Draft patch isolated from concurrent UI commits. Requirement approved; implementation partial and provisioning/configuration pending. See [Preview auth contract](preview-auth-contract.md).
+
+## D-017 — 3 December 2026 MYT
+Owner approved separate zaimu-preview project in existing Zaimu Org, Singapore, additional cost RM0 only. Provider quote 0/month; provisioned independent project. Decision: reuse existing free Google Cloud project but create independent Preview Web OAuth client; do not alter production client. Keep Preview fail-closed by withholding branch publishable key pending manual provider/hook/redirect verification. No paid add-on. [Preview Auth Contract](preview-auth-contract.md).
