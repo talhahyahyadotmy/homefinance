@@ -36,3 +36,18 @@ export async function recordPayment(form:FormData){
   const {error}=await db.rpc("record_payment",{p_household_id:sandbox.id,p_instance_id:id,p_request_id:request,p_amount_sen:amount,p_occurred_on:todayKL(),p_paid_by:user.id,p_funding:funding});
   finish(error?"error":"paid");
 }
+
+export async function createCommitment(form:FormData){
+ const {db,sandbox}=await uatContext();
+ const request=form.get("request"), name=form.get("name"), amount=sen(form.get("amount")), due=form.get("due"), frequency=form.get("frequency"), priority=Number(form.get("priority"));
+ if(!sandbox||!uuid(request)||typeof name!=="string"||!name.trim()||name.length>120||amount===null||amount<=0||typeof due!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(due)||typeof frequency!=="string"||!["monthly","one_off"].includes(frequency)||!Number.isInteger(priority)||priority<1||priority>4)finish("invalid");
+ const {error}=await db.rpc("create_uat_commitment",{p_household:sandbox.id,p_request:request,p_name:name,p_amount_sen:amount,p_due:due,p_frequency:frequency,p_variable:form.get("variable")==="on",p_debit:form.get("debit")==="on",p_priority:priority});
+ finish(error?"error":"created");
+}
+export async function managePayment(form:FormData){
+ const {db,sandbox}=await uatContext();
+ const id=form.get("transaction"), action=form.get("operation");
+ if(!sandbox||!uuid(id)||(action!=="soft_delete"&&action!=="restore"))finish("invalid");
+ const {error}=await db.rpc("manage_uat_payment",{p_household:sandbox.id,p_transaction:id,p_action:action});
+ finish(error?"recovery_error":action==="restore"?"restored":"deleted");
+}
