@@ -1,0 +1,38 @@
+"use server";
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { uatContext } from "../../../lib/uat-context";
+
+const path="/dashboard/uat";
+const uuid=(v:unknown):v is string=>typeof v==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(v);
+function sen(v:FormDataEntryValue|null){if(typeof v!=="string"||!/^\d{1,8}(\.\d{1,2})?$/.test(v))return null;const [whole,fraction=""]=v.split(".");return Number(whole)*100+Number(fraction.padEnd(2,"0"));}
+function finish(status:string):never{revalidatePath(path);redirect(path+"?status="+status);}
+function todayKL(){return new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Kuala_Lumpur",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());}
+
+export async function openSandbox(){
+  const {db,member}=await uatContext();
+  const {error}=await db.rpc("open_uat_household",{p_parent:member.household_id});
+  finish(error?"error":"opened");
+}
+export async function confirmBill(form:FormData){
+  const {db,sandbox}=await uatContext();
+  const id=form.get("instance"),amount=sen(form.get("amount"));
+  if(!sandbox||!uuid(id)||amount===null||amount<=0)finish("invalid");
+  const {error}=await db.rpc("confirm_uat_bill",{p_household:sandbox.id,p_instance:id,p_amount_sen:amount});
+  finish(error?"error":"confirmed");
+}
+export async function recordPayment(form:FormData){
+  const {db,user,sandbox}=await uatContext();
+  const id=form.get("instance"),request=form.get("request"),amount=sen(form.get("amount")),personal=sen(form.get("personal"));
+  if(!sandbox||!uuid(id)||!uuid(request)||amount===null||amount<=0||personal===null||personal<0||personal>amount)finish("invalid");
+  const {data:sources,error:sourceError}=await db.from("funding_sources").select("id,owner_kind,owner_user_id").eq("household_id",sandbox.id).is("archived_at",null);
+  if(sourceError||!sources)finish("error");
+  const own=sources.find(s=>s.owner_kind==="member"&&s.owner_user_id===user.id);
+  const joint=sources.find(s=>s.owner_kind==="joint");
+  if(!own||!joint)finish("sync");
+  const funding:Record<string,number>={};
+  if(personal>0)funding[own.id]=personal;
+  if(amount-personal>0)funding[joint.id]=amount-personal;
+  const {error}=await db.rpc("record_payment",{p_household_id:sandbox.id,p_instance_id:id,p_request_id:request,p_amount_sen:amount,p_occurred_on:todayKL(),p_paid_by:user.id,p_funding:funding});
+  finish(error?"error":"paid");
+}
