@@ -18,5 +18,6 @@ Recorded 3 December 2026 MYT. Earlier decisions consolidated from project contex
 | D-012 | Concise progress reports based on actual implementation/test evidence; record blockers; request owner input only when needed | Approved working approach |
 | D-013 | Generic lifecycle currently blocks linked service/shopping invoices to prevent inconsistency; standalone edits restricted to creator | Temporary implementation limitation, not a change to equal-rights requirement |
 | D-014 | Permanent purge and retention policy not finalized; preserve recoverability until approved | Pending |
+| D-015 | Retain Next.js, React, TypeScript, Tailwind CSS, Supabase and Vercel. Performance Engineering is a formal P0 requirement (BR-065). Add the proposed optimization backlog and performance benchmarks; preserve security, private-data isolation and RM0 target. | Approved 3 Dec 2026 MYT; implementation and measurements pending |
 
 For new decisions record date (MYT), scope, rationale, impact, affected BR and owner approval status. Both chats must refer to the same repository. No secrets or financial exports in this log.
