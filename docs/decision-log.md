@@ -27,3 +27,6 @@ Product owner approved secure authenticated V2 Preview, Google-only, sandbox iso
 
 ## D-017 — 3 December 2026 MYT
 Owner approved separate zaimu-preview project in existing Zaimu Org, Singapore, additional cost RM0 only. Provider quote 0/month; provisioned independent project. Decision: reuse existing free Google Cloud project but create independent Preview Web OAuth client; do not alter production client. Keep Preview fail-closed by withholding branch publishable key pending manual provider/hook/redirect verification. No paid add-on. [Preview Auth Contract](preview-auth-contract.md).
+
+## D-018 — 3 December 2026 MYT
+Product owner approved two-chat model with Backend Development & Project Control as single control point. Formal [Development Handover Protocol](development-handover-protocol.md): each completed batch includes actual evidence, dependencies, SSOT and copy-ready cross-chat instruction only when needed; UI proposes next increment for coordination. No third chat required. RM0, one Final UAT and separation unchanged.

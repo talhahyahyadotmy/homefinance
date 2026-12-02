@@ -1,0 +1,31 @@
+begin;
+do $test$
+declare h uuid;s uuid;a uuid:='00000000-0000-4000-8000-000000000151';b uuid:='00000000-0000-4000-8000-000000000152';o uuid:='00000000-0000-4000-8000-000000000153'; cat uuid; fund uuid; inst uuid; asset uuid:=gen_random_uuid(); svc uuid:=gen_random_uuid(); r jsonb; m date:=date_trunc('month',now() at time zone 'Asia/Kuala_Lumpur')::date; d date:=(now() at time zone 'Asia/Kuala_Lumpur')::date; denied boolean;
+begin
+ insert into public.households(name) values('Rollback dashboard coverage fixture') returning id into h;
+ insert into auth.users(id,email,aud,role) values(a,'coverage-a@example.invalid','authenticated','authenticated'),(b,'coverage-b@example.invalid','authenticated','authenticated'),(o,'coverage-o@example.invalid','authenticated','authenticated');
+ insert into public.household_members(household_id,user_id,role) values(h,a,'admin'),(h,b,'member');
+ execute 'set local role authenticated';perform set_config('request.jwt.claim.sub',a::text,true);
+ select public.open_uat_household(h) into s;
+ select id into strict inst from public.commitment_instances where household_id=s and not is_estimate;
+ select id into strict fund from public.funding_sources where household_id=s and owner_kind='joint';
+ perform public.record_payment(s,inst,gen_random_uuid(),100,d,a,jsonb_build_object(fund::text,100));
+ execute 'reset role';
+ select id into strict cat from public.categories where household_id=s and name='UAT only';
+ insert into public.commitments(household_id,category_id,name,frequency,amount_mode,expected_amount_sen,starts_on,due_day) values(s,cat,'Flexible fixture','flexible','variable',0,m,null),(s,cat,'Unissued scheduled fixture','monthly','fixed',12345,m,1);
+ insert into public.debt_accounts(household_id,name,direction,opening_principal_sen,opening_on,created_by) values(s,'Unscheduled payable','payable',30000,d,a),(s,'Receivable not payable','receivable',20000,d,a);
+ insert into public.assets(id,household_id,name,asset_type,odometer_km,created_by) values(asset,s,'Fixture vehicle','car',15000,a);
+ insert into public.maintenance_services(id,household_id,asset_id,serviced_on,odometer_km,merchant,invoice_total_sen,created_by) values(svc,s,asset,d,10000,'Fixture',0,a);
+ insert into public.maintenance_items(household_id,service_id,name,quantity,amount_sen,interval_km) values(s,svc,'Mileage only',1,0,5000);
+ execute 'set local role authenticated';perform set_config('request.jwt.claim.sub',b::text,true);
+ select public.uat_dashboard_overview_v2(s) into r;
+ if r->>'version'<>'2' or (r->'coverage'->>'unissued_scheduled_count')::int<>1 or r->'coverage'->>'unissued_scheduled_estimate_sen'<>'12345' or r->'coverage'->>'unissued_flexible_count'<>'1' or r->'coverage'->>'unscheduled_payable_debt_count'<>'1' or r->'coverage'->>'mileage_only_count'<>'1' or r->'coverage'->>'mileage_due_now_count'<>'1' or r->'coverage'->>'forecast_complete'<>'false' or r->'payments'->>'actual_month_allocated_sen'<>'100' then raise exception 'coverage mismatch';end if;
+ if (r->'required_funds') is distinct from (public.uat_dashboard_overview(s)->'required_funds') then raise exception 'v1 KPI changed';end if;
+ denied:=false;begin perform public.uat_dashboard_overview_v2(h);exception when insufficient_privilege then denied:=true;end;if not denied then raise exception 'parent allowed';end if;
+ perform set_config('request.jwt.claim.sub',o::text,true);
+ denied:=false;begin perform public.uat_dashboard_overview_v2(s);exception when insufficient_privilege then denied:=true;end;if not denied then raise exception 'outsider allowed';end if;
+ execute 'reset role';
+ if has_function_privilege('anon','public.uat_dashboard_overview_v2(uuid)','EXECUTE') then raise exception 'anon execute allowed';end if;
+end $test$;
+rollback;
+select 'PASS dashboard coverage v2' result;

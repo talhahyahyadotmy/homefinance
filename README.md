@@ -32,3 +32,5 @@ Update approved decisions, implementation progress and test evidence here. Prese
 
 - [Dashboard API Contract (Increment 3)](docs/dashboard-api-contract.md)
 - [Backup & Recovery Contract](docs/backup-recovery-contract.md)
+
+- [Development Handover Protocol](docs/development-handover-protocol.md) — Project Control, UI/UX responsibilities and batch handover.
