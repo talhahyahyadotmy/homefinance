@@ -1,3 +1,4 @@
+import ForecastSimulator from "./forecast-simulator";
 import { uatContext } from "../../../lib/uat-context";
 export const dynamic="force-dynamic";
 export const revalidate=0;
@@ -17,6 +18,7 @@ export default async function Calendar({searchParams}:{searchParams:Promise<{day
  {!sandbox?<p>Initialize sandbox pada halaman Bills dahulu.</p>:!complete?<p role="alert">Data kalender tidak lengkap. Jumlah tidak dipaparkan.</p>:<>
  <section className="rounded-2xl border border-blue-200 bg-blue-50 p-5"><p className="text-sm text-blue-900">Known forecast hingga {until} (termasuk tunggakan)</p><p className="text-3xl font-bold text-blue-900">{Number.isSafeInteger(known)?money(known):"—"}</p><p className="mt-2 text-sm">Amaun diketahui sebelum hari ini {money(arrears)} · termasuk anggaran {money(estimate)}</p><p className="mt-2 text-sm font-semibold">{unknown} acara tanpa jumlah diketahui</p></section>
  <section className="rounded-2xl border border-slate-200 bg-white p-5"><h2 className="font-bold">Upcoming &amp; overdue</h2>{rows.map(r=><div key={r.event_id} className="mt-3 flex justify-between gap-3 border-t border-slate-100 pt-3 text-sm"><div><b>{r.title}</b><p className="text-xs text-slate-600">{r.due_on} · {labels[r.event_type]??r.event_type}{r.due_on<today?(r.event_type==="projected_bill"?" · Unissued projection":" · Overdue"):""}</p></div><div className="text-right"><b>{r.amount_sen===null?"Unknown":money(Number(r.amount_sen))}</b>{r.is_estimate&&<p className="text-xs text-slate-500">Estimate</p>}</div></div>)}{!rows.length&&<p className="mt-3 text-sm text-slate-600">Tiada acara.</p>}</section>
- <p className="text-xs text-slate-500">Mileage-only maintenance tidak dimasukkan sehingga tarikh diketahui. Hutang tanpa jadual bayaran dan bil fleksibel yang belum dijana tidak dimasukkan. Unjuran tidak menjana bil atau transaksi. Penjanaan Cron dan simulasi tunai menyeluruh belum aktif.</p></>}
+ <ForecastSimulator key={days} events={rows.map(r=>({id:r.event_id,title:r.title,due:r.due_on,amount:r.amount_sen===null?null:Number(r.amount_sen),estimate:r.is_estimate}))}/>
+ <p className="text-xs text-slate-500">Mileage-only maintenance tidak dimasukkan sehingga tarikh diketahui. Hutang tanpa jadual bayaran dan bil fleksibel yang belum dijana tidak dimasukkan. Unjuran tidak menjana bil atau transaksi. Penjanaan Cron belum aktif. Simulator tidak mengubah rekod.</p></>}
  </main>;
 }
