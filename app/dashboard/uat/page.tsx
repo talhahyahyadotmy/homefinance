@@ -15,7 +15,7 @@ export default async function UatPage({searchParams}:{searchParams:Promise<{stat
  const [bills,masters,transactions,audit,sources,inbox]=sandbox?await Promise.all([
  db.from("commitment_balances").select("id,commitment_id,due_on,amount_sen,paid_sen,outstanding_sen,is_estimate,expected_debit").eq("household_id",sandbox.id).order("due_on"),
  db.from("commitments").select("id,name").eq("household_id",sandbox.id),
- db.from("transactions").select("id,description,amount_sen,occurred_on,paid_by,deleted_at").eq("household_id",sandbox.id).order("created_at",{ascending:false}),
+ db.from("transactions").select("id,description,amount_sen,occurred_on,paid_by,deleted_at").eq("household_id",sandbox.id).eq("kind","commitment_payment").order("created_at",{ascending:false}),
  db.from("audit_logs").select("id",{count:"exact",head:true}).eq("household_id",sandbox.id),
  db.from("funding_sources").select("id,owner_kind,owner_user_id").eq("household_id",sandbox.id).is("archived_at",null),
  db.from("notifications").select("id,event_type,actor_id,title,amount_sen,created_at,read_at").eq("household_id",sandbox.id).eq("recipient_id",user.id).order("created_at",{ascending:false}).limit(50)
