@@ -1,7 +1,7 @@
 import LegacyDemo from "./legacy-demo";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { createClient, appOrigin } from "../../lib/supabase/server";
+import { createClient, appOrigin, isCanonicalHost } from "../../lib/supabase/server";
 import { headers } from "next/headers";
 
 export const dynamic = "force-dynamic";
@@ -9,7 +9,7 @@ export const revalidate = 0;
 
 export default async function Dashboard() {
   const h = await headers();
-  if (h.get("host") !== "myzaimu.vercel.app") redirect(appOrigin);
+  if (!isCanonicalHost(h.get("host"))) redirect(appOrigin);
   const supabase = await createClient();
   const { data: { user }, error } = await supabase.auth.getUser();
   if (error || !user || user.app_metadata.provider !== "google") redirect("/?error=session");

@@ -1,5 +1,5 @@
 import { headers } from "next/headers";
-import { appOrigin } from "../lib/supabase/server";
+import { appOrigin, isCanonicalHost, authConfigured } from "../lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
@@ -14,8 +14,8 @@ const errors: Record<string,string> = {
 export default async function Home({searchParams}:{searchParams:Promise<{error?:string;signedout?:string}>}){
   const params=await searchParams;
   const h=await headers();
-  const canonical=h.get("host")==="myzaimu.vercel.app";
-  const configured=Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY);
+  const canonical=isCanonicalHost(h.get("host"));
+  const configured=authConfigured();
   return <main className="mx-auto flex min-h-screen max-w-lg flex-col justify-center px-6 py-12">
     <header className="mb-8 flex items-center gap-3"><span className="rounded-2xl bg-[#2563EB] px-4 py-3 text-2xl font-bold text-white">z.</span><div><h1 className="text-3xl font-bold tracking-tight">zaimu.</h1><p className="text-sm text-slate-600">Manage life. Together.</p></div></header>
     <section className="rounded-3xl border border-slate-200 bg-white p-7 shadow-sm">
