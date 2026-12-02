@@ -5,10 +5,25 @@ Manage life. Together.
 Private household finance application. Target: 1 January 2027.
 
 ## Status
-Foundation only; no real financial data or live authentication. Use synthetic data until access control, backup and restore tests pass.
+Development/UAT sandbox only. Google sign-in and multiple financial modules are implemented; real-data use is not approved. See the Development Tracker and Testing Register for evidence and remaining release gates.
 
 ## Stack
 Next.js, TypeScript, Tailwind CSS, Supabase, Vercel. MYR, Asia/Kuala_Lumpur, light mode only. No paid services without owner approval.
 
 ## Development
 Run `npm install`, then `npm run dev`. Run `npm run build` and `npm run typecheck` before deployment. Never commit credentials, financial exports or receipts. Google authentication and household authorization are separate requirements. Offline writes are deferred.
+
+## Single Source of Truth
+
+Approved 3 December 2026 MYT. This repository is the shared source of truth for Backend Development & Project Control and UI/UX & Design Studio.
+
+- [Business Requirements](docs/business-requirements.md)
+- [Backend Architecture](docs/backend-architecture.md)
+- [Development Tracker](docs/development-tracker.md)
+- [Decision Log](docs/decision-log.md)
+- [Testing Register](docs/testing-register.md)
+- [UI/UX Design System](docs/ui-ux-design-system.md)
+- [Security & Release Gates](docs/security-gates.md)
+- [Google Authentication](docs/google-auth-setup.md)
+
+Update approved decisions, implementation progress and test evidence here. Preserve sandbox isolation. One consolidated Final UAT only; no real data before recovery verification and owner approval.
