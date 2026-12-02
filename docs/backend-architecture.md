@@ -31,3 +31,12 @@ Approved 3 December 2026 MYT: retain the existing stack. Observed canonical prod
 
 ### Performance implementation update — 3 December 2026 MYT
 Versioned vercel.json sets one region sin1; canonical deployment dpl_BxVcEGdRoD87AoNMN2wKBWB4gDYY verified READY in sin1 (commit bfc5aa731359bd76653498319d88d8af0f4877e4). No authentication or database logic changed. Official Hobby single-region support confirmed, account billing not independently verified. Before/after authenticated timings unavailable; continue instrumentation and profiling per tracker. Do not infer measured latency from region alone.
+
+### Read model contract — PERF-03
+Migration 20261202175421 creates two stable SECURITY INVOKER, authenticated-only, actor-scoped RPCs. own_uat_context() returns null for no/ambiguous active parent membership, otherwise {household_id,role,sandbox_id} (sandbox_id nullable, existing RLS). own_dashboard_summary() returns null on no/ambiguous membership or {household_id,role,display_name,household_name,category_count,commitment_count,outstanding_sen}; outstanding_sen is a decimal integer string and reflects all positive outstanding instances in the real parent, including estimates; do not treat as cash or sandbox data. Verify safe integer before formatting. Preserve getUser and Google/canonical-host checks. UAT helper now calls context RPC once instead of two sequential reads. Home UI integration is delegated to V2 branch; no client cache across users. No actual latency measured yet.
+
+### Recovery rehearsal
+Operator-only regression script tests/backup-restore-rehearsal.sql copies the synthetic sandbox financial snapshot into temporary PostgreSQL tables, reconstructs foreign keys, compares complete rows and active transaction totals, rejects orphan, rolls back. Existing household/member identifiers are required separately. This verifies partial snapshot relational import, not full disaster recovery or encrypted-file restoration. No destructive restore endpoint exposed.
+
+### Parallel frontend integration
+Use feature/ui-ux-v2 with Vercel Preview for visual changes and synthetic fixtures. Existing canonical host/auth restrictions remain; do not weaken them or copy production credentials to preview. Rebase/merge after integration review. Main SSOT remains authoritative.
