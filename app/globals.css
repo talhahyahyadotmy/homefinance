@@ -62,3 +62,47 @@ body { margin: 0; background: var(--zaimu-canvas); color: var(--zaimu-text); fon
   .zaimu-topbar { padding-inline: 1.75rem; }
   .zaimu-crumb { font-size: .875rem; }
 }
+
+/* V2 module primitives, scoped to module surfaces. No JS required. */
+.zaimu-module { width:100%; max-width:72rem; min-width:0; margin-inline:auto; padding:1.5rem 1rem 2rem; overflow-wrap:anywhere; }
+.zaimu-module > * + * { margin-top:1.25rem; }
+.zaimu-module-header { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:.75rem; }
+.zaimu-module-header h1 { font-size:clamp(1.5rem,3vw,2rem); font-weight:700; letter-spacing:-.025em; line-height:1.25; }
+.zaimu-module-header p { color:var(--zaimu-muted); font-size:.8125rem; margin-top:.25rem; }
+.zaimu-module .zaimu-card { padding:1.25rem; }
+.zaimu-module .zaimu-card > :is(h2,h3,summary) { font-weight:650; }
+.zaimu-module .zaimu-card > :is(h2,h3) { font-size:1.0625rem; }
+.zaimu-module .zaimu-card :is(div,article,section,form,fieldset,label) { min-width:0; }
+.zaimu-module .zaimu-card :is(p,span,b,strong,dd) { overflow-wrap:anywhere; }
+.zaimu-module :is(input:not([type=hidden]):not([type=checkbox]):not([type=radio]), select, textarea) { min-height:44px; max-width:100%; min-width:0; border:1px solid #94a3b8; border-radius:.75rem; background:var(--zaimu-surface); padding:.625rem .75rem; font-size:1rem; }
+.zaimu-module input[type=checkbox], .zaimu-module input[type=radio] { width:1.25rem; height:1.25rem; flex-shrink:0; accent-color:var(--zaimu-primary); }
+.zaimu-module label:has(>input[type=checkbox]), .zaimu-module label:has(>input[type=radio]) { min-height:44px; }
+.zaimu-module :is(button,summary) { min-height:44px; max-width:100%; overflow-wrap:anywhere; }
+.zaimu-module summary { cursor:pointer; padding-block:.625rem; }
+.zaimu-module summary:hover { color:var(--zaimu-nav-text); }
+.zaimu-module button:disabled { opacity:.5; cursor:not-allowed; }
+.zaimu-module .zaimu-action, .zaimu-secondary, .zaimu-danger-action { display:inline-flex; align-items:center; justify-content:center; min-height:44px; border-radius:.75rem; padding:.625rem 1rem; font-size:.875rem; font-weight:600; text-align:center; text-decoration:none; }
+.zaimu-secondary { border:1px solid #94a3b8; background:var(--zaimu-surface); color:var(--zaimu-text); }
+.zaimu-secondary:hover { background:var(--zaimu-nav-active); }
+.zaimu-danger-action { border:1px solid #fca5a5; background:#fff; color:var(--zaimu-danger); }
+.zaimu-danger-action:hover { background:#fef2f2; }
+.zaimu-module [role=alert] { border:1px solid #fecaca; border-radius:.75rem; background:#fef2f2; color:#991b1b; padding:.75rem; font-size:.875rem; }
+.zaimu-module [role=status]:not(.zaimu-skeleton) { overflow-wrap:anywhere; }
+.zaimu-status { display:inline-flex; border-radius:999px; padding:.25rem .625rem; font-size:.75rem; font-weight:600; background:#f1f5f9; color:#334155; }
+.zaimu-status[data-kind=paid] { background:#dcfce7; color:#166534; }
+.zaimu-status[data-kind=estimate], .zaimu-status[data-kind=partial] { background:#fef3c7; color:#92400e; }
+.zaimu-status[data-kind=unpaid] { background:#fee2e2; color:#991b1b; }
+.zaimu-module .zaimu-money, .zaimu-module progress { font-variant-numeric:tabular-nums; max-width:100%; }
+.zaimu-module .zaimu-row { display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:.75rem; }
+.zaimu-module .zaimu-row > * { min-width:0; }
+.zaimu-module .zaimu-grid { display:grid; grid-template-columns:minmax(0,1fr); gap:.75rem; }
+.zaimu-module .zaimu-table-scroll { overflow-x:auto; max-width:100%; }
+.zaimu-module .zaimu-table-scroll table { border-collapse:collapse; width:100%; }
+.zaimu-module .zaimu-table-scroll :is(th,td) { text-align:left; border-bottom:1px solid var(--zaimu-border); padding:.75rem; }
+.zaimu-module .zaimu-filter { display:grid; gap:.75rem; align-items:end; grid-template-columns:minmax(0,1fr); }
+.zaimu-module .zaimu-empty { border:1px dashed #94a3b8; border-radius:.75rem; padding:1rem; color:var(--zaimu-text); font-size:.875rem; }
+@media(min-width:640px){.zaimu-module{padding-inline:1.5rem}.zaimu-module .zaimu-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.zaimu-module .zaimu-filter{grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) auto}}
+@media(min-width:1280px){.zaimu-module{padding-inline:2rem}.zaimu-module .zaimu-grid[data-columns="3"]{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+.zaimu-module nav[aria-label="Forecast horizon"] a, .zaimu-module nav[aria-label="Report period"] a { display:inline-flex; align-items:center; min-height:44px; }
+.zaimu-module a[href*="/reports/export?"] { min-height:44px; display:inline-flex; align-items:center; }

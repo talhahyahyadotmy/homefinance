@@ -1,0 +1,17 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {parseOverview} from "../lib/dashboard-overview.mjs";
+import {billFilter} from "../lib/bill-display-filter.mjs";
+const fixture={"version":1,"scope":"sandbox","household_id":"h","as_of":"2026-12-03","month_start":"2026-12-01","current_month":{"count":3,"confirmed_total_sen":"30000","confirmed_paid_sen":"10000","confirmed_outstanding_sen":"20000","estimated_outstanding_sen":"5000","estimate_count":1,"excess_count":0},"arrears":{"count":1,"confirmed_sen":"10000","estimated_sen":"1000"},"required_funds":{"confirmed_sen":"30000","estimated_sen":"6000"},"forecast":[{"days":7,"confirmed_sen":"30000","estimated_sen":"6000","unknown_count":1,"noncash_reminder_count":2},{"days":14,"confirmed_sen":"30000","estimated_sen":"6000","unknown_count":1,"noncash_reminder_count":2},{"days":30,"confirmed_sen":"30000","estimated_sen":"6000","unknown_count":1,"noncash_reminder_count":2},{"days":90,"confirmed_sen":"30000","estimated_sen":"6000","unknown_count":1,"noncash_reminder_count":2}],"attention":[{"event_id":"s","event_type":"unpaid_service","title":"Invoice","due_on":"2026-12-01","amount_sen":"1000","is_estimate":false,"date_status":"unpaid_invoice"}],"attention_count":1,"contribution":{"cash_out_sen":"10000","mismatch_count":1,"owners":[{"owner_kind":"joint","owner_user_id":null,"amount_sen":"8000"},{"owner_kind":"unallocated","owner_user_id":null,"amount_sen":"2000"}]}};
+test("v1 scope and month",()=>assert.equal((()=>parseOverview(fixture,"h","u",30).k.required===36000)(),true));
+test("confirmed progress",()=>assert.equal((()=>parseOverview(fixture,"h","u",30).k.progress===33)(),true));
+test("warranty not cash",()=>assert.equal((()=>parseOverview(fixture,"h","u",7).f.reminders===2&&parseOverview(fixture,"h","u",7).f.unknown===1)(),true));
+test("unknown scope refused",()=>assert.equal((()=>parseOverview(fixture,"wrong","u",7)===null)(),true));
+test("version mismatch refused",()=>assert.equal((()=>parseOverview({...fixture,version:2},"h","u",7)===null)(),true));
+test("totals mismatch refused",()=>assert.equal((()=>parseOverview({...fixture,required_funds:{confirmed_sen:"1",estimated_sen:"6000"}},"h","u",7).k===null)(),true));
+test("invalid money refused",()=>assert.equal((()=>parseOverview({...fixture,current_month:{...fixture.current_month,confirmed_total_sen:"9007199254740992"}},"h","u",7).k===null)(),true));
+test("joint & mismatch preserved",()=>assert.equal((()=>parseOverview(fixture,"h","u",7).c.groups[2].amount===8000&&parseOverview(fixture,"h","u",7).c.mismatch===1)(),true));
+test("unpaid invoice not recategorized",()=>assert.equal((()=>parseOverview(fixture,"h","u",7).attention.rows[0].date_status==="unpaid_invoice")(),true));
+test("invalid attention duplicate refused",()=>assert.equal((()=>parseOverview({...fixture,attention:[fixture.attention[0],fixture.attention[0]],attention_count:2},"h","u",7).attention===null)(),true));
+test("filter by name and status",()=>assert.equal((()=>{const bills=[{id:"a",commitment_id:"x",due_on:"2026-12-01",outstanding_sen:100,paid_sen:0,is_estimate:false},{id:"b",commitment_id:"y",due_on:"2026-12-02",outstanding_sen:200,paid_sen:10,is_estimate:false}];return billFilter(bills,new Map([["x","Air"],["y","Internet"]]),"internet","partial","due")[0].id==="b"&&billFilter(bills,new Map(),"","all","outstanding")[0].id==="b"&&bills[0].id==="a";})(),true));
+test("invalid calendar date refused",()=>assert.equal(parseOverview({...fixture,as_of:"2026-12-99"},"h","u",7),null));
