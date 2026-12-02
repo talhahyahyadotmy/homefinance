@@ -34,3 +34,5 @@ Update approved decisions, implementation progress and test evidence here. Prese
 - [Backup & Recovery Contract](docs/backup-recovery-contract.md)
 
 - [Development Handover Protocol](docs/development-handover-protocol.md) — Project Control, UI/UX responsibilities and batch handover.
+
+- [Increment 4 Backend Integration Contract](docs/ui4-backend-integration-contract.md)
