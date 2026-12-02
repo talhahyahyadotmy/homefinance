@@ -63,3 +63,6 @@ P0: fail-closed branch/host/project config patch prepared in draft PR #1 (fix/pr
 
 ## Preview provisioning update — 3 December 2026 MYT
 Separate zaimu-preview project ACTIVE_HEALTHY Singapore; provider cost quote 0/month. 18/18 schema migrations applied, 20/20 public tables RLS. Synthetic parent and two initial invitations; rollback isolation/payment/authorization tests passed. Branch-only Preview project ref configured, key intentionally withheld pending owner OAuth/provider/hook/exact redirect setup. Draft PR #1 and authenticated browser E2E pending. See [Preview Auth Contract](preview-auth-contract.md). Production 5 sandbox/0 real transactions unchanged.
+
+## Preview activation — 3 December 2026 MYT
+Owner manual OAuth configuration confirmed (provider/hook not independently readable). Vercel Preview-only ref/key readback verified. PR #1 merged to feature/ui-ux-v2 at 9a75cdbde58f0148e5c44b0fb14738e6a93fda34. Deployment attempt blocked HTTP 402 api-deployments-free-per-day (100/day; retryAfter 86400). Remain RM0, batch changes; no new build confirmed. No main auth merge, no E2E or UAT. See [Preview Auth Contract](preview-auth-contract.md).
