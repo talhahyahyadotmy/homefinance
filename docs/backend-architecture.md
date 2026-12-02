@@ -1,0 +1,27 @@
+# Zaimu — Backend Architecture (SSOT)
+
+Baseline 3 December 2026 MYT. Implementation reference: versioned SQL in ../supabase/migrations, application code in ../app and ../lib. This document describes implemented boundaries and gaps, not a claim of production readiness.
+
+## Stack and boundaries
+Next.js App Router + TypeScript + Tailwind on Vercel; Supabase PostgreSQL and Google Auth. Canonical app https://myzaimu.vercel.app. Private Git repository main. MYR, integer sen, dates interpreted in Asia/Kuala_Lumpur. No service-role key in browser. Keep secrets out of repository. RM0 target; no paid upgrade without owner consent.
+
+Real household is isolated from persistent UAT child household via uat_parent_id/is_uat. Existing write APIs are sandbox-restricted. RLS enforces membership, composite household foreign keys prevent cross-household references. Public RPCs use invoker wrappers around restricted private definer routines with actor checks, household locks, input validation and atomic audit. No broad direct client writes. Google allowlist and membership checks are distinct. See google-auth-setup.md and security-gates.md.
+
+## Financial model
+- households, profiles, household_members, household_invitations, categories
+- commitments, commitment_instances, commitment_balances: recurrence and due dates, estimated vs confirmed bills, allocations, outstanding; arrears not duplicated. Read-only projected commitment and financial forecast views. Recurrence cron not yet configured.
+- funding_sources, transactions, contributions, payment_allocations, audit_logs: positive integer sen, explicit transaction kind, independent recorded_by/paid_by, request id deduplication, split conservation, soft delete.
+- debt_accounts, debt_settlements, debt_balances: opening principal and settlements, interest separate; current opening/settlement functionality does not implement full borrowing/card/statement workflow.
+- assets, maintenance_services, maintenance_items, maintenance_due: recorded service and separate invoice payment; date/mileage schedules.
+- shopping_lists, shopping_items, shopping_price_history: whole-list checkout, revision guard, normalized unit price, actual price confirmation.
+- notifications: current scope bill payment create/remove/restore, recipient-specific read state.
+- financial_calendar, financial_forecast, finance_report_rows and uat_finance_report: read-only RLS-aware models. Exports CSV/JSON/XLSX/ZIP; 4 MB response cap. Export is not a recoverable backup.
+
+## Mutation contracts
+Serialize financial writes per household; check active actor and sandbox. Use explicit request UUID for create/retry, revision checks for editable manual records, no double allocations, integer totals and audit before/after. Restore admin only within 14 days; verify available outstanding/principal. Linked shopping/service invoices protected from generic edits/deletes pending dedicated atomic lifecycle. Manual expense/income edit currently limited to creator; reconcile with equal financial rights before release. Manual transfers/savings/borrowing and statement reconciliation incomplete. No permanent purge without approved retention policy and verified recovery.
+
+## Backup design
+Current sandbox-admin financial snapshot excludes auth, membership/profile, invitations, notifications, attachments, secrets and household metadata; client AES-256-GCM, PBKDF2 SHA-256 600k, passphrase kept client-side. Snapshot is partial; successful SQL snapshot tests do not establish crypto, file recovery or disaster recovery. Need authenticated roundtrip/tamper tests, isolated restore with referential integrity and totals, dedicated Drive integration, automated retention, size limits and recovery key procedure. No real data until release gates pass. Do not commit backups or secrets.
+
+## Integration contract
+UI/UX chat owns visual design and frontend presentation, using approved ui-ux-design-system.md. Backend chat owns DB schema, RPC/read models, security, integration contracts, release and test gates. Changes touching both must be coordinated in decision-log.md and development-tracker.md; inspect current code first, avoid concurrent conflicting edits. Test in isolated fixtures, rollback database tests; deployment READY is not functional verification.
