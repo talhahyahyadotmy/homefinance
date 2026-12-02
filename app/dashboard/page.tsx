@@ -37,6 +37,7 @@ export default async function Dashboard() {
     <p className="mt-6 text-sm text-slate-600">Financial entry dikunci sehingga UAT dan backup/restore selesai. Jangan masukkan data kewangan sebenar.</p>
     <section className="mt-6 rounded-2xl border border-amber-200 bg-white p-5"><h3 className="font-bold">UAT-003 · Database Bills</h3><p className="mt-2 text-sm text-slate-600">Ruang ujian berasingan. Bayaran simulasi kekal selepas refresh tanpa mengubah household sebenar.</p><a href="/dashboard/uat" className="mt-4 inline-block rounded-xl bg-[#2563EB] px-4 py-3 text-sm font-semibold text-white">Open database sandbox</a></section>
     <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-5"><h3 className="font-bold">Debt &amp; Loans</h3><p className="mt-2 text-sm text-slate-600">Baki prinsipal, bayaran hutang dan kutipan dalam ruang ujian berasingan.</p><a href="/dashboard/debts" className="mt-4 inline-block rounded-xl bg-[#2563EB] px-4 py-3 text-sm font-semibold text-white">Open debt sandbox</a></section>
+    <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-5"><h3 className="font-bold">Assets &amp; Maintenance</h3><p className="mt-2 text-sm text-slate-600">Asset register, service history, next maintenance and linked invoice payments.</p><a href="/dashboard/assets" className="mt-4 inline-block rounded-xl bg-[#2563EB] px-4 py-3 text-sm font-semibold text-white">Open asset sandbox</a></section>
     <BillsDemo/>
   </main>;
 }
