@@ -210,13 +210,15 @@ export default async function UatPage({
   return (
     <main className="zaimu-module">
       <ModuleHeader title="Bills & Payments" />
-      <section className="rounded-2xl border border-amber-200 bg-amber-50 p-5">
-        <h2 className="font-bold text-amber-900">UAT SANDBOX · SIMULATED DATA ONLY</h2>
-        <p className="mt-2 text-sm text-amber-900">
-          Rekod ujian ini disimpan dalam database tetapi terasing daripada household sebenar. Jangan masukkan butiran kewangan sebenar. Refresh tidak memadam rekod.
-        </p>
+      <section className="zaimu-card-tint flex flex-wrap items-center justify-between gap-3 p-4">
+        <div className="min-w-0">
+          <p className="text-xs font-bold uppercase tracking-wider text-blue-800">Ruang simulasi keluarga</p>
+          <p className="mt-1 text-xs leading-relaxed text-slate-700">
+            Semua rekod bil dan pembayaran disimpan dalam ruang simulasi yang terasing daripada data sebenar.
+          </p>
+        </div>
         <form action={openSandbox}>
-          <button className={btn + " mt-4"}>{sandbox ? "Sync sandbox" : "Initialize sandbox"}</button>
+          <button className="zaimu-secondary text-xs">{sandbox ? "Segerak data" : "Aktifkan ruang"}</button>
         </form>
       </section>
       {status && (

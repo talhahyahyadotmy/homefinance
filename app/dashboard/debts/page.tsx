@@ -19,7 +19,7 @@ export default async function Debts({searchParams}:{searchParams:Promise<{status
  const sum=(kind:string)=>add(rows.filter(x=>x.direction===kind).map(x=>x.remaining_principal_sen));
  return <main className="zaimu-module">
  <ModuleHeader title="Debt & Loans" back="/dashboard/uat" backLabel="Back to Bills"/>
- <section className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"><b>UAT SANDBOX ONLY</b><p className="mt-1">Rekod ujian rekaan sahaja. Baki pembukaan bukan pendapatan atau pengeluaran tunai. Jangan masukkan data sebenar.</p></section>
+ <p className="rounded-xl border border-blue-100 bg-blue-50/60 px-4 py-3 text-xs leading-relaxed text-slate-700">Baki pembukaan hutang direkodkan sebagai rujukan prinsipal dan bukan pendapatan atau aliran tunai keluar.</p>
  {params.status&&message[params.status]&&<p role="status" className="zaimu-card p-3 text-sm">{message[params.status]}</p>}
  {!sandbox?<SandboxEmpty/>:balances?.error||settlements?.error?<p role="alert">Data hutang tidak dapat dimuatkan.</p>:<>
  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">{[["Hutang perlu bayar","payable"],["Hutang perlu terima","receivable"]].map(([label,key])=>{const total=complete?sum(key):null;return <section key={key} className="zaimu-card p-4"><p className="text-xs text-slate-600">{label}</p><p className="mt-2 zaimu-money text-xl font-bold">{money(total)}</p></section>;})}</div>

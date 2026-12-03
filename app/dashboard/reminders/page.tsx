@@ -121,13 +121,9 @@ export default async function RemindersPage() {
         subtitle={`Private household · ${isAdmin ? "Admin" : "Member"} · Development sandbox`}
       />
 
-      <section className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-        <b>UAT SANDBOX ONLY</b>
-        <p className="mt-1">
-          Ringkasan harian dalam aplikasi (lalai 8:00 PM MYT) dan peringatan komitmen untuk
-          sandbox ujian sahaja. Tiada push/SMS/emel luar dihantar.
-        </p>
-      </section>
+      <p className="rounded-xl border border-blue-100 bg-blue-50/60 px-4 py-3 text-xs leading-relaxed text-slate-700">
+        Ringkasan harian dalam aplikasi dijadualkan pada 8:00 PM MYT (lalai) tanpa mendedahkan amaun sensitif atau menghantar SMS/emel luar.
+      </p>
 
       {!sandbox ? (
         <SandboxEmpty />

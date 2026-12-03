@@ -94,14 +94,9 @@ export default async function Calendar({
     <main className="zaimu-module">
       <ModuleHeader title="Financial Calendar & Forecast" />
 
-      <section className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-        <b>UAT SANDBOX ONLY</b>
-        <p>
-          Forecast merangkumi bil dijana, unjuran komitmen berulang dan acara
-          kewangan lain. Unjuran bukan bil yang telah dijana. Amaun belum
-          diketahui tidak dikira sebagai RM0.
-        </p>
-      </section>
+      <p className="rounded-xl border border-blue-100 bg-blue-50/60 px-4 py-3 text-xs leading-relaxed text-slate-700">
+        Unjuran merangkumi bil dijana, komitmen berulang yang dijadualkan, dan acara kewangan lain. Amaun belum diketahui tidak diandaikan sebagai RM 0.00.
+      </p>
 
       <nav aria-label="Forecast horizon" className="flex flex-wrap gap-2">
         {CALENDAR_HORIZONS.map((d) => (

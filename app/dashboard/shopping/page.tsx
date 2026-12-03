@@ -17,7 +17,7 @@ export default async function Shopping({searchParams}:{searchParams:Promise<{sta
  ]):[null,null];
  const failed=lists?.error||prices?.error||(lists&&lists.count!==lists.data?.length);
  return <main className="zaimu-module"><ModuleHeader title="Shopping & Price History"/>
- <section className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"><b>UAT SANDBOX ONLY</b><p>Data rekaan sahaja. Checklist tidak menghasilkan pembayaran.</p></section>
+ <p className="rounded-xl border border-blue-100 bg-blue-50/60 px-4 py-3 text-xs leading-relaxed text-slate-700">Senarai semak barangan tidak merekodkan bayaran secara automatik sehingga anda mengesahkan checkout.</p>
  {params.status&&<p role="status" className={box+" text-sm"}>{params.status==="saved"?"Rekod disimpan.":params.status==="invalid"?"Semak input.":"Operasi ditolak. Semak item, harga dan sumber dana; muat semula jika senarai telah berubah."}</p>}
  {!sandbox?<SandboxEmpty/>:failed?<p role="alert">Data tidak lengkap atau gagal dimuatkan.</p>:<>
  <details className={box}><summary className="cursor-pointer font-bold">+ New shopping list</summary><form action={shoppingAction} className="mt-3 space-y-3"><input type="hidden" name="operation" value="create_list"/><input type="hidden" name="list" value={randomUUID()}/><label className="block text-sm">Nama senarai<input name="name" required maxLength={120} className={input}/></label><label className="block text-sm">Tarikh dirancang<input name="date" type="date" required defaultValue={today} className={input}/></label><button className={btn}>Create list</button></form></details>

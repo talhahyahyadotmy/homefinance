@@ -82,9 +82,8 @@ export default async function Reports({
   return (
     <main className="zaimu-module">
       <ModuleHeader title="Reports & Family Contribution" />
-      <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-        UAT SANDBOX ONLY · Laporan rekod ujian; bukan baki bank. Pindahan dan simpanan dalaman
-        dipaparkan berasingan.
+      <p className="rounded-xl border border-blue-100 bg-blue-50/60 px-4 py-3 text-xs leading-relaxed text-slate-700">
+        Ringkasan aliran keluar mengikut rekod keluarga; pindahan dan simpanan dalaman dipaparkan secara berasingan.
       </p>
 
       <nav aria-label="Report period" className="flex flex-wrap gap-2">

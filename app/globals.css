@@ -2,52 +2,76 @@
 :root {
   color-scheme: light;
   --zaimu-primary: #2563eb;
+  --zaimu-primary-deep: #1e3a5f;
   --zaimu-text: #172033;
   --zaimu-muted: #64748b;
-  --zaimu-canvas: #f8fafc;
-  --zaimu-surface: #fff;
-  --zaimu-border: #e2e8f0;
+  --zaimu-canvas: #f8f7f4;
+  --zaimu-surface: #ffffff;
+  --zaimu-surface-tint: #f1f6ff;
+  --zaimu-border: #e6e8ee;
   --zaimu-success: #166534;
   --zaimu-warning: #92400e;
   --zaimu-danger: #b91c1c;
-  --zaimu-radius: 1rem;
+  --zaimu-radius: 1.125rem;
   --zaimu-space: 0.25rem;
-  --zaimu-shadow: 0 1px 3px rgb(23 32 51 / 0.06);
+  --zaimu-shadow: 0 1px 2px rgb(15 23 42 / 0.04), 0 8px 24px -18px rgb(15 23 42 / 0.14);
   --zaimu-font: var(--zaimu-inter, Inter), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
-body { margin: 0; background: var(--zaimu-canvas); color: var(--zaimu-text); font-family: var(--zaimu-font); }
+
+/* Subtle Islamic 8-pointed geometric lattice + soft blue-alabaster top gradient */
+body {
+  margin: 0;
+  color: var(--zaimu-text);
+  font-family: var(--zaimu-font);
+  background-color: var(--zaimu-canvas);
+  background-image:
+    radial-gradient(900px 420px at 82% -8%, rgb(37 99 235 / 0.075), transparent 65%),
+    radial-gradient(640px 360px at 14% 0%, rgb(14 165 233 / 0.055), transparent 62%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96'%3E%3Cg fill='none' stroke='%232563EB' stroke-opacity='0.045' stroke-width='0.9'%3E%3Crect x='26' y='26' width='44' height='44' rx='3'/%3E%3Crect x='26' y='26' width='44' height='44' rx='3' transform='rotate(45 48 48)'/%3E%3Ccircle cx='48' cy='48' r='11'/%3E%3Cpath d='M48 0v14M48 82v14M0 48h14M82 48h14'/%3E%3C/g%3E%3C/svg%3E");
+  background-attachment: fixed;
+}
+
 :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible { outline: 3px solid var(--zaimu-primary); outline-offset: 3px; }
 .zaimu-card { min-width: 0; border: 1px solid var(--zaimu-border); border-radius: var(--zaimu-radius); background: var(--zaimu-surface); box-shadow: var(--zaimu-shadow); }
+.zaimu-card-tint { min-width: 0; border: 1px solid #d7e5ff; border-radius: var(--zaimu-radius); background: linear-gradient(155deg, #f0f6ff 0%, #e7f0ff 100%); box-shadow: var(--zaimu-shadow); }
+.zaimu-card-hero { position: relative; overflow: hidden; min-width: 0; border-radius: var(--zaimu-radius); background: linear-gradient(150deg, #1b3152 0%, #1e3a68 55%, #1d4ed8 135%); color: #ffffff; box-shadow: 0 14px 34px -20px rgb(15 23 42 / 0.55); }
 .zaimu-money { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.zaimu-action { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: .625rem 1rem; border-radius: .75rem; background: var(--zaimu-primary); color: white; font-weight: 600; }
-.zaimu-action:hover { background: #1d4ed8; }
+.zaimu-action { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-height: 44px; padding: .625rem 1.05rem; border-radius: .8rem; background: var(--zaimu-primary-deep); color: white; font-weight: 600; transition: background-color 140ms ease, transform 140ms ease; }
+.zaimu-action:hover { background: var(--zaimu-primary); }
+.zaimu-squircle { display: inline-flex; align-items: center; justify-content: center; width: 2.35rem; height: 2.35rem; border-radius: .75rem; flex-shrink: 0; }
+.zaimu-hero-btn { display: flex; align-items: center; justify-content: space-between; gap: .75rem; min-height: 46px; padding: .65rem .9rem; border-radius: .8rem; border: 1px solid rgb(255 255 255 / 0.16); background: rgb(255 255 255 / 0.09); color: #ffffff; font-size: .85rem; font-weight: 600; text-decoration: none; transition: background-color 140ms ease, border-color 140ms ease; }
+.zaimu-hero-btn:hover { background: rgb(255 255 255 / 0.17); border-color: rgb(255 255 255 / 0.3); }
 @media (prefers-reduced-motion: reduce) { .zaimu-skeleton { animation: none; } }
 
 /* App shell: only navigation is hydrated; module content remains server-rendered. */
-:root { --zaimu-sidebar-width: 15rem; --zaimu-header-height: 4rem; --zaimu-bottom-height: 4.5rem; --zaimu-nav-active: #eff6ff; --zaimu-nav-text: #1d4ed8; }
+:root { --zaimu-sidebar-width: 15.75rem; --zaimu-header-height: 4rem; --zaimu-bottom-height: 4.5rem; --zaimu-nav-active: #eef4ff; --zaimu-nav-text: #1e40af; }
 .zaimu-shell { min-height: 100dvh; }
 .zaimu-shell-body { min-width: 0; padding-bottom: calc(var(--zaimu-bottom-height) + env(safe-area-inset-bottom, 0px)); }
 .zaimu-sidebar { display: none; }
-.zaimu-brand { display: block; color: var(--zaimu-primary); font-size: 1.75rem; font-weight: 750; letter-spacing: -.045em; text-decoration: none; margin-bottom: 1.75rem; }
-.zaimu-brand span { display: block; color: var(--zaimu-muted); font-size: .75rem; font-weight: 500; letter-spacing: 0; }
-.zaimu-nav-group { margin-bottom: 1.25rem; }
-.zaimu-nav-group > p { color: var(--zaimu-muted); font-size: .7rem; font-weight: 650; text-transform: uppercase; letter-spacing: .08em; margin: 0 0 .35rem .75rem; }
-.zaimu-nav-link { display: flex; align-items: center; gap: .65rem; min-height: 44px; padding: .6rem .75rem; border-radius: .75rem; color: #334155; font-size: .875rem; font-weight: 600; text-decoration: none; }
+.zaimu-brand { display: flex; align-items: center; gap: .65rem; color: var(--zaimu-text); text-decoration: none; margin-bottom: .75rem; }
+.zaimu-brand-name { font-size: 1.3rem; font-weight: 800; letter-spacing: -.035em; line-height: 1.05; color: var(--zaimu-text); }
+.zaimu-brand-sub { display: block; color: var(--zaimu-muted); font-size: .64rem; font-weight: 600; letter-spacing: .09em; text-transform: uppercase; margin-top: .15rem; }
+.zaimu-workspace-pill { display: flex; align-items: center; justify-content: space-between; gap: .6rem; padding: .55rem .7rem; margin-bottom: .8rem; border: 1px solid var(--zaimu-border); border-radius: .9rem; background: #fbfbfa; text-decoration: none; color: var(--zaimu-text); transition: border-color 140ms ease, background-color 140ms ease; }
+.zaimu-workspace-pill:hover { border-color: #bfdbfe; background: #f5f9ff; }
+.zaimu-nav-group { margin-bottom: .65rem; }
+.zaimu-nav-group > p { color: #94a3b8; font-size: .65rem; font-weight: 700; text-transform: uppercase; letter-spacing: .09em; margin: 0 0 .2rem .65rem; }
+.zaimu-nav-link { display: flex; align-items: center; gap: .65rem; min-height: 36px; padding: .4rem .68rem; border-radius: .7rem; color: #475569; font-size: .83rem; font-weight: 600; text-decoration: none; transition: background-color 140ms ease, color 140ms ease; }
 .zaimu-nav-link svg, .zaimu-icon-action svg, .zaimu-household svg { flex-shrink: 0; }
 .zaimu-nav-link:hover, .zaimu-nav-link[data-active="true"] { background: var(--zaimu-nav-active); color: var(--zaimu-nav-text); }
-.zaimu-sidebar-note { margin-top: auto; padding: .75rem; border-top: 1px solid var(--zaimu-border); font-size: .8rem; font-weight: 600; }
+.zaimu-sidebar-note { margin-top: auto; padding-top: .65rem; border-top: 1px solid var(--zaimu-border); font-size: .74rem; font-weight: 600; color: var(--zaimu-text); }
 .zaimu-sidebar-note span { color: var(--zaimu-muted); font-weight: 400; }
-.zaimu-topbar { display: flex; align-items: center; justify-content: space-between; min-height: var(--zaimu-header-height); gap: .5rem; padding: .5rem 1rem; background: var(--zaimu-surface); border-bottom: 1px solid var(--zaimu-border); }
+.zaimu-topbar { display: flex; align-items: center; justify-content: space-between; min-height: var(--zaimu-header-height); gap: .5rem; padding: .5rem 1rem; background: rgb(255 255 255 / 0.86); backdrop-filter: blur(10px); border-bottom: 1px solid var(--zaimu-border); position: sticky; top: 0; z-index: 20; }
 .zaimu-header-title { min-width: 0; display: flex; flex-direction: column; }
-.zaimu-mobile-brand { font-size: 1.25rem; font-weight: 750; color: var(--zaimu-primary); letter-spacing: -.04em; text-decoration: none; }
-.zaimu-crumb { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; font-size: .75rem; color: var(--zaimu-muted); overflow-wrap: anywhere; }
+.zaimu-mobile-brand { font-size: 1.2rem; font-weight: 800; color: var(--zaimu-primary); letter-spacing: -.04em; text-decoration: none; }
+.zaimu-crumb { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; font-size: .78rem; color: var(--zaimu-muted); overflow-wrap: anywhere; }
 .zaimu-crumb a { text-decoration: none; color: var(--zaimu-muted); }
 .zaimu-crumb [aria-current="page"] { font-weight: 650; color: var(--zaimu-text); }
-.zaimu-header-actions { flex-shrink: 0; display: flex; align-items: center; gap: .4rem; }
-.zaimu-household, .zaimu-icon-action { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-width: 44px; min-height: 44px; padding: .4rem .55rem; border: 1px solid var(--zaimu-border); border-radius: .75rem; text-decoration: none; color: var(--zaimu-text); background: var(--zaimu-surface); font-size: .8rem; font-weight: 600; }
-.zaimu-household:hover, .zaimu-icon-action:hover { background: var(--zaimu-nav-active); }
+.zaimu-header-actions { flex-shrink: 0; display: flex; align-items: center; gap: .45rem; }
+.zaimu-status-pill { display: inline-flex; align-items: center; gap: .4rem; min-height: 36px; padding: .25rem .7rem; border: 1px solid var(--zaimu-border); border-radius: 999px; background: var(--zaimu-surface); font-size: .75rem; font-weight: 600; color: #334155; }
+.zaimu-household, .zaimu-icon-action { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-width: 44px; min-height: 44px; padding: .4rem .6rem; border: 1px solid var(--zaimu-border); border-radius: .75rem; text-decoration: none; color: var(--zaimu-text); background: var(--zaimu-surface); font-size: .8rem; font-weight: 600; }
+.zaimu-household:hover, .zaimu-icon-action:hover { background: var(--zaimu-nav-active); color: var(--zaimu-nav-text); }
 .zaimu-shell-content { min-width: 0; }
-.zaimu-bottom-nav { position: fixed; z-index: 40; inset: auto 0 0; display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); padding: .35rem .25rem max(.35rem,env(safe-area-inset-bottom,0px)); border-top: 1px solid var(--zaimu-border); background: var(--zaimu-surface); }
+.zaimu-bottom-nav { position: fixed; z-index: 40; inset: auto 0 0; display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); padding: .35rem .25rem max(.35rem,env(safe-area-inset-bottom,0px)); border-top: 1px solid var(--zaimu-border); background: rgb(255 255 255 / 0.96); backdrop-filter: blur(8px); }
 .zaimu-bottom-nav .zaimu-nav-link { min-width: 0; min-height: 52px; flex-direction: column; justify-content: center; gap: .2rem; padding: .35rem .15rem; font-size: .72rem; }
 .zaimu-skip { position: absolute; top: -100px; left: 1rem; z-index: 60; padding: .75rem; background: var(--zaimu-surface); color: var(--zaimu-primary); }
 .zaimu-skip:focus { top: .5rem; }
@@ -56,52 +80,52 @@ body { margin: 0; background: var(--zaimu-canvas); color: var(--zaimu-text); fon
 .zaimu-more-link:hover { background: var(--zaimu-nav-active); }
 #notifications { scroll-margin-top: 1rem; }
 @media (min-width: 1024px) {
-  .zaimu-sidebar { display: flex; flex-direction: column; position: fixed; inset: 0 auto 0 0; z-index: 30; width: var(--zaimu-sidebar-width); overflow-y: auto; border-right: 1px solid var(--zaimu-border); background: var(--zaimu-surface); padding: 1.25rem; }
+  .zaimu-sidebar { display: flex; flex-direction: column; position: fixed; inset: 0 auto 0 0; z-index: 30; width: var(--zaimu-sidebar-width); overflow-y: auto; border-right: 1px solid var(--zaimu-border); background: var(--zaimu-surface); padding: 1.15rem 1rem; }
   .zaimu-shell-body { margin-left: var(--zaimu-sidebar-width); padding-bottom: 0; }
   .zaimu-bottom-nav, .zaimu-mobile-brand { display: none; }
-  .zaimu-topbar { padding-inline: 1.75rem; }
-  .zaimu-crumb { font-size: .875rem; }
+  .zaimu-topbar { padding-inline: 2rem; }
+  .zaimu-crumb { font-size: .84rem; }
 }
 
-/* V2 module primitives, scoped to module surfaces. No JS required. */
-.zaimu-module { width:100%; max-width:72rem; min-width:0; margin-inline:auto; padding:1.5rem 1rem 2rem; overflow-wrap:anywhere; }
+/* Module primitives, scoped to module surfaces. No JS required. */
+.zaimu-module { width:100%; max-width:76rem; min-width:0; margin-inline:auto; padding:1.75rem 1rem 2.5rem; overflow-wrap:anywhere; }
 .zaimu-module > * + * { margin-top:1.25rem; }
-.zaimu-module-header { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:.75rem; }
-.zaimu-module-header h1 { font-size:clamp(1.5rem,3vw,2rem); font-weight:700; letter-spacing:-.025em; line-height:1.25; }
-.zaimu-module-header p { color:var(--zaimu-muted); font-size:.8125rem; margin-top:.25rem; }
-.zaimu-module .zaimu-card { padding:1.25rem; }
+.zaimu-module-header { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-end; gap:.75rem; }
+.zaimu-module-header h1 { font-size:clamp(1.5rem,2.8vw,1.95rem); font-weight:750; letter-spacing:-.025em; line-height:1.2; color:var(--zaimu-text); }
+.zaimu-module-header p { color:var(--zaimu-muted); font-size:.82rem; margin-top:.3rem; }
+.zaimu-module .zaimu-card { padding:1.35rem; }
 .zaimu-module .zaimu-card > :is(h2,h3,summary) { font-weight:650; }
-.zaimu-module .zaimu-card > :is(h2,h3) { font-size:1.0625rem; }
+.zaimu-module .zaimu-card > :is(h2,h3) { font-size:1.05rem; }
 .zaimu-module .zaimu-card :is(div,article,section,form,fieldset,label) { min-width:0; }
 .zaimu-module .zaimu-card :is(p,span,b,strong,dd) { overflow-wrap:anywhere; }
-.zaimu-module :is(input:not([type=hidden]):not([type=checkbox]):not([type=radio]), select, textarea) { min-height:44px; max-width:100%; min-width:0; border:1px solid #94a3b8; border-radius:.75rem; background:var(--zaimu-surface); padding:.625rem .75rem; font-size:1rem; }
+.zaimu-module :is(input:not([type=hidden]):not([type=checkbox]):not([type=radio]), select, textarea) { min-height:44px; max-width:100%; min-width:0; border:1px solid #cbd5e1; border-radius:.75rem; background:var(--zaimu-surface); padding:.625rem .75rem; font-size:.95rem; }
 .zaimu-module input[type=checkbox], .zaimu-module input[type=radio] { width:1.25rem; height:1.25rem; flex-shrink:0; accent-color:var(--zaimu-primary); }
 .zaimu-module label:has(>input[type=checkbox]), .zaimu-module label:has(>input[type=radio]) { min-height:44px; }
 .zaimu-module :is(button,summary) { min-height:44px; max-width:100%; overflow-wrap:anywhere; }
-.zaimu-module summary { cursor:pointer; padding-block:.625rem; }
+.zaimu-module summary { cursor:pointer; padding-block:.5rem; }
 .zaimu-module summary:hover { color:var(--zaimu-nav-text); }
 .zaimu-module button:disabled { opacity:.5; cursor:not-allowed; }
-.zaimu-module .zaimu-action, .zaimu-secondary, .zaimu-danger-action { display:inline-flex; align-items:center; justify-content:center; min-height:44px; border-radius:.75rem; padding:.625rem 1rem; font-size:.875rem; font-weight:600; text-align:center; text-decoration:none; }
-.zaimu-secondary { border:1px solid #94a3b8; background:var(--zaimu-surface); color:var(--zaimu-text); }
-.zaimu-secondary:hover { background:var(--zaimu-nav-active); }
+.zaimu-module .zaimu-action, .zaimu-secondary, .zaimu-danger-action { display:inline-flex; align-items:center; justify-content:center; min-height:44px; border-radius:.75rem; padding:.6rem 1rem; font-size:.85rem; font-weight:600; text-align:center; text-decoration:none; }
+.zaimu-secondary { border:1px solid #cbd5e1; background:var(--zaimu-surface); color:var(--zaimu-text); }
+.zaimu-secondary:hover { background:var(--zaimu-nav-active); border-color:#93c5fd; color:var(--zaimu-nav-text); }
 .zaimu-danger-action { border:1px solid #fca5a5; background:#fff; color:var(--zaimu-danger); }
 .zaimu-danger-action:hover { background:#fef2f2; }
-.zaimu-module [role=alert] { border:1px solid #fecaca; border-radius:.75rem; background:#fef2f2; color:#991b1b; padding:.75rem; font-size:.875rem; }
+.zaimu-module [role=alert] { border:1px solid #fecaca; border-radius:.8rem; background:#fef2f2; color:#991b1b; padding:.8rem 1rem; font-size:.85rem; }
 .zaimu-module [role=status]:not(.zaimu-skeleton) { overflow-wrap:anywhere; }
-.zaimu-status { display:inline-flex; border-radius:999px; padding:.25rem .625rem; font-size:.75rem; font-weight:600; background:#f1f5f9; color:#334155; }
+.zaimu-status { display:inline-flex; align-items:center; gap:.35rem; border-radius:999px; padding:.25rem .65rem; font-size:.74rem; font-weight:600; background:#f1f5f9; color:#334155; }
 .zaimu-status[data-kind=paid] { background:#dcfce7; color:#166534; }
 .zaimu-status[data-kind=estimate], .zaimu-status[data-kind=partial] { background:#fef3c7; color:#92400e; }
 .zaimu-status[data-kind=unpaid] { background:#fee2e2; color:#991b1b; }
 .zaimu-module .zaimu-money, .zaimu-module progress { font-variant-numeric:tabular-nums; max-width:100%; }
 .zaimu-module .zaimu-row { display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:.75rem; }
 .zaimu-module .zaimu-row > * { min-width:0; }
-.zaimu-module .zaimu-grid { display:grid; grid-template-columns:minmax(0,1fr); gap:.75rem; }
+.zaimu-module .zaimu-grid { display:grid; grid-template-columns:minmax(0,1fr); gap:.85rem; }
 .zaimu-module .zaimu-table-scroll { overflow-x:auto; max-width:100%; }
 .zaimu-module .zaimu-table-scroll table { border-collapse:collapse; width:100%; }
 .zaimu-module .zaimu-table-scroll :is(th,td) { text-align:left; border-bottom:1px solid var(--zaimu-border); padding:.75rem; }
 .zaimu-module .zaimu-filter { display:grid; gap:.75rem; align-items:end; grid-template-columns:minmax(0,1fr); }
-.zaimu-module .zaimu-empty { border:1px dashed #94a3b8; border-radius:.75rem; padding:1rem; color:var(--zaimu-text); font-size:.875rem; }
-@media(min-width:640px){.zaimu-module{padding-inline:1.5rem}.zaimu-module .zaimu-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.zaimu-module .zaimu-filter{grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) auto}}
+.zaimu-module .zaimu-empty { border:1px dashed #cbd5e1; border-radius:.9rem; padding:1.25rem; color:var(--zaimu-muted); background:#fff; font-size:.875rem; }
+@media(min-width:640px){.zaimu-module{padding-inline:1.75rem}.zaimu-module .zaimu-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.zaimu-module .zaimu-filter{grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) auto}}
 @media(min-width:1280px){.zaimu-module{padding-inline:2rem}.zaimu-module .zaimu-grid[data-columns="3"]{grid-template-columns:repeat(3,minmax(0,1fr))}}
 
 .zaimu-module nav[aria-label="Forecast horizon"] a, .zaimu-module nav[aria-label="Report period"] a { display:inline-flex; align-items:center; min-height:44px; }
