@@ -1,8 +1,10 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useState } from "react";
 import { IslamicMonogram } from "./islamic-motifs";
 import { FormValidationGuard } from "./form-guard";
+import { NotificationLiveWatcher } from "./notification-live";
 
 const groups = [
   {
@@ -60,6 +62,7 @@ export default function DashboardLayout({
   unreadCount?:number;
 }){
   const pathname=usePathname();
+  const [liveUnread,setLiveUnread]=useState(unreadCount);
   const active=(href:string)=>href==="/dashboard"?pathname===href:pathname===href||pathname.startsWith(href+"/");
   const extraLabels:[string,string][]=[
     ["/dashboard/backup","Backup & Recovery"],
@@ -72,11 +75,12 @@ export default function DashboardLayout({
   const extra=extraLabels.find(([href])=>active(href));
   const pageLabel=current?.label??extra?.[1]??"Dashboard";
   const moreActive=pathname!=="/dashboard"&&!mobile.some(item=>active(item.href));
-  const badgeText=unreadCount>9?"9+":String(unreadCount);
+  const badgeText=liveUnread>9?"9+":String(liveUnread);
 
   return (
     <div className="zaimu-shell">
       <FormValidationGuard />
+      <NotificationLiveWatcher initialUnread={unreadCount} onUnreadChange={setLiveUnread} />
       <a href="#zaimu-content" className="zaimu-skip">Langkau ke kandungan</a>
       <aside className="zaimu-sidebar">
         <Link href="/dashboard" prefetch={false} className="zaimu-brand">
@@ -153,10 +157,10 @@ export default function DashboardLayout({
               href="/dashboard/notifications"
               prefetch={false}
               className="zaimu-icon-action relative"
-              aria-label={unreadCount>0?`Notifikasi (${unreadCount} belum dibaca)`:"Notifikasi pasangan"}
+              aria-label={liveUnread>0?`Notifikasi (${liveUnread} belum dibaca)`:"Notifikasi pasangan"}
             >
               <Glyph path="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9 M10 21h4" size={18}/>
-              {unreadCount>0&&(
+              {liveUnread>0&&(
                 <span className="zaimu-bell-badge" aria-hidden="true">
                   {badgeText}
                 </span>

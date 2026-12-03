@@ -107,6 +107,8 @@ export default async function NotificationsPage({
         <>
           <PushSubscriptionCard
             vapidPublicKey={vapid.configured ? vapid.publicKey : ""}
+            hasPublicKey={Boolean(vapid.publicKey)}
+            hasPrivateKey={Boolean(vapid.privateKey)}
             initialDeviceCount={deviceCount}
           />
 
