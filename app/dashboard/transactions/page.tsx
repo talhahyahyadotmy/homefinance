@@ -215,6 +215,54 @@ export default async function Transactions({
       ? parseHistoryPage(deletedResult.data, "deleted", deletedQuery.kind)
       : null;
 
+  let externalFailed = false;
+  const externalByTx = new Map<string, number>();
+  if (sandbox && activePage && !activeResult?.error && !deletedResult?.error) {
+    const editableExpenseIds = activePage.rows
+      .filter((r) => !r.protected_link && r.kind === "expense")
+      .map((r) => r.id);
+    if (editableExpenseIds.length > 0) {
+      const extSourcesRes = await db
+        .from("funding_sources")
+        .select("id")
+        .eq("household_id", sandbox.id)
+        .eq("owner_kind", "external");
+      if (extSourcesRes.error) {
+        externalFailed = true;
+      } else {
+        const extSourceIds = (extSourcesRes.data ?? []).map((s) => String(s.id));
+        if (extSourceIds.length > 0) {
+          const extContribsRes = await db
+            .from("contributions")
+            .select("transaction_id,amount_sen")
+            .eq("household_id", sandbox.id)
+            .in("transaction_id", editableExpenseIds)
+            .in("funding_source_id", extSourceIds);
+          if (extContribsRes.error) {
+            externalFailed = true;
+          } else {
+            for (const c of extContribsRes.data ?? []) {
+              const txId = String(c.transaction_id);
+              const amt = Number(c.amount_sen);
+              if (!Number.isSafeInteger(amt) || amt < 0) {
+                externalFailed = true;
+                break;
+              }
+              if (amt > 0) {
+                const next = (externalByTx.get(txId) ?? 0) + amt;
+                if (!Number.isSafeInteger(next)) {
+                  externalFailed = true;
+                  break;
+                }
+                externalByTx.set(txId, next);
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
   const failed = Boolean(
     sandbox &&
       (!activeResult ||
@@ -222,38 +270,9 @@ export default async function Transactions({
         !activePage ||
         !deletedResult ||
         deletedResult.error ||
-        !deletedPage)
+        !deletedPage ||
+        externalFailed)
   );
-
-  const externalByTx = new Map<string, number>();
-  if (sandbox && activePage) {
-    const editableExpenseIds = activePage.rows
-      .filter((r) => !r.protected_link && r.kind === "expense")
-      .map((r) => r.id);
-    if (editableExpenseIds.length > 0) {
-      const { data: extSources } = await db
-        .from("funding_sources")
-        .select("id")
-        .eq("household_id", sandbox.id)
-        .eq("owner_kind", "external");
-      const extSourceIds = (extSources ?? []).map((s) => String(s.id));
-      if (extSourceIds.length > 0) {
-        const { data: extContribs } = await db
-          .from("contributions")
-          .select("transaction_id,amount_sen")
-          .eq("household_id", sandbox.id)
-          .in("transaction_id", editableExpenseIds)
-          .in("funding_source_id", extSourceIds);
-        for (const c of extContribs ?? []) {
-          const txId = String(c.transaction_id);
-          const amt = Number(c.amount_sen);
-          if (Number.isSafeInteger(amt) && amt > 0) {
-            externalByTx.set(txId, (externalByTx.get(txId) ?? 0) + amt);
-          }
-        }
-      }
-    }
-  }
 
   const txHref = (overrides: {
     kind?: HistoryKind;
@@ -430,6 +449,7 @@ export default async function Transactions({
                           <details className="mt-2">
                             <summary className="cursor-pointer text-sm text-blue-700">Edit</summary>
                             <Entry
+                              key={`${r.id}:${r.revision}:${externalByTx.get(r.id) ?? 0}`}
                               row={r}
                               today={today}
                               externalSen={externalByTx.get(r.id) ?? 0}

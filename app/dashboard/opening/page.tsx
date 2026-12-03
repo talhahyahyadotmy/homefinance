@@ -108,7 +108,7 @@ function CompletenessToggleForm({
           </form>
           <details className="w-full">
             <summary className="text-xs font-semibold text-blue-700">Kemas kini nota</summary>
-            <form action={toggleCompleteness} className="mt-2 space-y-2">
+            <form key={`${entityId}:${note ?? ""}`} action={toggleCompleteness} className="mt-2 space-y-2">
               <input type="hidden" name="entity_type" value={entityType} />
               <input type="hidden" name="entity_id" value={entityId} />
               <input type="hidden" name="incomplete" value="true" />

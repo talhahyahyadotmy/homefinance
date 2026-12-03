@@ -29,7 +29,7 @@ type BackupRunRow = {
 };
 
 function formatBytes(bytes: number | null): string {
-  if (bytes === null || !Number.isFinite(bytes) || bytes < 0) return "—";
+  if (bytes === null || !Number.isSafeInteger(bytes) || bytes < 0) return "—";
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
@@ -47,6 +47,7 @@ export default async function Backup() {
   const isAdminWithSandbox = member.role==="admin" && Boolean(sandbox);
 
   let runs: BackupRunRow[] = [];
+  let runsLoadError = false;
   if (isAdminWithSandbox && sandbox) {
     const { data, error } = await db
       .from("backup_runs")
@@ -56,7 +57,9 @@ export default async function Backup() {
       .eq("household_id", sandbox.id)
       .order("created_at", { ascending: false })
       .limit(20);
-    if (!error && Array.isArray(data)) {
+    if (error || !Array.isArray(data)) {
+      runsLoadError = true;
+    } else {
       runs = data as BackupRunRow[];
     }
   }
@@ -108,7 +111,20 @@ export default async function Backup() {
         </ul>
       </section>
 
-      {isAdminWithSandbox && latestAlert80 ? (
+      {isAdminWithSandbox && runsLoadError ? (
+        <section
+          role="alert"
+          className="rounded-xl bg-rose-50 border border-rose-300 p-4 text-sm text-rose-950 space-y-1"
+        >
+          <p className="font-semibold">
+            Backup run history unavailable — storage alert status cannot be verified
+          </p>
+          <p className="text-xs">
+            Gagal memuatkan sejarah larian backup daripada database. Jangan anggap storan di bawah
+            had {STORAGE_ALERT_PERCENT}%; muat semula halaman sebelum membuat perubahan besar.
+          </p>
+        </section>
+      ) : isAdminWithSandbox && latestAlert80 ? (
         <section
           role="alert"
           className="rounded-xl bg-rose-50 border border-rose-300 p-4 text-sm text-rose-950 space-y-1"
@@ -133,9 +149,15 @@ export default async function Backup() {
           <section className="zaimu-card p-5 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-sm font-semibold">Recent Backup Runs (Latest 20)</h2>
-              <span className="text-xs text-slate-600">{runs.length} recorded</span>
+              <span className="text-xs text-slate-600">
+                {runsLoadError ? "Unavailable" : `${runs.length} recorded`}
+              </span>
             </div>
-            {runs.length === 0 ? (
+            {runsLoadError ? (
+              <p role="alert" className="text-xs text-rose-800">
+                Sejarah larian backup tidak dapat dimuatkan. Sila muat semula.
+              </p>
+            ) : runs.length === 0 ? (
               <p className="text-xs text-slate-600">
                 No backup runs recorded in this sandbox yet.
               </p>

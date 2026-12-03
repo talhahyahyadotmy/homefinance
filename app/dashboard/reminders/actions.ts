@@ -68,7 +68,7 @@ function parseReminderDaysInput(
     if (!trimmed) continue;
     const tokens = trimmed.split(/[\s,]+/).filter((token) => token.length > 0);
     for (const token of tokens) {
-      if (!/^-?\d+(?:\.\d+)?$/.test(token)) {
+      if (!/^\d+$/.test(token)) {
         return {
           ok: false,
           error: `Gunakan nombor hari bulat antara ${MIN_REMINDER_DAYS} hingga ${MAX_REMINDER_DAYS} dipisahkan koma (contoh: 7, 3, 1, 0).`,

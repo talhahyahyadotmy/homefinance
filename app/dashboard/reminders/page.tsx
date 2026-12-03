@@ -58,16 +58,15 @@ function formatDaysUntil(daysUntil: number): string {
 }
 
 function formatFrequency(frequency: string, dueDay: number | null): string {
-  const base =
-    frequency === "monthly"
-      ? "Bulanan"
-      : frequency === "quarterly"
-        ? "Suku tahunan"
-        : frequency === "yearly"
-          ? "Tahunan"
-          : frequency === "one_off"
-            ? "Sekali sahaja"
-            : frequency;
+  const labels: Record<string, string> = {
+    monthly: "Bulanan",
+    annual: "Tahunan",
+    half_yearly: "Setengah tahunan",
+    installment: "Ansuran",
+    one_off: "Sekali sahaja",
+    flexible: "Fleksibel",
+  };
+  const base = labels[frequency] ?? frequency;
   return dueDay !== null ? `${base} · Hari ke-${dueDay}` : base;
 }
 
