@@ -6,8 +6,9 @@ const uuid=(v:unknown):v is string=>typeof v==="string"&&/^[0-9a-f]{8}-[0-9a-f]{
 function sen(v:FormDataEntryValue|null){if(typeof v!=="string"||!/^\d{1,7}(\.\d{1,2})?$/.test(v))return null;const [w,f=""]=v.split(".");return Number(w)*100+Number(f.padEnd(2,"0"));}
 function finish(status:string):never{revalidatePath("/dashboard");redirect("/dashboard/transactions?status="+status);}
 export async function manageTransaction(form:FormData){
- const {db,sandbox}=await uatContext();const id=form.get("id"),operation=form.get("operation");
+ const {db,member,sandbox}=await uatContext();const id=form.get("id"),operation=form.get("operation");
  if(!sandbox||!uuid(id)||typeof operation!=="string"||!["create","edit","soft_delete","restore"].includes(operation))finish("invalid");
+ if(operation==="restore"&&member.role!=="admin")finish("error");
  let payload:Record<string,unknown>={};
  if(operation==="create"||operation==="edit"){
  const description=form.get("description"),kind=form.get("kind"),date=form.get("date"),amount=sen(form.get("amount")),personal=sen(form.get("personal")),revision=form.get("revision");

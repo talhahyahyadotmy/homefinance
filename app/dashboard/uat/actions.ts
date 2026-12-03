@@ -45,9 +45,10 @@ export async function createCommitment(form:FormData){
  finish(error?"error":"created");
 }
 export async function managePayment(form:FormData){
- const {db,sandbox}=await uatContext();
+ const {db,member,sandbox}=await uatContext();
  const id=form.get("transaction"), action=form.get("operation");
  if(!sandbox||!uuid(id)||(action!=="soft_delete"&&action!=="restore"))finish("invalid");
+ if(action==="restore"&&member.role!=="admin")finish("recovery_error");
  const {error}=await db.rpc("manage_uat_payment",{p_household:sandbox.id,p_transaction:id,p_action:action});
  finish(error?"recovery_error":action==="restore"?"restored":"deleted");
 }
