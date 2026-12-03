@@ -514,7 +514,7 @@ export default async function UatPage({
                         <input name="personal" className={input} inputMode="decimal" required defaultValue="0" />
                       </label>
                       <p className="text-xs text-slate-600">
-                        Payer: akaun yang sedang login. Tarikh: hari ini (MYT). UAT only.
+                        Pembayar: akaun aktif semasa · Tarikh: hari ini (MYT). Pasangan anda akan dimaklumkan secara automatik.
                       </p>
                       <button className={btn}>Record UAT payment</button>
                     </form>

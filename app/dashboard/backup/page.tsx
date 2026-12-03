@@ -8,6 +8,7 @@ import {
   evaluateStorageAlert,
 } from "../../../lib/backup-retention.mjs";
 import BackupClient from "./backup-client";
+import { recordBackupRun } from "./actions";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -209,6 +210,38 @@ export default async function Backup() {
                 })}
               </div>
             )}
+
+            <details className="border-t border-slate-100 pt-3">
+              <summary className="text-xs font-semibold text-blue-700">
+                + Rekod larian sandaran (Admin)
+              </summary>
+              <form action={recordBackupRun} className="mt-3 max-w-xl space-y-2.5 text-xs">
+                <div className="grid gap-2.5 sm:grid-cols-2">
+                  <label className="block space-y-1">
+                    Jenis larian
+                    <select name="trigger_kind" defaultValue="manual" className="w-full">
+                      <option value="manual">Manual</option>
+                      <option value="manual_pre_change">Manual (sebelum perubahan besar)</option>
+                      <option value="monthly">Bulanan</option>
+                    </select>
+                  </label>
+                  <label className="block space-y-1">
+                    Status
+                    <select name="run_status" defaultValue="verified" className="w-full">
+                      <option value="verified">Disahkan (Verified)</option>
+                      <option value="failed">Gagal (sandaran lama dikekalkan)</option>
+                    </select>
+                  </label>
+                </div>
+                <label className="block space-y-1">
+                  Catatan (pilihan)
+                  <input name="notes" maxLength={240} placeholder="Contoh: Sandaran sebelum semakan bulanan" className="w-full" />
+                </label>
+                <button type="submit" className="zaimu-action">
+                  Simpan rekod sandaran
+                </button>
+              </form>
+            </details>
           </section>
         </>
       ) : (

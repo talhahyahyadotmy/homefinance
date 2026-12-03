@@ -126,6 +126,7 @@ function buildValidV2Snapshot() {
       shopping_items: [
         { id: listItemId, household_id: HOUSEHOLD_ID, list_id: listId, name: "Rice 5kg" },
       ],
+      debt_statement_reconciliations: [],
       commitment_reminders: [
         { id: remId, household_id: HOUSEHOLD_ID, commitment_id: commId, days_before: 3, enabled: true },
       ],
@@ -141,6 +142,7 @@ function buildValidV2Snapshot() {
           snapshot_format: BACKUP_SNAPSHOT_V2_FORMAT,
         },
       ],
+      legacy_archives: [],
     },
   };
 }
@@ -163,7 +165,7 @@ test("policy constants match W5 release gates", () => {
   assert.equal(TARGET_RPO_HOURS, 24);
   assert.equal(TARGET_RTO_HOURS, 4);
   assert.equal(V1_SNAPSHOT_TABLES.length, 15);
-  assert.equal(V2_SNAPSHOT_TABLES.length, 18);
+  assert.equal(V2_SNAPSHOT_TABLES.length, 20);
 });
 
 test("evaluateStorageAlert computes exact BigInt 79.9% false and 80.0% true boundaries", () => {
@@ -326,7 +328,7 @@ test("full encrypted roundtrip: encryptSnapshot -> decryptSnapshot (v1) and decr
   const v2Check = verifyBackupSnapshotIntegrity(v2Decrypted);
   assert.equal(v2Check.ok, true, `Unexpected integrity errors: ${v2Check.errors.join("; ")}`);
   assert.equal(v2Check.format, BACKUP_SNAPSHOT_V2_FORMAT);
-  assert.equal(Object.keys(v2Check.tableCounts).length, 18);
+  assert.equal(Object.keys(v2Check.tableCounts).length, 20);
   assert.equal(v2Check.tableCounts.transactions, 2);
   assert.equal(v2Check.tableCounts.commitment_reminders, 1);
   assert.equal(v2Check.tableCounts.household_digest_settings, 1);

@@ -239,3 +239,24 @@ export async function settleDebtState(_prev:ActionState|null,form:FormData):Prom
  return okSaved(validRequestId,"Bayaran atau kutipan hutang disimpan.");
 }
 
+export async function reconcileDebtStatement(form:FormData){
+ const {db,sandbox}=await uatContext();
+ const debtId=form.get("debt");
+ const statementOn=form.get("statement_on");
+ const balance=parseMyrToSen(form.get("statement_balance"));
+ const note=validateTextLength(form.get("note"),0,240);
+ const {redirect}=await import("next/navigation");
+ if(!sandbox||!isUuid(debtId)||!isIsoDate(statementOn)||balance===null||balance<0||balance>MAX_DEBT_SEN){
+  return redirect(path+"?status=invalid");
+ }
+ const {error}=await db.rpc("reconcile_uat_debt_statement",{
+  p_household:sandbox.id,
+  p_debt:debtId,
+  p_statement_on:statementOn,
+  p_statement_balance_sen:balance,
+  p_note:note||null,
+ });
+ revalidatePath(path);
+ return redirect(path+"?status="+(error?"error":"reconciled"));
+}
+

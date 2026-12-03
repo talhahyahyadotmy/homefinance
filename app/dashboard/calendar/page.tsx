@@ -1,54 +1,23 @@
 import Link from "next/link";
 import { ModuleHeader, SandboxEmpty } from "../module-ui";
-import ForecastSimulator from "./forecast-simulator";
 import { uatContext } from "../../../lib/uat-context";
 import {
   CALENDAR_HORIZONS,
+  DEFAULT_CALENDAR_LIMIT,
   buildCalendarHref,
   normalizeCalendarQuery,
   parseCalendarPage,
-  type CalendarRow,
 } from "../../../lib/calendar-page.mjs";
+import ForecastSimulator from "./forecast-simulator";
+import { CalendarBoard } from "./calendar-board";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 const money = (v: number) =>
-  new Intl.NumberFormat("ms-MY", {
-    style: "currency",
-    currency: "MYR",
-  }).format(v / 100);
-
-const eventTypeLabels: Record<string, string> = {
-  bill: "Bill",
-  unpaid_service: "Unpaid service",
-  maintenance: "Maintenance due",
-  road_tax: "Road tax",
-  insurance: "Insurance",
-  warranty: "Warranty",
-  shopping: "Shopping",
-  projected_bill: "Projected bill",
-};
-
-function describeEvent(row: CalendarRow): string {
-  const typeLabel = eventTypeLabels[row.event_type] ?? row.event_type;
-  switch (row.date_status) {
-    case "noncash_reminder":
-      return `${row.due_on} · ${typeLabel} · Noncash reminder`;
-    case "unpaid_invoice":
-      return `${row.due_on} · Unpaid invoice (tarikh servis)`;
-    case "past_date":
-      if (row.event_type === "bill") {
-        return `${row.due_on} · ${typeLabel} · Overdue bill`;
-      }
-      if (row.event_type === "projected_bill") {
-        return `${row.due_on} · Unissued projection · past date`;
-      }
-      return `${row.due_on} · ${typeLabel} · Past date`;
-    case "upcoming":
-      return `${row.due_on} · ${typeLabel} · Upcoming`;
-  }
-}
+  new Intl.NumberFormat("ms-MY", { style: "currency", currency: "MYR" }).format(
+    v / 100
+  );
 
 export default async function Calendar({
   searchParams,
@@ -57,238 +26,170 @@ export default async function Calendar({
 }) {
   const { db, sandbox } = await uatContext();
   const params = await searchParams;
-  const q = normalizeCalendarQuery({ days: params.days, offset: params.offset });
+  const q = normalizeCalendarQuery(params);
 
-  const result = sandbox
+  const pageRes = sandbox
     ? await db.rpc("uat_calendar_page", {
         p_household: sandbox.id,
         p_days: q.days,
         p_offset: q.offset,
-        p_limit: q.limit,
+        p_limit: DEFAULT_CALENDAR_LIMIT,
       })
     : null;
 
-  const parsed =
-    sandbox && result && !result.error
-      ? parseCalendarPage(result.data, q.days)
-      : null;
   const pageData =
-    parsed && parsed.offset === q.offset && parsed.limit === q.limit
-      ? parsed
+    sandbox && pageRes && !pageRes.error
+      ? parseCalendarPage(pageRes.data, q.days)
       : null;
 
-  const hasPrev = pageData ? pageData.offset > 0 : false;
-  const prevOffset = pageData ? Math.max(0, pageData.offset - pageData.limit) : 0;
-  const hasNext = pageData
-    ? pageData.offset + pageData.rows.length < pageData.matchedCount
-    : false;
+  const hasPrev = Boolean(pageData && pageData.offset > 0);
+  const hasNext = Boolean(
+    pageData && pageData.offset + pageData.rows.length < pageData.matchedCount
+  );
+  const prevOffset = pageData
+    ? Math.max(0, pageData.offset - pageData.limit)
+    : 0;
   const nextOffset = pageData ? pageData.offset + pageData.limit : 0;
-  const rangeStart =
-    pageData && pageData.rows.length > 0 ? pageData.offset + 1 : 0;
-  const rangeEnd =
-    pageData && pageData.rows.length > 0
-      ? pageData.offset + pageData.rows.length
-      : 0;
 
   return (
     <main className="zaimu-module">
-      <ModuleHeader title="Financial Calendar & Forecast" />
+      <ModuleHeader
+        title="Kalendar & Unjuran Kewangan"
+        subtitle="Pantau tarikh bayaran terdekat, rancang tunai, dan terus ambil tindakan"
+      />
 
-      <p className="rounded-xl border border-blue-100 bg-blue-50/60 px-4 py-3 text-xs leading-relaxed text-slate-700">
-        Unjuran merangkumi bil dijana, komitmen berulang yang dijadualkan, dan acara kewangan lain. Amaun belum diketahui tidak diandaikan sebagai RM 0.00.
-      </p>
-
-      <nav aria-label="Forecast horizon" className="flex flex-wrap gap-2">
-        {CALENDAR_HORIZONS.map((d) => (
-          <Link
-            key={d}
-            href={buildCalendarHref(d, 0)}
-            prefetch={false}
-            aria-current={d === q.days ? "page" : undefined}
-            className={
-              "rounded-xl px-4 py-2 text-sm font-semibold " +
-              (d === q.days
-                ? "bg-blue-600 text-white"
-                : "border border-slate-200 bg-white")
-            }
-          >
-            {d} hari
-          </Link>
-        ))}
-      </nav>
+      {/* Actionable Orientation Bar + Horizon Switcher */}
+      <section className="zaimu-card-tint flex flex-wrap items-center justify-between gap-3 p-4">
+        <div className="min-w-0 flex-1">
+          <p className="text-xs font-bold uppercase tracking-wider text-blue-800">
+            Panduan pantas · Rancang aliran tunai
+          </p>
+          <p className="mt-1 text-xs leading-relaxed text-slate-700">
+            Pilih tempoh di kanan untuk lihat berapa tunai diperlukan, klik tarikh pada kalendar untuk fokus harian, atau tekan terus pautan bayar pada setiap agenda.
+          </p>
+        </div>
+        <nav aria-label="Forecast horizon" className="flex flex-wrap gap-1.5">
+          {CALENDAR_HORIZONS.map((d) => (
+            <Link
+              key={d}
+              href={buildCalendarHref(d, 0)}
+              prefetch={false}
+              aria-current={d === q.days ? "page" : undefined}
+              className={
+                "rounded-lg px-3 py-1.5 text-xs font-semibold transition " +
+                (d === q.days
+                  ? "bg-[#1e3a5f] text-white shadow-xs"
+                  : "border border-slate-200 bg-white text-slate-700 hover:bg-blue-50")
+              }
+            >
+              {d} hari
+            </Link>
+          ))}
+        </nav>
+      </section>
 
       {!sandbox ? (
         <SandboxEmpty />
       ) : !pageData ? (
         <p role="alert">
-          Data kalender tidak tersedia atau tidak lengkap. Jumlah tidak
-          dipaparkan.
+          Data kalendar tidak tersedia atau tidak lengkap. Jumlah tidak dipaparkan.
         </p>
       ) : (
         <>
-          <section className="rounded-2xl border border-blue-200 bg-blue-50 p-5 space-y-3">
-            <div>
-              <p className="text-sm text-blue-900">
-                Known forecast hingga {pageData.until} (inklusif, setakat{" "}
-                {pageData.asOf} termasuk tarikh terdahulu)
+          {/* Compact 4-KPI Forecast Strip */}
+          <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="zaimu-card p-4">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                Keperluan tunai ({pageData.days} hari)
               </p>
-              <p className="zaimu-money text-3xl font-bold text-blue-950">
+              <p className="zaimu-money mt-1 text-2xl font-bold text-slate-900">
                 {money(pageData.summary.known)}
               </p>
+              <p className="mt-1 text-[11px] text-slate-500">Hingga {pageData.until}</p>
             </div>
-
-            <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
-              <div>
-                <dt className="text-xs text-blue-900">Amaun disahkan (confirmed)</dt>
-                <dd className="zaimu-money font-semibold text-blue-950">
-                  {money(pageData.summary.confirmed)}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-xs text-blue-900">Amaun anggaran (estimated)</dt>
-                <dd className="zaimu-money font-semibold text-blue-950">
-                  {money(pageData.summary.estimated)}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-xs text-blue-900">
-                  Amaun diketahui bertarikh sebelum {pageData.asOf} (bukan semua
-                  hutang tertunggak)
-                </dt>
-                <dd className="zaimu-money font-semibold text-blue-950">
-                  {money(pageData.summary.priorDateKnown)}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-xs text-blue-900">Jumlah acara horizon</dt>
-                <dd className="font-semibold text-blue-950">
-                  {pageData.matchedCount} acara
-                </dd>
-              </div>
-            </dl>
-
-            <p className="text-sm text-blue-950">
-              <b>{pageData.summary.unknownCount}</b> acara tanpa amaun diketahui
-              (tidak dikira RM0) ·{" "}
-              <b>{pageData.summary.noncashReminderCount}</b> peringatan bukan
-              tunai / waranti (dikecualikan daripada jumlah tunai)
-            </p>
+            <div className="zaimu-card p-4">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                Amaun disahkan
+              </p>
+              <p className="zaimu-money mt-1 text-2xl font-bold text-slate-900">
+                {money(pageData.summary.confirmed)}
+              </p>
+              <p className="mt-1 text-[11px] text-slate-500">Bil &amp; komitmen muktamad</p>
+            </div>
+            <div className="zaimu-card p-4">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                Anggaran &amp; belian
+              </p>
+              <p className="zaimu-money mt-1 text-2xl font-bold text-slate-900">
+                {money(pageData.summary.estimated)}
+              </p>
+              <p className="mt-1 text-[11px] text-slate-500">
+                +{pageData.summary.unknownCount} item tanpa amaun (bukan RM0)
+              </p>
+            </div>
+            <div className="zaimu-card p-4">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                Lewat tarikh
+              </p>
+              <p className="zaimu-money mt-1 text-2xl font-bold text-rose-700">
+                {money(pageData.summary.priorDateKnown)}
+              </p>
+              <p className="mt-1 text-[11px] text-slate-500">
+                {pageData.matchedCount} jumlah acara · {pageData.summary.noncashReminderCount} peringatan
+              </p>
+            </div>
           </section>
 
-          <section className="zaimu-card p-5">
-            <div className="zaimu-row">
-              <div>
-                <h2 className="font-bold">Calendar events</h2>
-                <p className="mt-1 text-xs text-slate-600">
-                  {pageData.matchedCount === 0
-                    ? "Memaparkan 0 daripada 0 acara"
-                    : pageData.rows.length > 0
-                      ? `Memaparkan ${rangeStart}–${rangeEnd} daripada ${pageData.matchedCount} acara`
-                      : `Tiada acara pada offset ${pageData.offset} daripada ${pageData.matchedCount} acara`}
-                </p>
-              </div>
+          {/* Interactive Modern Monthly Calendar Grid + Actionable Agenda */}
+          <CalendarBoard asOf={pageData.asOf} rows={pageData.rows} />
 
-              <nav
-                aria-label="Calendar pagination"
-                className="flex flex-wrap items-center gap-2"
-              >
+          {/* Pagination bar (shown cleanly when multi-page) */}
+          {(hasPrev || hasNext) && (
+            <nav
+              aria-label="Calendar pagination"
+              className="zaimu-card flex flex-wrap items-center justify-between gap-2 p-3.5 text-xs"
+            >
+              <span className="text-slate-600">
+                Halaman acara ({pageData.offset + 1}–{pageData.offset + pageData.rows.length} daripada {pageData.matchedCount})
+              </span>
+              <div className="flex items-center gap-2">
                 {hasPrev ? (
-                  <Link
-                    href={buildCalendarHref(pageData.days, prevOffset)}
-                    prefetch={false}
-                    className="zaimu-secondary"
-                  >
-                    Sebelumnya
+                  <Link href={buildCalendarHref(pageData.days, prevOffset)} prefetch={false} className="zaimu-secondary">
+                    ← Sebelumnya
                   </Link>
                 ) : (
-                  <span
-                    aria-disabled="true"
-                    className="zaimu-secondary opacity-50"
-                  >
-                    Sebelumnya
-                  </span>
+                  <span aria-disabled="true" className="zaimu-secondary opacity-50">← Sebelumnya</span>
                 )}
                 {hasNext ? (
-                  <Link
-                    href={buildCalendarHref(pageData.days, nextOffset)}
-                    prefetch={false}
-                    className="zaimu-secondary"
-                  >
-                    Seterusnya
+                  <Link href={buildCalendarHref(pageData.days, nextOffset)} prefetch={false} className="zaimu-secondary">
+                    Seterusnya →
                   </Link>
                 ) : (
-                  <span
-                    aria-disabled="true"
-                    className="zaimu-secondary opacity-50"
-                  >
-                    Seterusnya
-                  </span>
+                  <span aria-disabled="true" className="zaimu-secondary opacity-50">Seterusnya →</span>
                 )}
-              </nav>
+              </div>
+            </nav>
+          )}
+
+          {/* Collapsible Cash Simulator */}
+          <details className="zaimu-card p-4 sm:p-5">
+            <summary className="text-sm font-bold text-slate-900">
+              Simulator Baki Tunai — semak cukup atau tidak untuk {pageData.days} hari
+            </summary>
+            <p className="mt-1.5 text-xs text-slate-600">
+              Masukkan baki tunai yang anda ada dan pilih acara yang ingin dibayar dahulu. Simulasi ini tidak mengubah rekod pangkalan data.
+            </p>
+            <div className="mt-3">
+              <ForecastSimulator
+                key={pageData.days}
+                asOf={pageData.asOf}
+                until={pageData.until}
+                matchedCount={pageData.matchedCount}
+                summary={pageData.summary}
+                rows={pageData.rows}
+              />
             </div>
-
-            {pageData.rows.map((row) => (
-              <div
-                key={row.event_id}
-                className="mt-3 zaimu-row border-t border-slate-100 pt-3 text-sm"
-              >
-                <div>
-                  <b>{row.title}</b>
-                  <p className="text-xs text-slate-600">{describeEvent(row)}</p>
-                </div>
-                <div className="text-right">
-                  <b className="zaimu-money">
-                    {row.date_status === "noncash_reminder"
-                      ? "Reminder"
-                      : row.amount === null
-                        ? "Unknown"
-                        : money(row.amount)}
-                  </b>
-                  {row.is_estimate && row.date_status !== "noncash_reminder" && (
-                    <p className="text-xs text-slate-500">Estimate</p>
-                  )}
-                </div>
-              </div>
-            ))}
-
-            {!pageData.rows.length && (
-              <div className="mt-3 space-y-2 text-sm text-slate-600">
-                <p>
-                  {pageData.matchedCount > 0
-                    ? "Tiada acara pada halaman ini."
-                    : "Tiada acara."}
-                </p>
-                {pageData.matchedCount > 0 && pageData.offset > 0 && (
-                  <Link
-                    href={buildCalendarHref(pageData.days, 0)}
-                    prefetch={false}
-                    className="zaimu-secondary"
-                  >
-                    Kembali ke halaman pertama
-                  </Link>
-                )}
-              </div>
-            )}
-          </section>
-
-          <ForecastSimulator
-            key={pageData.days}
-            asOf={pageData.asOf}
-            until={pageData.until}
-            matchedCount={pageData.matchedCount}
-            summary={pageData.summary}
-            rows={pageData.rows}
-          />
-
-          <p className="text-xs text-slate-500">
-            Forecast ini tidak merangkumi semua perbelanjaan masa hadapan
-            {pageData.forecastComplete ? "" : " (liputan separa)"}. Mileage-only
-            maintenance tidak dimasukkan sehingga tarikh diketahui. Hutang tanpa
-            jadual bayaran dan bil fleksibel yang belum dijana tidak dimasukkan.
-            Horizon tidak ditambah kepada Required Funds. Unjuran tidak menjana
-            bil atau transaksi. Penjanaan Cron belum aktif. Simulator tidak
-            mengubah rekod.
-          </p>
+          </details>
         </>
       )}
     </main>

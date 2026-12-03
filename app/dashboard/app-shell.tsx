@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { IslamicMonogram } from "./islamic-motifs";
+import { FormValidationGuard } from "./form-guard";
 
 const groups = [
   {
@@ -74,6 +75,7 @@ export default function DashboardLayout({
 
   return (
     <div className="zaimu-shell">
+      <FormValidationGuard />
       <a href="#zaimu-content" className="zaimu-skip">Langkau ke kandungan</a>
       <aside className="zaimu-sidebar">
         <Link href="/dashboard" prefetch={false} className="zaimu-brand">

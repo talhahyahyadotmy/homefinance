@@ -198,60 +198,76 @@ export default async function Reports({
               </div>
             ))}
 
-            <h3 className="mt-5 font-semibold text-sm">By category</h3>
+            <h3 className="mt-5 text-sm font-semibold text-slate-900">Mengikut kategori &amp; sumber dana</h3>
             {report.contributions.length === 0 ? (
               <p className="mt-2 text-xs text-slate-600">Tiada aliran keluar dalam tempoh ini.</p>
             ) : (
               report.contributions.map((c, i) => (
                 <div key={`${c.category}-${c.owner_kind}-${c.owner_user_id ?? "none"}-${i}`} className="mt-2 flex justify-between gap-2 text-xs">
-                  <span>
-                    {c.category} · {ownerBucketLabel(ownerBucketKey(c, user.id))}
+                  <span className="text-slate-700">
+                    {c.category === "UAT only" ? "Umum & Komitmen" : c.category === "Uncategorized" ? "Hutang & Lain-lain" : c.category} · {ownerBucketLabel(ownerBucketKey(c, user.id))}
                   </span>
-                  <b className="zaimu-money">{money(c.amount_sen)}</b>
+                  <b className="zaimu-money text-slate-900">{money(c.amount_sen)}</b>
                 </div>
               ))
             )}
           </section>
 
           <section className="zaimu-card p-5">
-            <h2 className="font-bold">Category report</h2>
-            {report.categories.length === 0 ? (
+            <h2 className="font-bold">Laporan Kategori</h2>
+            <p className="mt-0.5 text-xs text-slate-500">Jumlah aliran keluar keluarga mengikut kategori perbelanjaan.</p>
+            {report.categories.filter((c) => c.cash_out_sen > 0 || (c.known_expense_sen ?? 0) > 0).length === 0 ? (
               <p className="mt-2 text-xs text-slate-600">Tiada kategori dalam tempoh ini.</p>
             ) : (
-              report.categories.map((c) => (
-                <div key={c.category} className="mt-3 flex justify-between border-t pt-3 text-sm">
-                  <span>{c.category}</span>
-                  <div className="text-right">
-                    <b className="zaimu-money">{money(c.cash_out_sen)}</b>
-                    <p className="text-xs text-slate-600">
-                      Expense {money(c.known_expense_sen)}
-                    </p>
+              report.categories
+                .filter((c) => c.cash_out_sen > 0 || (c.known_expense_sen ?? 0) > 0)
+                .map((c) => {
+                const label =
+                  c.category === "UAT only"
+                    ? "Umum & Komitmen"
+                    : c.category === "Uncategorized"
+                      ? "Hutang & Lain-lain"
+                      : c.category;
+                const pct = summary.cashOut > 0 ? Math.round((c.cash_out_sen / summary.cashOut) * 100) : 0;
+                return (
+                  <div key={c.category} className="mt-3 border-t border-slate-100 pt-3 text-sm">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-slate-800">{label}</span>
+                      <div className="text-right">
+                        <b className="zaimu-money text-slate-900">{money(c.cash_out_sen)}</b>
+                        <p className="text-[11px] text-slate-500">
+                          {pct}% daripada aliran keluar
+                        </p>
+                      </div>
+                    </div>
                   </div>
-                </div>
-              ))
+                );
+              })
             )}
           </section>
 
           <section className="zaimu-card p-5">
-            <h2 className="font-bold">Export report</h2>
-            <p className="text-xs text-slate-600">
-              Fail mengandungi data kewangan ujian. CSV, JSON, Excel dan ZIP laporan; bukan backup
-              pemulihan.
+            <h2 className="font-bold">Eksport &amp; Cetak Laporan</h2>
+            <p className="mt-1 text-xs text-slate-600">
+              Muat turun penyata kewangan dalam format Excel untuk analisis lanjut, atau buka paparan PDF A4 yang kemas untuk dicetak dan disimpan.
             </p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {(["csv", "json", "xlsx", "zip"] as const).map((f) => (
-                <a
-                  key={f}
-                  href={`/dashboard/reports/export?format=${f}&period=${p.period}`}
-                  className="zaimu-secondary"
-                >
-                  {f.toUpperCase()}
-                </a>
-              ))}
+            <div className="mt-3.5 flex flex-wrap gap-2.5">
+              <a
+                href={`/dashboard/reports/export?format=xlsx&period=${p.period}`}
+                className="zaimu-action text-xs"
+              >
+                Muat turun Excel (.xlsx)
+              </a>
+              <Link
+                href={`/dashboard/reports/print?period=${p.period}`}
+                prefetch={false}
+                className="zaimu-secondary text-xs"
+              >
+                Cetak / Simpan PDF (A4)
+              </Link>
             </div>
-            <p className="mt-3 text-xs text-slate-600">
-              {summary.count} transaksi · Amaun export dalam sen (integer tepat; JSON v2 menyertakan
-              rentetan integer tepat).
+            <p className="mt-3 text-xs text-slate-500">
+              {summary.count} rekod transaksi dalam tempoh terpilih.
             </p>
           </section>
         </>
