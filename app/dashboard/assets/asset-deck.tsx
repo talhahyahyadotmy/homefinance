@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { IslamicCornerOrnament } from "../islamic-motifs";
+import { ModernDatePicker } from "../modern-date-picker";
 import ServiceItems from "./service-items";
 
 export type AssetRecord = {
@@ -306,10 +307,10 @@ export function AssetCardDeck({
             <input type="hidden" name="request" value={reqKey} />
             <input type="hidden" name="asset" value={active.id} />
             <div className="grid gap-2.5 sm:grid-cols-2">
-              <label className="block space-y-1">
-                Tarikh servis
-                <input type="date" name="date" defaultValue={today} max={today} required className="w-full" />
-              </label>
+              <div className="space-y-1">
+                <span>Tarikh servis</span>
+                <ModernDatePicker name="date" defaultValue={today} max={today} required ariaLabel="Tarikh servis" />
+              </div>
               <label className="block space-y-1">
                 Mileage semasa servis (km)
                 <input type="number" name="km" min={0} max={10000000} placeholder="Contoh: 65000" className="w-full" />
@@ -386,10 +387,10 @@ export function AssetCardDeck({
                           <input type="hidden" name="request" value={reqKey} />
                           <input type="hidden" name="service" value={s.id} />
                           <div className="grid gap-2.5 sm:grid-cols-2">
-                            <label className="block space-y-1">
-                              Tarikh bayar
-                              <input name="date" type="date" min={s.serviced_on} max={today} defaultValue={today} required className="w-full" />
-                            </label>
+                            <div className="space-y-1">
+                              <span>Tarikh bayar</span>
+                              <ModernDatePicker name="date" min={s.serviced_on} max={today} defaultValue={today} required ariaLabel="Tarikh bayar invois" />
+                            </div>
                             <label className="block space-y-1">
                               Dana peribadi RM (baki dana bersama)
                               <input name="personal" inputMode="decimal" defaultValue="0" required className="w-full" />

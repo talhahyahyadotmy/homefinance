@@ -2,6 +2,7 @@ import Link from "next/link";
 import { randomUUID } from "node:crypto";
 import { ModuleHeader, SandboxEmpty } from "../module-ui";
 import { ModernSelect } from "../custom-select";
+import { ModernDatePicker } from "../modern-date-picker";
 import {
   buildHistoryHref,
   normalizeHistoryQuery,
@@ -89,17 +90,16 @@ function Entry({
           className={input}
         />
       </label>
-      <label className="block text-sm">
-        Tarikh
-        <input
+      <div className="space-y-1 text-sm">
+        <span>Tarikh</span>
+        <ModernDatePicker
           name="date"
-          type="date"
           required
           max={today}
           defaultValue={row?.occurred_on ?? today}
-          className={input}
+          ariaLabel="Tarikh transaksi"
         />
-      </label>
+      </div>
       <label className="block text-sm">
         Dana peribadi RM (baki dana bersama; income mesti 0)
         <input
@@ -119,14 +119,14 @@ function Entry({
           className={input}
         />
       </label>
-      <button className={button}>{row ? "Save changes" : "Record UAT transaction"}</button>
+      <button className={button}>{row ? "Simpan perubahan" : "Rekod transaksi"}</button>
     </form>
   );
 }
 
 function TransferEntry({ today }: { today: string }) {
   return (
-    <form action={recordTransfer} className="mt-3 space-y-3">
+    <form action={recordTransfer} className="mt-3 max-w-lg space-y-3">
       <input type="hidden" name="request" value={randomUUID()} />
       <p className="text-xs text-slate-600">
         Pindahan dalaman dan simpanan direkod berasingan dan dikecualikan daripada jumlah perbelanjaan serta pendapatan isi rumah (BR-011).
@@ -146,11 +146,11 @@ function TransferEntry({ today }: { today: string }) {
         Amaun RM
         <input name="amount" inputMode="decimal" required className={input} />
       </label>
-      <label className="block text-sm">
-        Tarikh
-        <input name="date" type="date" required max={today} defaultValue={today} className={input} />
-      </label>
-      <button className={button}>Record transfer / savings</button>
+      <div className="space-y-1 text-sm">
+        <span>Tarikh</span>
+        <ModernDatePicker name="date" required max={today} defaultValue={today} ariaLabel="Tarikh pindahan" />
+      </div>
+      <button className={button}>Rekod pindahan / simpanan</button>
     </form>
   );
 }

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { ModuleHeader, SandboxEmpty } from "../module-ui";
 import { ModernSelect } from "../custom-select";
+import { ModernDatePicker } from "../modern-date-picker";
 import { uatContext } from "../../../lib/uat-context";
 import { createAsset, recordService, payService } from "./actions";
 import {
@@ -100,18 +101,18 @@ export default async function Assets({
                   Odometer (km)
                   <input name="km" type="number" min={0} max={10000000} placeholder="Pilihan" className="w-full" />
                 </label>
-                <label className="block space-y-1 font-medium text-slate-700">
-                  Tamat cukai jalan
-                  <input name="road" type="date" className="w-full" />
-                </label>
-                <label className="block space-y-1 font-medium text-slate-700">
-                  Tamat insurans
-                  <input name="insurance" type="date" className="w-full" />
-                </label>
-                <label className="block space-y-1 font-medium text-slate-700">
-                  Tamat waranti
-                  <input name="warranty" type="date" className="w-full" />
-                </label>
+                <div className="space-y-1 font-medium text-slate-700">
+                  <span>Tamat cukai jalan</span>
+                  <ModernDatePicker name="road" placeholder="Pilih tarikh" ariaLabel="Tarikh tamat cukai jalan" />
+                </div>
+                <div className="space-y-1 font-medium text-slate-700">
+                  <span>Tamat insurans</span>
+                  <ModernDatePicker name="insurance" placeholder="Pilih tarikh" ariaLabel="Tarikh tamat insurans" />
+                </div>
+                <div className="space-y-1 font-medium text-slate-700">
+                  <span>Tamat waranti</span>
+                  <ModernDatePicker name="warranty" placeholder="Pilih tarikh" ariaLabel="Tarikh tamat waranti" />
+                </div>
               </div>
               <button type="submit" className="zaimu-action">
                 Simpan aset

@@ -2,6 +2,8 @@ import Link from "next/link";
 import { randomUUID } from "node:crypto";
 import { ModuleHeader, StatusLabel } from "../module-ui";
 import { ModernSelect } from "../custom-select";
+import { ModernDatePicker } from "../modern-date-picker";
+import { BillsFolderDeck } from "./bills-folder-deck";
 import { normalizeBillsQuery, parseBillsPage, type BillStatus } from "../../../lib/bills-page.mjs";
 import { buildHistoryHref, normalizeHistoryQuery, parseHistoryPage } from "../../../lib/history-page.mjs";
 import { uatContext } from "../../../lib/uat-context";
@@ -340,10 +342,10 @@ export default async function UatPage({
                   Amaun RM
                   <input name="amount" required inputMode="decimal" className={input} />
                 </label>
-                <label className="block text-sm">
-                  Due date
-                  <input type="date" name="due" required defaultValue={today} className={input} />
-                </label>
+                <div className="space-y-1 text-sm">
+                  <span>Tarikh matang</span>
+                  <ModernDatePicker name="due" required defaultValue={today} ariaLabel="Tarikh matang bil" />
+                </div>
                 <label className="block text-sm">
                   Frequency
                   <select name="frequency" className={input}>
@@ -367,18 +369,15 @@ export default async function UatPage({
                 <label className="flex items-center gap-2 text-sm">
                   <input type="checkbox" name="debit" /> Expected auto-debit
                 </label>
-                <button className={btn}>Create test commitment</button>
-                <p className="text-xs text-slate-500">
-                  UAT creates the first due instance only; future scheduled generation is not active.
-                </p>
+                <button className={btn}>Simpan komitmen</button>
               </form>
             </details>
 
             <section className="space-y-3" aria-labelledby="bill-list">
               <div className="zaimu-card">
-                <h2 id="bill-list">Commitment list</h2>
-                <p className="mt-1 text-sm text-slate-600">
-                  Carian, tapisan dan halaman diproses di server ({pageData.limit} bil per halaman, satu snapshot SQL). Kedudukan halaman boleh berubah jika ahli lain mengemas kini rekod antara permintaan; unjuran forecast tidak dimasukkan sebagai bil boleh bayar.
+                <h2 id="bill-list">Fail Bil &amp; Komitmen</h2>
+                <p className="mt-1 text-xs text-slate-600">
+                  Klik mana-mana fail bil di bawah untuk membuka butiran dan merekod bayaran dengan pantas ({pageData.limit} bil per halaman).
                 </p>
                 <form
                   key={`${q.q}|${q.filter}|${q.sort}`}
@@ -388,7 +387,7 @@ export default async function UatPage({
                 >
                   {payQuery.offset > 0 && <input type="hidden" name="payOffset" value={payQuery.offset} />}
                   {binQuery.offset > 0 && <input type="hidden" name="binOffset" value={binQuery.offset} />}
-                  <label className="text-sm">
+                  <label className="text-xs font-medium text-slate-600">
                     Cari bil
                     <input
                       className={input}
@@ -432,7 +431,7 @@ export default async function UatPage({
                   </button>
                 </form>
                 <div className="mt-3 zaimu-row">
-                  <p role="status" className="text-sm text-slate-600">
+                  <p role="status" className="text-xs text-slate-600">
                     {pageData.rows.length > 0
                       ? `Memaparkan ${rangeStart}–${rangeEnd} daripada ${pageData.matched_count} bil sepadan (${pageData.total_count} jumlah bil dijana)`
                       : pageData.matched_count > 0
@@ -445,14 +444,14 @@ export default async function UatPage({
                       binOffset: binQuery.offset,
                     })}
                     prefetch={false}
-                    className="zaimu-secondary"
+                    className="zaimu-secondary text-xs"
                   >
-                    Clear filters
+                    Reset tapisan
                   </Link>
                 </div>
               </div>
 
-              {pageData.rows.length === 0 && (
+              {pageData.rows.length === 0 ? (
                 <div className="zaimu-empty">
                   {pageData.matched_count > 0 && pageData.offset >= pageData.matched_count ? (
                     <div className="space-y-3">
@@ -465,64 +464,14 @@ export default async function UatPage({
                     <p>Tiada bil sepadan dengan carian atau tapisan ini.</p>
                   )}
                 </div>
+              ) : (
+                <BillsFolderDeck
+                  rows={pageData.rows}
+                  ready={Boolean(ready)}
+                  confirmBillAction={confirmBill}
+                  recordPaymentAction={recordPayment}
+                />
               )}
-
-              {pageData.rows.map((row) => (
-                <article key={row.id} className="zaimu-card p-5">
-                  <div className="zaimu-row">
-                    <div>
-                      <h3 className="font-bold">{row.name}</h3>
-                      <p className="text-xs text-slate-600">
-                        P{row.priority} · Due {row.due_on} · Period {row.period_start}
-                        {row.expected_debit ? " · Expected debit" : ""}
-                      </p>
-                      <StatusLabel kind={row.status}>{statusLabels[row.status]}</StatusLabel>
-                    </div>
-                    <div className="text-right">
-                      <p className="zaimu-money font-bold">{money(row.outstanding)}</p>
-                      <p className="zaimu-money text-xs text-slate-600">
-                        of {money(row.amount)}
-                        {row.paid > 0 ? ` · Paid ${money(row.paid)}` : ""}
-                      </p>
-                    </div>
-                  </div>
-                  {row.is_estimate ? (
-                    <form action={confirmBill} className="mt-4 space-y-3">
-                      <input type="hidden" name="instance" value={row.id} />
-                      <label className="block text-sm">
-                        Actual bill (RM)
-                        <input
-                          name="amount"
-                          className={input}
-                          inputMode="decimal"
-                          required
-                          defaultValue={(row.amount / 100).toFixed(2)}
-                        />
-                      </label>
-                      <button className={btn}>Confirm actual bill</button>
-                    </form>
-                  ) : row.outstanding > 0 && ready ? (
-                    <form action={recordPayment} className="mt-4 space-y-3">
-                      <input type="hidden" name="instance" value={row.id} />
-                      <input type="hidden" name="request" value={randomUUID()} />
-                      <label className="block text-sm">
-                        Payment amount (RM)
-                        <input name="amount" className={input} inputMode="decimal" required defaultValue="" />
-                      </label>
-                      <label className="block text-sm">
-                        Personal funds (RM) — baki dari joint funds
-                        <input name="personal" className={input} inputMode="decimal" required defaultValue="0" />
-                      </label>
-                      <p className="text-xs text-slate-600">
-                        Pembayar: akaun aktif semasa · Tarikh: hari ini (MYT). Pasangan anda akan dimaklumkan secara automatik.
-                      </p>
-                      <button className={btn}>Record UAT payment</button>
-                    </form>
-                  ) : row.outstanding > 0 ? (
-                    <p className="mt-3 text-xs">Tekan Sync sandbox untuk menyediakan sumber dana.</p>
-                  ) : null}
-                </article>
-              ))}
 
               {(pageData.matched_count > 0 || hasPrev) && (
                 <nav
