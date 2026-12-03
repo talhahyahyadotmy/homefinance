@@ -79,7 +79,12 @@ export function CreateDebtForm({
       setRequestId(nextRequestId());
     } else {
       setFieldErrors(state.fieldErrors ?? {});
-      setRotateOnEdit(true);
+      if (state.code === "conflict" || Boolean(state.fieldErrors?.request)) {
+        setRequestId(nextRequestId());
+        setRotateOnEdit(false);
+      } else {
+        setRotateOnEdit(true);
+      }
     }
   }, [state, today]);
 
@@ -230,7 +235,12 @@ export function SettleDebtForm({
       setRequestId(nextRequestId());
     } else {
       setFieldErrors(state.fieldErrors ?? {});
-      setRotateOnEdit(true);
+      if (state.code === "conflict" || Boolean(state.fieldErrors?.request)) {
+        setRequestId(nextRequestId());
+        setRotateOnEdit(false);
+      } else {
+        setRotateOnEdit(true);
+      }
     }
   }, [state, today]);
 

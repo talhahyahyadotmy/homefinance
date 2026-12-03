@@ -109,7 +109,7 @@ export default async function Reports({
         })}
       </nav>
 
-      <form className="flex flex-wrap items-end gap-2">
+      <form key={p.period} className="flex flex-wrap items-end gap-2">
         <label className="text-sm">
           Bulan
           <input

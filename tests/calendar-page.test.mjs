@@ -358,9 +358,11 @@ test("normalizeCalendarQuery handles valid values and malformed inputs safely", 
     }),
     { days: 30, offset: 0, limit: 100 }
   );
+  assert.equal(normalizeCalendarQuery({ offset: "2147483647" }).offset, 2147483647);
+  assert.equal(normalizeCalendarQuery({ offset: "2147483648" }).offset, 0);
   assert.equal(
     normalizeCalendarQuery({ offset: String(Number.MAX_SAFE_INTEGER) }).offset,
-    Number.MAX_SAFE_INTEGER
+    0
   );
 });
 
