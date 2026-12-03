@@ -43,27 +43,41 @@ function Glyph({path,size=19}:{path:string;size?:number}){
 function NavLink({item,selected,sectionActive=false,compact=false}:{item:NavItem;selected:boolean;sectionActive?:boolean;compact?:boolean}){
   return (
     <Link href={item.href} prefetch={false} aria-current={selected?"page":undefined} data-active={selected||sectionActive} className="zaimu-nav-link">
-      <Glyph path={item.icon} size={compact?20:18}/>
+      <Glyph path={item.icon} size={compact?19:18}/>
       <span>{compact?item.mobileLabel:item.label}</span>
     </Link>
   );
 }
 
-export default function DashboardLayout({children,preview=false}:{children:React.ReactNode;preview?:boolean}){
+export default function DashboardLayout({
+  children,
+  preview=false,
+  unreadCount=0,
+}:{
+  children:React.ReactNode;
+  preview?:boolean;
+  unreadCount?:number;
+}){
   const pathname=usePathname();
   const active=(href:string)=>href==="/dashboard"?pathname===href:pathname===href||pathname.startsWith(href+"/");
-  const extraLabels:[string,string][]=[["/dashboard/backup","Backup & Recovery"],["/dashboard/reminders","Reminders & Digest"],["/dashboard/opening","Opening & Archive"]];
+  const extraLabels:[string,string][]=[
+    ["/dashboard/backup","Backup & Recovery"],
+    ["/dashboard/reminders","Reminders & Digest"],
+    ["/dashboard/opening","Opening & Archive"],
+    ["/dashboard/notifications","Notifikasi"],
+  ];
   const current=items.find(item=>active(item.href));
   const extra=extraLabels.find(([href])=>active(href));
   const pageLabel=current?.label??extra?.[1]??"Dashboard";
   const moreActive=pathname!=="/dashboard"&&!mobile.some(item=>active(item.href));
+  const badgeText=unreadCount>9?"9+":String(unreadCount);
 
   return (
     <div className="zaimu-shell">
       <a href="#zaimu-content" className="zaimu-skip">Langkau ke kandungan</a>
       <aside className="zaimu-sidebar">
         <Link href="/dashboard" prefetch={false} className="zaimu-brand">
-          <IslamicMonogram size={38}/>
+          <IslamicMonogram size={36}/>
           <span>
             <span className="zaimu-brand-name">zaimu.</span>
             <span className="zaimu-brand-sub">Manage life. Together.</span>
@@ -72,15 +86,15 @@ export default function DashboardLayout({children,preview=false}:{children:React
 
         <Link href="/dashboard/more" prefetch={false} className="zaimu-workspace-pill" aria-label="Tetapan ruang keluarga">
           <span className="flex min-w-0 items-center gap-2.5">
-            <span className="zaimu-squircle bg-blue-50 text-blue-700" style={{width:"2rem",height:"2rem",borderRadius:".6rem"}}>
-              <Glyph path="M3 10l9-7 9 7v10H3z M9 20v-7h6v7" size={16}/>
+            <span className="zaimu-squircle bg-blue-50 text-blue-700" style={{width:"1.9rem",height:"1.9rem",borderRadius:".55rem"}}>
+              <Glyph path="M3 10l9-7 9 7v10H3z M9 20v-7h6v7" size={15}/>
             </span>
             <span className="min-w-0">
               <span className="block truncate text-xs font-bold text-slate-900">Keluarga Zaimu</span>
               <span className="block truncate text-[11px] text-slate-500">Ruang kewangan</span>
             </span>
           </span>
-          <Glyph path="M9 6l6 6-6 6" size={15}/>
+          <Glyph path="M9 6l6 6-6 6" size={14}/>
         </Link>
 
         <nav aria-label="Desktop navigation">
@@ -92,7 +106,7 @@ export default function DashboardLayout({children,preview=false}:{children:React
                   key={item.href}
                   item={item}
                   selected={active(item.href)}
-                  sectionActive={item.href==="/dashboard/more"&&active("/dashboard/backup")}
+                  sectionActive={item.href==="/dashboard/more"&&(active("/dashboard/backup")||active("/dashboard/notifications"))}
                 />
               ))}
             </div>
@@ -108,11 +122,15 @@ export default function DashboardLayout({children,preview=false}:{children:React
       <div className="zaimu-shell-body">
         <header className="zaimu-topbar">
           <div className="zaimu-header-title">
-            <Link href="/dashboard" prefetch={false} className="zaimu-mobile-brand inline-flex items-center gap-2">
-              <IslamicMonogram size={28}/>
-              <span>zaimu.</span>
+            {/* Compact single-row mobile header: monogram + current page title */}
+            <Link href="/dashboard" prefetch={false} className="zaimu-mobile-brand inline-flex min-w-0 items-center gap-2">
+              <IslamicMonogram size={26}/>
+              <span className="truncate text-[15px] font-bold tracking-tight text-slate-900">
+                {pathname==="/dashboard"?"zaimu.":pageLabel}
+              </span>
             </Link>
-            <nav aria-label="Breadcrumb" className="zaimu-crumb">
+            {/* Desktop breadcrumb */}
+            <nav aria-label="Breadcrumb" className="zaimu-crumb hidden lg:flex">
               <Link href="/dashboard" prefetch={false}>Keluarga Zaimu</Link>
               <span aria-hidden="true">›</span>
               <span aria-current="page">{pageLabel}</span>
@@ -124,12 +142,22 @@ export default function DashboardLayout({children,preview=false}:{children:React
               <span className="hidden sm:inline">{preview?"Preview · Data Simulasi":"Sandbox · Data Ujian"}</span>
               <span className="sm:hidden">{preview?"Preview":"Sandbox"}</span>
             </span>
-            <Link href="/dashboard/more" prefetch={false} className="zaimu-household">
-              <Glyph path="M3 10l9-7 9 7v10H3z M9 20v-7h6v7" size={18}/>
-              <span className="hidden sm:inline">Keluarga</span>
+            <Link href="/dashboard/more" prefetch={false} className="zaimu-household hidden sm:inline-flex">
+              <Glyph path="M3 10l9-7 9 7v10H3z M9 20v-7h6v7" size={17}/>
+              <span>Keluarga</span>
             </Link>
-            <Link href="/dashboard/uat#notifications" prefetch={false} className="zaimu-icon-action" aria-label="Notifications (Bills inbox)">
+            <Link
+              href="/dashboard/notifications"
+              prefetch={false}
+              className="zaimu-icon-action relative"
+              aria-label={unreadCount>0?`Notifikasi (${unreadCount} belum dibaca)`:"Notifikasi pasangan"}
+            >
               <Glyph path="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9 M10 21h4" size={18}/>
+              {unreadCount>0&&(
+                <span className="zaimu-bell-badge" aria-hidden="true">
+                  {badgeText}
+                </span>
+              )}
             </Link>
           </div>
         </header>

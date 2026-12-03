@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { isIsoDate, isUuid, parseMyrToSen, validateTextLength } from "../../../lib/action-state";
 import { uatContext } from "../../../lib/uat-context";
+import { notifyPartnerPaymentPush } from "../../../lib/partner-notify";
 
 function optionalSen(v: FormDataEntryValue | null) {
   if (v === null) return 0;
@@ -14,11 +15,12 @@ function optionalSen(v: FormDataEntryValue | null) {
 function finish(status: string): never {
   revalidatePath("/dashboard");
   revalidatePath("/dashboard/transactions");
+  revalidatePath("/dashboard/notifications");
   redirect("/dashboard/transactions?status=" + status);
 }
 
 export async function manageTransaction(form: FormData) {
-  const { db, member, sandbox } = await uatContext();
+  const { db, user, member, sandbox } = await uatContext();
   const id = form.get("id");
   const operation = form.get("operation");
   if (
@@ -69,6 +71,15 @@ export async function manageTransaction(form: FormData) {
     p_action: operation,
     p_payload: payload,
   });
+  if (!error && operation === "create" && payload.kind === "expense" && typeof payload.amount_sen === "number") {
+    const { data: prof } = await db.from("profiles").select("display_name").eq("user_id", user.id).maybeSingle();
+    await notifyPartnerPaymentPush(db, sandbox.id, {
+      actorName: prof?.display_name,
+      description: String(payload.description ?? "perbelanjaan"),
+      amountSen: payload.amount_sen,
+      categoryLabel: "Perbelanjaan Baharu",
+    });
+  }
   finish(error ? "error" : "saved");
 }
 

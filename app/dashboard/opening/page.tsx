@@ -137,22 +137,22 @@ function CompletenessToggleForm({
       <summary className="text-xs font-semibold text-blue-700">
         Tanda belum lengkap / Flag incomplete
       </summary>
-      <form action={toggleCompleteness} className="mt-2 space-y-2">
+      <form action={toggleCompleteness} className="mt-2 max-w-xl space-y-2">
         <input type="hidden" name="entity_type" value={entityType} />
         <input type="hidden" name="entity_id" value={entityId} />
         <input type="hidden" name="incomplete" value="true" />
-        <label className="block text-xs text-slate-700">
+        <label className="block text-xs font-medium text-slate-700">
           Sebab rekod belum lengkap (wajib, maks 240 aksara)
           <input
             name="note"
             required
             maxLength={240}
-            placeholder="Contoh: Sahkan baki pembukaan atau tarikh luput sebelum 1 Jan 2027"
+            placeholder="Contoh: Sahkan baki pembukaan sebelum 1 Jan 2027"
             className={INPUT_CLASS}
           />
         </label>
         <button type="submit" className="zaimu-action">
-          Tanda incomplete
+          Tanda belum lengkap
         </button>
       </form>
     </details>

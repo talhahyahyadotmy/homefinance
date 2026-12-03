@@ -215,6 +215,19 @@ export async function settleDebtState(_prev:ActionState|null,form:FormData):Prom
     conflictMessage:"ID permintaan ini telah digunakan untuk penyelesaian berbeza. Ubah borang atau muat semula halaman.",
    });
   }
+  const [{data:debt},{data:prof}]=await Promise.all([
+   db.from("debt_accounts").select("name,direction").eq("id",debtId).maybeSingle(),
+   db.from("profiles").select("display_name").eq("user_id",ctx.user.id).maybeSingle(),
+  ]);
+  if(debt?.direction==="payable"){
+   const {notifyPartnerPaymentPush}=await import("../../../lib/partner-notify");
+   await notifyPartnerPaymentPush(db,sandbox.id,{
+    actorName:prof?.display_name,
+    description:debt.name||"bayaran hutang",
+    amountSen:principal+interest,
+    categoryLabel:"Bayaran Hutang",
+   });
+  }
  }catch(err){
   unstable_rethrow(err);
   return mapRpcError(err,validRequestId);
@@ -222,6 +235,7 @@ export async function settleDebtState(_prev:ActionState|null,form:FormData):Prom
 
  revalidatePath(path);
  revalidatePath("/dashboard");
+ revalidatePath("/dashboard/notifications");
  return okSaved(validRequestId,"Bayaran atau kutipan hutang disimpan.");
 }
 

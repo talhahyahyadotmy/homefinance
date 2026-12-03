@@ -12,15 +12,15 @@ export function ModuleHeader({
 }) {
   return (
     <header className="zaimu-module-header">
-      <div className="min-w-0">
-        <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-blue-700/80">
+      <div className="min-w-0 flex-1">
+        <p className="hidden text-[10px] font-bold uppercase tracking-[0.13em] text-blue-700/80 sm:block">
           ZAIMU · MANAGE LIFE. TOGETHER.
         </p>
-        <h1 className="mt-1">{title}</h1>
+        <h1 className="sm:mt-0.5">{title}</h1>
         <p>{subtitle}</p>
       </div>
-      <Link href={back} prefetch={false} className="zaimu-secondary">
-        {backLabel}
+      <Link href={back} prefetch={false} className="zaimu-secondary shrink-0 text-xs">
+        ← {backLabel}
       </Link>
     </header>
   );

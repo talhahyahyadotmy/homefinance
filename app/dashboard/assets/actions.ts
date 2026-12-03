@@ -2,6 +2,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { uatContext } from "../../../lib/uat-context";
+import { notifyPartnerPaymentPush } from "../../../lib/partner-notify";
 
 const path="/dashboard/assets";
 const uuid=(v:unknown):v is string=>typeof v==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(v);
@@ -9,7 +10,7 @@ function date(v:unknown):v is string{return typeof v==="string"&&/^\d{4}-\d{2}-\
 function optDate(v:FormDataEntryValue|null){return v===""||v===null?null:date(v)?v:undefined;}
 function integer(v:FormDataEntryValue|null,max:number){if(v===""||v===null)return null;if(typeof v!=="string"||!/^\d{1,8}$/.test(v)||Number(v)>max)return undefined;return Number(v);}
 function sen(v:FormDataEntryValue|null){if(typeof v!=="string"||!/^\d{1,7}(\.\d{1,2})?$/.test(v))return null;const [w,f=""]=v.split(".");return Number(w)*100+Number(f.padEnd(2,"0"));}
-function finish(status:string):never{revalidatePath(path);redirect(path+"?status="+status);}
+function finish(status:string):never{revalidatePath(path);revalidatePath("/dashboard/notifications");redirect(path+"?status="+status);}
 export async function createAsset(form:FormData){
  const {db,sandbox}=await uatContext();
  const req=form.get("request"),name=form.get("name"),type=form.get("type"),km=integer(form.get("km"),10000000),road=optDate(form.get("road")),insurance=optDate(form.get("insurance")),warranty=optDate(form.get("warranty"));
@@ -33,8 +34,22 @@ export async function recordService(form:FormData){
  finish(error?"error":"service");
 }
 export async function payService(form:FormData){
- const {db,sandbox}=await uatContext();const req=form.get("request"),service=form.get("service"),paid=form.get("date"),personal=sen(form.get("personal"));
+ const {db,user,sandbox}=await uatContext();const req=form.get("request"),service=form.get("service"),paid=form.get("date"),personal=sen(form.get("personal"));
  if(!sandbox||!uuid(req)||!uuid(service)||!date(paid)||personal===null)finish("invalid");
- const {error}=await db.rpc("pay_uat_service",{p_household:sandbox.id,p_service:service,p_request:req,p_date:paid,p_personal:personal});
+ const {data:txId,error}=await db.rpc("pay_uat_service",{p_household:sandbox.id,p_service:service,p_request:req,p_date:paid,p_personal:personal});
+ if(!error&&txId){
+  const [{data:prof},{data:tx}]=await Promise.all([
+   db.from("profiles").select("display_name").eq("user_id",user.id).maybeSingle(),
+   db.from("transactions").select("description,amount_sen").eq("id",txId).maybeSingle(),
+  ]);
+  if(tx&&Number(tx.amount_sen)>0){
+   await notifyPartnerPaymentPush(db,sandbox.id,{
+    actorName:prof?.display_name,
+    description:tx.description||"bayaran servis aset",
+    amountSen:Number(tx.amount_sen),
+    categoryLabel:"Bayaran Servis Aset",
+   });
+  }
+ }
  finish(error?"error":"paid");
 }

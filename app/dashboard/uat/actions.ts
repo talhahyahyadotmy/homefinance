@@ -2,11 +2,12 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { uatContext } from "../../../lib/uat-context";
+import { notifyPartnerPaymentPush } from "../../../lib/partner-notify";
 
 const path="/dashboard/uat";
 const uuid=(v:unknown):v is string=>typeof v==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(v);
 function sen(v:FormDataEntryValue|null){if(typeof v!=="string"||!/^\d{1,8}(\.\d{1,2})?$/.test(v))return null;const [whole,fraction=""]=v.split(".");return Number(whole)*100+Number(fraction.padEnd(2,"0"));}
-function finish(status:string):never{revalidatePath(path);redirect(path+"?status="+status);}
+function finish(status:string):never{revalidatePath(path);revalidatePath("/dashboard");revalidatePath("/dashboard/notifications");redirect(path+"?status="+status);}
 function todayKL(){return new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Kuala_Lumpur",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());}
 
 export async function openSandbox(){
@@ -34,6 +35,15 @@ export async function recordPayment(form:FormData){
   if(personal>0)funding[own.id]=personal;
   if(amount-personal>0)funding[joint.id]=amount-personal;
   const {error}=await db.rpc("record_payment",{p_household_id:sandbox.id,p_instance_id:id,p_request_id:request,p_amount_sen:amount,p_occurred_on:todayKL(),p_paid_by:user.id,p_funding:funding});
+  if(!error){
+    const {data:prof}=await db.from("profiles").select("display_name").eq("user_id",user.id).maybeSingle();
+    await notifyPartnerPaymentPush(db,sandbox.id,{
+      actorName:prof?.display_name,
+      description:"bayaran bil komitmen",
+      amountSen:amount,
+      categoryLabel:"Bayaran Bil",
+    });
+  }
   finish(error?"error":"paid");
 }
 

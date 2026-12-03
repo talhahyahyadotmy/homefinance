@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { randomUUID } from "node:crypto";
 import { ModuleHeader, StatusLabel } from "../module-ui";
+import { ModernSelect } from "../custom-select";
 import { normalizeBillsQuery, parseBillsPage, type BillStatus } from "../../../lib/bills-page.mjs";
 import { buildHistoryHref, normalizeHistoryQuery, parseHistoryPage } from "../../../lib/history-page.mjs";
 import { uatContext } from "../../../lib/uat-context";
@@ -236,11 +237,18 @@ export default async function UatPage({
         activePaymentsPage &&
         deletedPaymentsPage && (
           <>
-            <section id="notifications" className="zaimu-card p-5">
-              <h3 className="font-bold">Notifications · UAT inbox</h3>
-              <p className="text-xs text-slate-600">
-                Paparan maksimum 50 notifikasi terkini. Pembayaran, delete dan restore oleh ahli lain selepas ciri ini diaktifkan. Tiada push notification lagi.
-              </p>
+            <section id="notifications" className="zaimu-card p-4 sm:p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="font-bold">Notifikasi Aktiviti Pasangan</h3>
+                  <p className="text-xs text-slate-600">
+                    Makluman terkini bayaran bil, belanja &amp; hutang oleh ahli lain.
+                  </p>
+                </div>
+                <Link href="/dashboard/notifications" prefetch={false} className="zaimu-secondary text-xs">
+                  Buka Inboks &amp; Web Push ›
+                </Link>
+              </div>
               {inbox?.data?.length ? (
                 inbox.data.map((n) => (
                   <div key={n.id} className="mt-3 border-t border-slate-100 pt-3 text-sm">
@@ -391,26 +399,36 @@ export default async function UatPage({
                       placeholder="Nama atau tarikh (YYYY-MM-DD)"
                     />
                   </label>
-                  <label className="text-sm">
-                    Status
-                    <select className={input} name="filter" defaultValue={q.filter}>
-                      <option value="all">All</option>
-                      <option value="unpaid">Unpaid</option>
-                      <option value="partial">Partial</option>
-                      <option value="paid">Paid</option>
-                      <option value="estimate">Estimate</option>
-                    </select>
-                  </label>
-                  <label className="text-sm">
-                    Susun
-                    <select className={input} name="sort" defaultValue={q.sort}>
-                      <option value="due">Due date</option>
-                      <option value="latest">Latest due date</option>
-                      <option value="outstanding">Highest outstanding</option>
-                    </select>
-                  </label>
+                  <div className="space-y-1 text-xs font-medium text-slate-600">
+                    <span>Status</span>
+                    <ModernSelect
+                      name="filter"
+                      ariaLabel="Tapis mengikut status bil"
+                      defaultValue={q.filter}
+                      options={[
+                        { value: "all", label: "Semua status" },
+                        { value: "unpaid", label: "Belum bayar" },
+                        { value: "partial", label: "Bayar separuh" },
+                        { value: "paid", label: "Sudah dibayar" },
+                        { value: "estimate", label: "Anggaran" },
+                      ]}
+                    />
+                  </div>
+                  <div className="space-y-1 text-xs font-medium text-slate-600">
+                    <span>Susun</span>
+                    <ModernSelect
+                      name="sort"
+                      ariaLabel="Susun senarai bil"
+                      defaultValue={q.sort}
+                      options={[
+                        { value: "due", label: "Tarikh matang terdekat" },
+                        { value: "latest", label: "Tarikh matang terbaru" },
+                        { value: "outstanding", label: "Baki tertinggi" },
+                      ]}
+                    />
+                  </div>
                   <button type="submit" className="zaimu-action">
-                    Apply
+                    Tapis
                   </button>
                 </form>
                 <div className="mt-3 zaimu-row">

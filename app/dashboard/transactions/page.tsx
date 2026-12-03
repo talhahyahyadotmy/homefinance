@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { randomUUID } from "node:crypto";
 import { ModuleHeader, SandboxEmpty } from "../module-ui";
+import { ModernSelect } from "../custom-select";
 import {
   buildHistoryHref,
   normalizeHistoryQuery,
@@ -314,8 +315,8 @@ export default async function Transactions({
   return (
     <main className="zaimu-module">
       <ModuleHeader title="Transactions & Recycle Bin" />
-      <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
-        UAT ONLY. Kedua-dua ahli aktif berkongsi hak edit yang sama bagi transaksi manual (BR-031) dengan sokongan dana luar berasingan (BR-010). Pindahan dalaman dan simpanan tidak dikira sebagai perbelanjaan atau pendapatan (BR-011). Invois shopping dan servis boleh dipadam secara atomik dan dipulihkan oleh Admin dalam 14 hari sahaja; purge belum aktif.
+      <p className="rounded-xl border border-blue-100 bg-blue-50/60 px-4 py-3 text-xs leading-relaxed text-slate-700">
+        Kedua-dua ahli berkongsi hak kemas kini transaksi manual dengan sokongan dana luar berasingan. Pindahan &amp; simpanan dalaman diasingkan daripada perbelanjaan; rekod dipadam boleh dipulihkan oleh Admin dalam 14 hari.
       </p>
       {p.status && (
         <p role="status" className={box}>
@@ -333,7 +334,7 @@ export default async function Transactions({
       ) : (
         <>
           <details className={box}>
-            <summary className="cursor-pointer font-semibold">+ Manual entry</summary>
+            <summary className="cursor-pointer font-semibold">+ Rekod belanja atau pendapatan</summary>
             <Entry today={today} />
           </details>
 
@@ -347,24 +348,23 @@ export default async function Transactions({
               key={selectedKind}
               method="get"
               action="/dashboard/transactions"
-              className="zaimu-filter"
+              className="flex flex-wrap items-end gap-2.5"
             >
-              <label className="text-sm">
-                Jenis transaksi
-                <select name="kind" defaultValue={selectedKind} className={input}>
-                  {kindOptions.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <div className="min-w-[13rem] flex-1 space-y-1 text-xs font-medium text-slate-600 sm:max-w-xs">
+                <span>Jenis transaksi</span>
+                <ModernSelect
+                  name="kind"
+                  ariaLabel="Tapis mengikut jenis transaksi"
+                  defaultValue={selectedKind}
+                  options={kindOptions}
+                />
+              </div>
               <button type="submit" className={button}>
-                Apply
+                Tapis
               </button>
               {selectedKind !== "all" && (
                 <Link href="/dashboard/transactions" prefetch={false} className="zaimu-secondary">
-                  Clear filter
+                  Reset tapisan
                 </Link>
               )}
             </form>
