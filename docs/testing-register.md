@@ -118,3 +118,19 @@ UI3-PRESENT-01–11 PASS in isolated V8, using same function objects serialized 
 - **Production build (`npm run build` / Next.js 16.5.0 Turbopack):** PASS (all 17 app routes + Proxy compiled cleanly; auto-generated `tsconfig.json` diff and `next-env.d.ts` reverted afterward so git diff stays strictly scoped to B01).
 - **Explicit limitations:** Local unit, typecheck, and build verification only. Hosted Supabase SQL execution, live Google OAuth provider/hook verification, authenticated browser E2E, responsive viewport audit on live rendered routes, and PERF-T01–T07 measurements remain open pending authorized Preview/SIT environment testing.
 
+## B02 & B03 internal QA and `zaimu-preview` post-migration evidence — 3 December 2026 MYT
+- Branch: local `candidate/b02-work` (frozen `main` `dd607214...`, `feature/ui-ux-v2` `efceeb89...`, and `candidate/b01-integration` `b8761b3` preserved untouched).
+- **Independent Internal QA Audits (fresh read-only `research` subagents):**
+  - B01+B02 audit (`93904e0fac69ff8c46bd0810adc2d103`): 0 BLOCKER, 4 MEDIUM findings (PG int4 offset cap `2147483647`, fail-closed `debts/page.tsx` money/sum, `key={p.period}` on Reports month picker, immediate `requestId` rotation on conflict) — all 4 resolved in `144c6ac`.
+  - B03 audit (`3c3a97d098d1f269e7c9f1e9210574ca`): 0 BLOCKER, 1 HIGH (fail-closed external funding read in `transactions/page.tsx`), 2 MEDIUM (fail-closed `backup_runs` read in `backup/page.tsx`, `key` on uncontrolled forms in `transactions/page.tsx` & `opening/page.tsx`), 3 LOW — resolved in `96eb97d` (tracked follow-ups: wiring `reconcile_uat_debt_statement` & `uat_record_backup_run` UI actions and adding `debt_statement_reconciliations`/`legacy_archives` to backup snapshot v2.1).
+- **Node 22.23.5 full unit & contract suite (`node --experimental-strip-types --test tests/*.test.mjs`):** **142/142 PASS**, 0 fail across 16 test files (+58 tests over B01: `history-page` 5, `action-state` 7, `recurrence-digest` 6, `report-export` 12, `w3-ledger-contract` 8, `reminders-ui-contract` 8, `backup-retention` 7, `opening-legacy` 5).
+- **Independent binary ZIP/XLSX XML verification:** Python `zipfile.ZipFile.testzip()` + `xml.etree.ElementTree.fromstring()` PASS on exported `.zip` and nested `.xlsx`.
+- **Typecheck & Production Build:** `npm run typecheck` (`tsc --noEmit`) PASS (0 errors); `npm run build` (Next.js 16.5.0 Turbopack) PASS (all 19 routes including `/dashboard/reminders` and `/dashboard/opening` + Proxy).
+- **Live PostgreSQL 17 `zaimu-preview` (`gzdabhybuelnbphrgumf`) post-migration verification:**
+  - Applied all 5 new migrations (`20261203010000`..`20261203050000`): `26/26` migrations recorded, `25/25` public tables RLS-enabled (`missing_rls = {}`).
+  - **7/7 rollback SQL regression suites PASS (HTTP 201):** `tests/dashboard-coverage-v2.sql`, `tests/ui4-read-contracts.sql`, `tests/history-pagination.sql`, `tests/recurrence-reminders-digest.sql`, `tests/w3-financial-rights-lifecycle.sql`, `tests/w5-backup-v2.sql`, `tests/w6-opening-legacy.sql`.
+  - Post-test row counts confirmed: `real_tx = 0`, `sandbox_tx = 0`, `auth_users = 1`; Security Advisors unchanged (no new warnings).
+  - Auth config verified & hardened on both `zaimu-preview` and `zaimu`: `external_email_enabled = false`, `external_google_enabled = true`, `hook_before_user_created_enabled = true`.
+- **Remaining open gates:** Authenticated browser E2E on deployed Preview (Admin/Member/outsider/revocation), live Google Drive OAuth & scheduled backup/isolated full restore verification, PERF-T01–T07 measurements, and one consolidated Final UAT.
+
+

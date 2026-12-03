@@ -30,3 +30,7 @@ Owner approved separate zaimu-preview project in existing Zaimu Org, Singapore, 
 
 ## D-018 — 3 December 2026 MYT
 Product owner approved two-chat model with Backend Development & Project Control as single control point. Formal [Development Handover Protocol](development-handover-protocol.md): each completed batch includes actual evidence, dependencies, SSOT and copy-ready cross-chat instruction only when needed; UI proposes next increment for coordination. No third chat required. RM0, one Final UAT and separation unchanged.
+
+## D-019 — 3 December 2026 MYT
+Product owner transferred consolidated end-to-end development, internal QA, integration and SSOT maintenance responsibility for Zaimu (through Final UAT readiness) to Antigravity, preserving RM0, existing stack, Google-only authentication + RLS (email provider explicitly disabled on both `zaimu-preview` and `zaimu` per BR-030/D-003; no login bypass permitted), no production merge/deploy without explicit approval, and zero real financial data until backup/recovery verification and consolidated Final UAT. Temporary creator-only manual edit limitation (D-013) is superseded in `20261203030000_w3_financial_rights_and_lifecycle.sql` in favor of BR-031 equal financial rights with optimistic revision checks and full audit trail.
+
