@@ -66,6 +66,7 @@ export default function DashboardLayout({
     ["/dashboard/reminders","Reminders & Digest"],
     ["/dashboard/opening","Opening & Archive"],
     ["/dashboard/notifications","Notifikasi"],
+    ["/dashboard/household","Keluarga & Jemputan"],
   ];
   const current=items.find(item=>active(item.href));
   const extra=extraLabels.find(([href])=>active(href));
@@ -86,14 +87,14 @@ export default function DashboardLayout({
           </span>
         </Link>
 
-        <Link href="/dashboard/more" prefetch={false} className="zaimu-workspace-pill" aria-label="Tetapan ruang keluarga">
+        <Link href="/dashboard/household" prefetch={false} className="zaimu-workspace-pill" aria-label="Urus ahli keluarga dan jemput pasangan">
           <span className="flex min-w-0 items-center gap-2.5">
             <span className="zaimu-squircle bg-blue-50 text-blue-700" style={{width:"1.9rem",height:"1.9rem",borderRadius:".55rem"}}>
               <Glyph path="M3 10l9-7 9 7v10H3z M9 20v-7h6v7" size={15}/>
             </span>
             <span className="min-w-0">
               <span className="block truncate text-xs font-bold text-slate-900">Keluarga Zaimu</span>
-              <span className="block truncate text-[11px] text-slate-500">Ruang kewangan</span>
+              <span className="block truncate text-[11px] text-slate-500">Ahli &amp; jemputan</span>
             </span>
           </span>
           <Glyph path="M9 6l6 6-6 6" size={14}/>
@@ -108,7 +109,7 @@ export default function DashboardLayout({
                   key={item.href}
                   item={item}
                   selected={active(item.href)}
-                  sectionActive={item.href==="/dashboard/more"&&(active("/dashboard/backup")||active("/dashboard/notifications"))}
+                  sectionActive={item.href==="/dashboard/more"&&(active("/dashboard/backup")||active("/dashboard/notifications")||active("/dashboard/household"))}
                 />
               ))}
             </div>
@@ -144,7 +145,7 @@ export default function DashboardLayout({
               <span className="hidden sm:inline">{preview?"Preview · Data Simulasi":"Sandbox · Data Ujian"}</span>
               <span className="sm:hidden">{preview?"Preview":"Sandbox"}</span>
             </span>
-            <Link href="/dashboard/more" prefetch={false} className="zaimu-household hidden sm:inline-flex">
+            <Link href="/dashboard/household" prefetch={false} className="zaimu-household hidden sm:inline-flex">
               <Glyph path="M3 10l9-7 9 7v10H3z M9 20v-7h6v7" size={17}/>
               <span>Keluarga</span>
             </Link>
