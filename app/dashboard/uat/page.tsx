@@ -346,23 +346,34 @@ export default async function UatPage({
                   <span>Tarikh matang</span>
                   <ModernDatePicker name="due" required defaultValue={today} ariaLabel="Tarikh matang bil" />
                 </div>
-                <label className="block text-sm">
-                  Frequency
-                  <select name="frequency" className={input}>
-                    <option value="monthly">Monthly</option>
-                    <option value="one_off">One-off</option>
-                  </select>
-                </label>
-                <label className="block text-sm">
-                  Priority
-                  <select name="priority" defaultValue="3" className={input}>
-                    {[1, 2, 3, 4].map((p) => (
-                      <option key={p} value={p}>
-                        P{p}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="space-y-1 text-sm">
+                    <span>Kekerapan</span>
+                    <ModernSelect
+                      name="frequency"
+                      defaultValue="monthly"
+                      ariaLabel="Pilih kekerapan komitmen"
+                      options={[
+                        { value: "monthly", label: "Bulanan (Monthly)" },
+                        { value: "one_off", label: "Sekali sahaja (One-off)" },
+                      ]}
+                    />
+                  </div>
+                  <div className="space-y-1 text-sm">
+                    <span>Keutamaan</span>
+                    <ModernSelect
+                      name="priority"
+                      defaultValue="3"
+                      ariaLabel="Pilih keutamaan bil"
+                      options={[
+                        { value: "1", label: "P1 · Kritikal" },
+                        { value: "2", label: "P2 · Penting" },
+                        { value: "3", label: "P3 · Biasa" },
+                        { value: "4", label: "P4 · Rendah" },
+                      ]}
+                    />
+                  </div>
+                </div>
                 <label className="flex items-center gap-2 text-sm">
                   <input type="checkbox" name="variable" /> Variable bill (estimate)
                 </label>

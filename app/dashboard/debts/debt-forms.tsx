@@ -2,6 +2,9 @@
 
 import { useActionState, useEffect, useId, useRef, useState } from "react";
 import type { ActionState } from "../../../lib/action-state";
+import { ModernSelect } from "../custom-select";
+import { ModernDatePicker } from "../modern-date-picker";
+import { emitActionToast } from "../action-toast";
 import { createDebtState, settleDebtState } from "./actions";
 
 const inputClass = "mt-1 block w-full rounded-xl border border-slate-300 bg-white p-2.5";
@@ -21,6 +24,17 @@ function FieldError({ id, message }: { id: string; message?: string }) {
 }
 
 function ActionBanner({ state }: { state: ActionState | null }) {
+  const lastRef = useRef<ActionState | null>(null);
+  useEffect(() => {
+    if (!state || state === lastRef.current) return;
+    lastRef.current = state;
+    emitActionToast(
+      state.ok ? "success" : "error",
+      state.ok ? "Rekod hutang disimpan" : "Semak rekod hutang",
+      state.message,
+    );
+  }, [state]);
+
   if (!state) return null;
   if (state.ok) {
     return (
@@ -114,7 +128,7 @@ export function CreateDebtForm({
       <FieldError id={requestErrId} message={fieldErrors.request} />
 
       <label className="block text-sm">
-        Nama hutang ujian
+        Nama hutang
         <input
           name="name"
           value={name}
@@ -131,25 +145,25 @@ export function CreateDebtForm({
         <FieldError id={nameErrId} message={fieldErrors.name} />
       </label>
 
-      <label className="block text-sm">
-        Jenis
-        <select
+      <div className="space-y-1 text-sm">
+        <span>Jenis</span>
+        <ModernSelect
           name="direction"
-          value={direction}
-          onChange={(e) => {
-            const v = e.target.value === "receivable" ? "receivable" : "payable";
-            setDirection(v);
+          defaultValue={direction}
+          ariaLabel="Jenis hutang"
+          ariaInvalid={Boolean(fieldErrors.direction)}
+          ariaDescribedby={fieldErrors.direction ? directionErrId : undefined}
+          onValueChange={(val) => {
+            setDirection(val === "receivable" ? "receivable" : "payable");
             onUserEdit(["direction"]);
           }}
-          aria-invalid={Boolean(fieldErrors.direction)}
-          aria-describedby={fieldErrors.direction ? directionErrId : undefined}
-          className={inputClass}
-        >
-          <option value="payable">Payable — perlu bayar</option>
-          <option value="receivable">Receivable — perlu terima</option>
-        </select>
+          options={[
+            { value: "payable", label: "Perlu dibayar (Payable)" },
+            { value: "receivable", label: "Perlu diterima (Receivable)" },
+          ]}
+        />
         <FieldError id={directionErrId} message={fieldErrors.direction} />
-      </label>
+      </div>
 
       <label className="block text-sm">
         Baki prinsipal pembukaan (RM)
@@ -169,27 +183,24 @@ export function CreateDebtForm({
         <FieldError id={principalErrId} message={fieldErrors.principal} />
       </label>
 
-      <label className="block text-sm">
-        Tarikh baki pembukaan
-        <input
-          type="date"
+      <div className="space-y-1 text-sm">
+        <span>Tarikh baki pembukaan</span>
+        <ModernDatePicker
           name="opening"
-          value={opening}
+          defaultValue={opening}
           max={today}
-          onChange={(e) => {
-            setOpening(e.target.value);
+          required
+          ariaLabel="Tarikh baki pembukaan hutang"
+          onValueChange={(iso) => {
+            setOpening(iso);
             onUserEdit(["opening"]);
           }}
-          required
-          aria-invalid={Boolean(fieldErrors.opening)}
-          aria-describedby={fieldErrors.opening ? openingErrId : undefined}
-          className={inputClass}
         />
         <FieldError id={openingErrId} message={fieldErrors.opening} />
-      </label>
+      </div>
 
       <button type="submit" disabled={isPending} className={btnClass}>
-        {isPending ? "Saving..." : "Save opening balance"}
+        {isPending ? "Menyimpan..." : "Simpan baki pembukaan"}
       </button>
     </form>
   );
@@ -334,28 +345,25 @@ export function SettleDebtForm({
         </>
       )}
 
-      <label className="block text-sm">
-        Tarikh
-        <input
-          type="date"
+      <div className="space-y-1 text-sm">
+        <span>Tarikh</span>
+        <ModernDatePicker
           name="date"
-          value={date}
+          defaultValue={date}
           min={openingOn}
           max={today}
-          onChange={(e) => {
-            setDate(e.target.value);
+          required
+          ariaLabel="Tarikh bayaran hutang"
+          onValueChange={(iso) => {
+            setDate(iso);
             onUserEdit(["date"]);
           }}
-          required
-          aria-invalid={Boolean(fieldErrors.date)}
-          aria-describedby={fieldErrors.date ? dateErrId : undefined}
-          className={inputClass}
         />
         <FieldError id={dateErrId} message={fieldErrors.date} />
-      </label>
+      </div>
 
       <button type="submit" disabled={isPending} className={btnClass}>
-        {isPending ? "Saving..." : "Confirm UAT settlement"}
+        {isPending ? "Menyimpan..." : "Sahkan bayaran hutang"}
       </button>
     </form>
   );

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ModuleHeader } from "../module-ui";
 import { uatContext } from "../../../lib/uat-context";
-import { invitePartner, revokePendingInvite } from "./actions";
+import { invitePartner, resetDummyData, revokePendingInvite } from "./actions";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -253,11 +253,42 @@ export default async function HouseholdPage({
                   <Link href="/dashboard/reports" prefetch={false} className="font-semibold text-blue-700 hover:underline">
                     Laporan PDF A4 / Excel
                   </Link>{" "}
-                  — bila kedua-dua puas hati, beritahu untuk terus <strong>Go-Live ke myzaimu.vercel.app</strong>!
+                  — bila sudah faham semua fungsi, guna butang <strong>Reset Data Contoh</strong> di bawah untuk mula dengan data sebenar!
                 </span>
               </li>
             </ol>
           </section>
+
+          {/* Admin-only 1-Click Reset Dummy Data */}
+          {member.role === "admin" && (
+            <section className="zaimu-card border-rose-200/80 p-4 sm:p-5">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-rose-700">
+                    Mula Baharu · Data Sebenar
+                  </p>
+                  <h2 className="mt-0.5 text-base font-bold text-slate-900">
+                    Reset / Padam Semua Data Contoh (Dummy)
+                  </h2>
+                  <p className="mt-1 max-w-2xl text-xs leading-relaxed text-slate-600">
+                    Apabila awak dan pasangan sudah faham cara guna Zaimu dan bersedia merekod kewangan keluarga sebenar, tekan butang di bawah untuk memadam semua bil, transaksi, hutang, aset, dan senarai belian contoh. <strong>Akaun pasangan, notifikasi telefon, sumber dana &amp; kategori keluarga akan dikekalkan.</strong>
+                  </p>
+                </div>
+              </div>
+
+              <form action={resetDummyData} className="mt-4 max-w-xl space-y-3 text-xs">
+                <label className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50/60 p-3 text-rose-950">
+                  <input type="checkbox" name="confirm_reset" required className="mt-0.5" />
+                  <span>
+                    Saya faham tindakan ini akan memadam semua rekod contoh (bil, transaksi, hutang, aset, senarai belian &amp; notifikasi) secara kekal untuk memulakan rekod kewangan sebenar.
+                  </span>
+                </label>
+                <button type="submit" className="zaimu-danger-action">
+                  Padam semua data contoh &amp; mula kosong
+                </button>
+              </form>
+            </section>
+          )}
         </>
       )}
     </main>

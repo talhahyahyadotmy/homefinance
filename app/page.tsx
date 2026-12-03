@@ -96,7 +96,7 @@ export default async function Home({
       </section>
 
       <p className="mt-6 text-center text-xs text-slate-500">
-        Persekitaran pembangunan · Data simulasi keluarga
+        Zaimu · Ruang kewangan peribadi keluarga
       </p>
     </main>
   );

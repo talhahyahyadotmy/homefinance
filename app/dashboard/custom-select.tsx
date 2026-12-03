@@ -13,13 +13,19 @@ export function ModernSelect({
   options,
   defaultValue,
   ariaLabel,
+  ariaInvalid,
+  ariaDescribedby,
   className = "",
+  onValueChange,
 }: {
   name: string;
   options: readonly SelectOption[];
   defaultValue: string;
   ariaLabel?: string;
+  ariaInvalid?: boolean;
+  ariaDescribedby?: string;
   className?: string;
+  onValueChange?: (val: string) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState(defaultValue);
@@ -59,6 +65,8 @@ export function ModernSelect({
         aria-expanded={open}
         aria-controls={listId}
         aria-label={ariaLabel}
+        aria-invalid={ariaInvalid}
+        aria-describedby={ariaDescribedby}
         onClick={() => setOpen((prev) => !prev)}
         className="zaimu-select-trigger"
       >
@@ -95,6 +103,7 @@ export function ModernSelect({
                   type="button"
                   onClick={() => {
                     setValue(opt.value);
+                    onValueChange?.(opt.value);
                     setOpen(false);
                   }}
                   className={`zaimu-select-option ${active ? "zaimu-select-option-active" : ""}`}

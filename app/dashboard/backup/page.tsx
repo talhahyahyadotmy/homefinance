@@ -1,4 +1,5 @@
 import { ModuleHeader } from "../module-ui";
+import { ModernSelect } from "../custom-select";
 import { uatContext } from "../../../lib/uat-context";
 import {
   MONTHLY_RETENTION_COPIES,
@@ -217,21 +218,31 @@ export default async function Backup() {
               </summary>
               <form action={recordBackupRun} className="mt-3 max-w-xl space-y-2.5 text-xs">
                 <div className="grid gap-2.5 sm:grid-cols-2">
-                  <label className="block space-y-1">
-                    Jenis larian
-                    <select name="trigger_kind" defaultValue="manual" className="w-full">
-                      <option value="manual">Manual</option>
-                      <option value="manual_pre_change">Manual (sebelum perubahan besar)</option>
-                      <option value="monthly">Bulanan</option>
-                    </select>
-                  </label>
-                  <label className="block space-y-1">
-                    Status
-                    <select name="run_status" defaultValue="verified" className="w-full">
-                      <option value="verified">Disahkan (Verified)</option>
-                      <option value="failed">Gagal (sandaran lama dikekalkan)</option>
-                    </select>
-                  </label>
+                  <div className="space-y-1">
+                    <span className="block font-medium text-slate-700">Jenis larian</span>
+                    <ModernSelect
+                      name="trigger_kind"
+                      defaultValue="manual"
+                      ariaLabel="Jenis larian sandaran"
+                      options={[
+                        { value: "manual", label: "Manual" },
+                        { value: "manual_pre_change", label: "Manual (sebelum perubahan besar)" },
+                        { value: "monthly", label: "Bulanan" },
+                      ]}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <span className="block font-medium text-slate-700">Status</span>
+                    <ModernSelect
+                      name="run_status"
+                      defaultValue="verified"
+                      ariaLabel="Status sandaran"
+                      options={[
+                        { value: "verified", label: "Disahkan (Verified)" },
+                        { value: "failed", label: "Gagal (sandaran lama dikekalkan)" },
+                      ]}
+                    />
+                  </div>
                 </div>
                 <label className="block space-y-1">
                   Catatan (pilihan)

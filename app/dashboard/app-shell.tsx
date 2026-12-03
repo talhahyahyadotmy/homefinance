@@ -1,10 +1,11 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { IslamicMonogram } from "./islamic-motifs";
 import { FormValidationGuard } from "./form-guard";
 import { NotificationLiveWatcher } from "./notification-live";
+import { ActionToastWatcher } from "./action-toast";
 
 const groups = [
   {
@@ -80,6 +81,9 @@ export default function DashboardLayout({
   return (
     <div className="zaimu-shell">
       <FormValidationGuard />
+      <Suspense fallback={null}>
+        <ActionToastWatcher />
+      </Suspense>
       <NotificationLiveWatcher initialUnread={unreadCount} onUnreadChange={setLiveUnread} />
       <a href="#zaimu-content" className="zaimu-skip">Langkau ke kandungan</a>
       <aside className="zaimu-sidebar">
@@ -122,7 +126,7 @@ export default function DashboardLayout({
 
         <div className="zaimu-sidebar-note">
           Ruang keluarga peribadi<br/>
-          <span>{preview?"Mod preview · data simulasi":"Mod sandbox · data ujian"}</span>
+          <span>{preview?"Mod preview · data simulasi":"Ruang rasmi · MYR"}</span>
         </div>
       </aside>
 
@@ -144,10 +148,10 @@ export default function DashboardLayout({
             </nav>
           </div>
           <div className="zaimu-header-actions">
-            <span role="status" className="zaimu-status-pill" title="Data yang dipaparkan adalah data simulasi untuk ujian">
-              <span aria-hidden="true" className="h-2 w-2 rounded-full bg-blue-600"/>
-              <span className="hidden sm:inline">{preview?"Preview · Data Simulasi":"Sandbox · Data Ujian"}</span>
-              <span className="sm:hidden">{preview?"Preview":"Sandbox"}</span>
+            <span role="status" className="zaimu-status-pill" title={preview?"Persekitaran preview dengan data simulasi":"Ruang kewangan keluarga aktif"}>
+              <span aria-hidden="true" className={`h-2 w-2 rounded-full ${preview?"bg-blue-600":"bg-emerald-500"}`}/>
+              <span className="hidden sm:inline">{preview?"Preview · Data Simulasi":"Aktif · Keluarga Zaimu"}</span>
+              <span className="sm:hidden">{preview?"Preview":"Aktif"}</span>
             </span>
             <Link href="/dashboard/household" prefetch={false} className="zaimu-household hidden sm:inline-flex">
               <Glyph path="M3 10l9-7 9 7v10H3z M9 20v-7h6v7" size={17}/>

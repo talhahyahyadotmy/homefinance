@@ -167,6 +167,6 @@ test("transactions page removes creator-only edit gate (BR-031), keeps paginatio
   // Collapsible internal transfer / savings form
   assert.match(page, /\+ Internal transfer \/ savings/);
   assert.match(page, /action=\{recordTransfer\}/);
-  assert.match(page, /<option value="transfer">/);
-  assert.match(page, /<option value="savings">/);
+  assert.match(page, /value:\s*"transfer"/);
+  assert.match(page, /value:\s*"savings"/);
 });

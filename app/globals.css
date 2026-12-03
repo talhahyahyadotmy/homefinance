@@ -5,35 +5,37 @@
   --zaimu-primary-deep: #1e3a5f;
   --zaimu-text: #172033;
   --zaimu-muted: #64748b;
-  --zaimu-canvas: #f8f7f4;
+  --zaimu-canvas: #f9fbff;
   --zaimu-surface: #ffffff;
   --zaimu-surface-tint: #f1f6ff;
-  --zaimu-border: #e6e8ee;
+  --zaimu-border: #e4eaf3;
   --zaimu-success: #166534;
   --zaimu-warning: #92400e;
   --zaimu-danger: #b91c1c;
   --zaimu-radius: 1rem;
   --zaimu-space: 0.25rem;
-  --zaimu-shadow: 0 1px 2px rgb(15 23 42 / 0.04), 0 8px 24px -18px rgb(15 23 42 / 0.14);
+  --zaimu-shadow: 0 1px 2px rgb(15 23 42 / 0.04), 0 8px 24px -18px rgb(30 58 138 / 0.14);
   --zaimu-font: var(--zaimu-inter, Inter), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
-/* Subtle Islamic 8-pointed geometric lattice + soft blue-alabaster top gradient */
+/* Crisp pure white-to-cool-blue canvas + subtle Islamic 8-pointed geometric lattice */
 body {
   margin: 0;
   color: var(--zaimu-text);
   font-family: var(--zaimu-font);
-  background-color: var(--zaimu-canvas);
+  background-color: #ffffff;
   background-image:
-    radial-gradient(900px 420px at 82% -8%, rgb(37 99 235 / 0.075), transparent 65%),
-    radial-gradient(640px 360px at 14% 0%, rgb(14 165 233 / 0.055), transparent 62%),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96'%3E%3Cg fill='none' stroke='%232563EB' stroke-opacity='0.045' stroke-width='0.9'%3E%3Crect x='26' y='26' width='44' height='44' rx='3'/%3E%3Crect x='26' y='26' width='44' height='44' rx='3' transform='rotate(45 48 48)'/%3E%3Ccircle cx='48' cy='48' r='11'/%3E%3Cpath d='M48 0v14M48 82v14M0 48h14M82 48h14'/%3E%3C/g%3E%3C/svg%3E");
+    radial-gradient(960px 460px at 84% -6%, rgb(37 99 235 / 0.08), transparent 64%),
+    radial-gradient(720px 380px at 12% 0%, rgb(56 189 248 / 0.06), transparent 60%),
+    linear-gradient(180deg, #ffffff 0%, #f8fbff 100%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96'%3E%3Cg fill='none' stroke='%232563EB' stroke-opacity='0.04' stroke-width='0.9'%3E%3Crect x='26' y='26' width='44' height='44' rx='3'/%3E%3Crect x='26' y='26' width='44' height='44' rx='3' transform='rotate(45 48 48)'/%3E%3Ccircle cx='48' cy='48' r='11'/%3E%3Cpath d='M48 0v14M48 82v14M0 48h14M82 48h14'/%3E%3C/g%3E%3C/svg%3E");
   background-attachment: fixed;
 }
 
 /* Accessible keyboard focus ring: crisp subtle ring for form fields, clean outline for interactive controls */
 :where(a, button, summary, [tabindex]):focus-visible { outline: 2px solid var(--zaimu-primary); outline-offset: 2px; }
 :where(input, select, textarea):focus-visible { outline: none; border-color: var(--zaimu-primary) !important; box-shadow: 0 0 0 3px rgb(37 99 235 / 0.14); }
+button:active:not(:disabled), .zaimu-action:active, .zaimu-secondary:active { transform: scale(0.985); }
 
 .zaimu-card { min-width: 0; border: 1px solid var(--zaimu-border); border-radius: var(--zaimu-radius); background: var(--zaimu-surface); box-shadow: var(--zaimu-shadow); }
 .zaimu-card-tint { min-width: 0; border: 1px solid #d7e5ff; border-radius: var(--zaimu-radius); background: linear-gradient(155deg, #f0f6ff 0%, #e7f0ff 100%); box-shadow: var(--zaimu-shadow); }
@@ -54,8 +56,8 @@ body {
 .zaimu-brand { display: flex; align-items: center; gap: .65rem; color: var(--zaimu-text); text-decoration: none; margin-bottom: .75rem; }
 .zaimu-brand-name { font-size: 1.28rem; font-weight: 800; letter-spacing: -.035em; line-height: 1.05; color: var(--zaimu-text); }
 .zaimu-brand-sub { display: block; color: var(--zaimu-muted); font-size: .63rem; font-weight: 600; letter-spacing: .09em; text-transform: uppercase; margin-top: .15rem; }
-.zaimu-workspace-pill { display: flex; align-items: center; justify-content: space-between; gap: .6rem; padding: .52rem .68rem; margin-bottom: .75rem; border: 1px solid var(--zaimu-border); border-radius: .85rem; background: #fbfbfa; text-decoration: none; color: var(--zaimu-text); transition: border-color 140ms ease, background-color 140ms ease; }
-.zaimu-workspace-pill:hover { border-color: #bfdbfe; background: #f5f9ff; }
+.zaimu-workspace-pill { display: flex; align-items: center; justify-content: space-between; gap: .6rem; padding: .52rem .68rem; margin-bottom: .75rem; border: 1px solid var(--zaimu-border); border-radius: .85rem; background: #f8fbff; text-decoration: none; color: var(--zaimu-text); transition: border-color 140ms ease, background-color 140ms ease; }
+.zaimu-workspace-pill:hover { border-color: #bfdbfe; background: #eff6ff; }
 .zaimu-nav-group { margin-bottom: .62rem; }
 .zaimu-nav-group > p { color: #94a3b8; font-size: .64rem; font-weight: 700; text-transform: uppercase; letter-spacing: .09em; margin: 0 0 .18rem .65rem; }
 .zaimu-nav-link { display: flex; align-items: center; gap: .62rem; min-height: 35px; padding: .38rem .65rem; border-radius: .68rem; color: #475569; font-size: .825rem; font-weight: 600; text-decoration: none; transition: background-color 140ms ease, color 140ms ease; }
@@ -120,6 +122,8 @@ body {
   right: 0;
   z-index: 45;
   min-width: 11.5rem;
+  max-height: 15.5rem;
+  overflow-y: auto;
   margin: 0;
   padding: .32rem;
   list-style: none;
@@ -285,6 +289,14 @@ body {
   color: #e11d48;
   flex-shrink: 0;
 }
+.zaimu-toast-success {
+  border-color: #a7f3d0;
+  box-shadow: 0 18px 40px -14px rgb(15 23 42 / 0.18), 0 4px 12px -4px rgb(16 185 129 / 0.16);
+}
+.zaimu-toast-icon-success {
+  background: #ecfdf5;
+  color: #059669;
+}
 @keyframes zaimuToastIn {
   from { opacity: 0; transform: translateY(-8px) scale(.97); }
   to { opacity: 1; transform: translateY(0) scale(1); }
@@ -293,20 +305,21 @@ body {
 /* Asset Transition Slot Card Carousel */
 .zaimu-slot-rail {
   display: flex;
-  gap: .85rem;
+  gap: .8rem;
   overflow-x: auto;
   padding: .25rem .15rem .65rem;
   scroll-snap-type: x mandatory;
   scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
 }
 .zaimu-slot-card {
   position: relative;
   overflow: hidden;
-  flex: 0 0 16.5rem;
+  flex: 0 0 min(16.2rem, 80vw);
   scroll-snap-align: start;
   text-align: left;
   border-radius: 1.15rem;
-  padding: 1.1rem 1.15rem;
+  padding: 1.05rem 1.1rem;
   border: 1px solid var(--zaimu-border);
   background: #ffffff;
   color: var(--zaimu-text);
@@ -332,6 +345,14 @@ body {
 @keyframes zaimuSlotFade {
   from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: translateY(0); }
+}
+
+/* Mobile anomaly guards */
+@media (max-width: 639px) {
+  .zaimu-folder-trigger { flex-wrap: wrap; gap: .55rem; padding: .85rem .9rem; }
+  .zaimu-toast { top: 3.9rem; right: .65rem; width: calc(100vw - 1.3rem); }
+  .zaimu-date-popover { width: min(17.5rem, calc(100vw - 2rem)); }
+  .zaimu-select-menu { min-width: 100%; max-width: calc(100vw - 2rem); }
 }
 
 /* Modern Date Picker Popover (replaces classic browser native date calendar) */

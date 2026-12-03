@@ -48,6 +48,7 @@ export function ModernDatePicker({
   placeholder = "Pilih tarikh",
   ariaLabel,
   className = "",
+  onValueChange,
 }: {
   name: string;
   defaultValue?: string;
@@ -57,6 +58,7 @@ export function ModernDatePicker({
   placeholder?: string;
   ariaLabel?: string;
   className?: string;
+  onValueChange?: (iso: string) => void;
 }) {
   const today = useMemo(() => todayMytIso(), []);
   const [value, setValue] = useState(defaultValue);
@@ -107,6 +109,7 @@ export function ModernDatePicker({
 
   function selectIso(iso: string) {
     setValue(iso);
+    onValueChange?.(iso);
     setOpen(false);
     if (hiddenRef.current) {
       hiddenRef.current.removeAttribute("data-invalid");

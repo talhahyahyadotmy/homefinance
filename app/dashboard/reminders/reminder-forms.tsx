@@ -2,6 +2,8 @@
 
 import { useActionState, useEffect, useId, useRef, useState } from "react";
 import type { ActionState } from "../../../lib/action-state";
+import { ModernSelect } from "../custom-select";
+import { emitActionToast } from "../action-toast";
 import {
   ALLOWED_DIGEST_MINUTES,
   DEFAULT_DIGEST_HOUR,
@@ -32,6 +34,17 @@ function FieldError({ id, message }: { id: string; message?: string }) {
 }
 
 function ActionBanner({ state }: { state: ActionState | null }) {
+  const lastRef = useRef<ActionState | null>(null);
+  useEffect(() => {
+    if (!state || state === lastRef.current) return;
+    lastRef.current = state;
+    emitActionToast(
+      state.ok ? "success" : "error",
+      state.ok ? "Berjaya disimpan" : "Semak input",
+      state.message,
+    );
+  }, [state]);
+
   if (!state) return null;
   if (state.ok) {
     return (
@@ -167,49 +180,45 @@ export function DigestSettingsForm({
       <FieldError id={enabledErrId} message={fieldErrors.enabled} />
 
       <div className="zaimu-grid">
-        <label className="block text-sm">
-          Jam (MYT)
-          <select
+        <div className="space-y-1 text-sm">
+          <span>Jam (MYT)</span>
+          <ModernSelect
             name="hour"
-            value={String(hour)}
-            onChange={(e) => {
-              setHour(coerceHour(Number(e.target.value)));
+            defaultValue={String(hour)}
+            ariaLabel="Jam ringkasan harian (MYT)"
+            ariaInvalid={Boolean(fieldErrors.hour)}
+            ariaDescribedby={fieldErrors.hour ? hourErrId : undefined}
+            onValueChange={(val) => {
+              setHour(coerceHour(Number(val)));
               clearError("hour");
             }}
-            aria-invalid={Boolean(fieldErrors.hour)}
-            aria-describedby={fieldErrors.hour ? hourErrId : undefined}
-            className={inputClass}
-          >
-            {HOURS.map((h) => (
-              <option key={h} value={String(h)}>
-                {formatHourOption(h)}
-              </option>
-            ))}
-          </select>
+            options={HOURS.map((h) => ({
+              value: String(h),
+              label: formatHourOption(h),
+            }))}
+          />
           <FieldError id={hourErrId} message={fieldErrors.hour} />
-        </label>
+        </div>
 
-        <label className="block text-sm">
-          Minit
-          <select
+        <div className="space-y-1 text-sm">
+          <span>Minit</span>
+          <ModernSelect
             name="minute"
-            value={String(minute)}
-            onChange={(e) => {
-              setMinute(coerceMinute(Number(e.target.value)));
+            defaultValue={String(minute)}
+            ariaLabel="Minit ringkasan harian"
+            ariaInvalid={Boolean(fieldErrors.minute)}
+            ariaDescribedby={fieldErrors.minute ? minuteErrId : undefined}
+            onValueChange={(val) => {
+              setMinute(coerceMinute(Number(val)));
               clearError("minute");
             }}
-            aria-invalid={Boolean(fieldErrors.minute)}
-            aria-describedby={fieldErrors.minute ? minuteErrId : undefined}
-            className={inputClass}
-          >
-            {ALLOWED_DIGEST_MINUTES.map((m) => (
-              <option key={m} value={String(m)}>
-                :{String(m).padStart(2, "0")}
-              </option>
-            ))}
-          </select>
+            options={ALLOWED_DIGEST_MINUTES.map((m) => ({
+              value: String(m),
+              label: `:${String(m).padStart(2, "0")}`,
+            }))}
+          />
           <FieldError id={minuteErrId} message={fieldErrors.minute} />
-        </label>
+        </div>
       </div>
 
       <button type="submit" disabled={isPending} className="zaimu-action">

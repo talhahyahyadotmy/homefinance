@@ -62,13 +62,18 @@ function Entry({
       {row ? (
         <input type="hidden" name="kind" value={row.kind} />
       ) : (
-        <label className="block text-sm">
-          Jenis
-          <select name="kind" className={input}>
-            <option value="expense">Expense</option>
-            <option value="income">Income (bukan pinjaman)</option>
-          </select>
-        </label>
+        <div className="space-y-1 text-sm">
+          <span>Jenis</span>
+          <ModernSelect
+            name="kind"
+            defaultValue="expense"
+            ariaLabel="Jenis transaksi"
+            options={[
+              { value: "expense", label: "Perbelanjaan (Expense)" },
+              { value: "income", label: "Pendapatan (Income · bukan pinjaman)" },
+            ]}
+          />
+        </div>
       )}
       <label className="block text-sm">
         Butiran
@@ -131,13 +136,18 @@ function TransferEntry({ today }: { today: string }) {
       <p className="text-xs text-slate-600">
         Pindahan dalaman dan simpanan direkod berasingan dan dikecualikan daripada jumlah perbelanjaan serta pendapatan isi rumah (BR-011).
       </p>
-      <label className="block text-sm">
-        Jenis pergerakan
-        <select name="kind" className={input}>
-          <option value="transfer">Internal transfer (pindahan dalaman)</option>
-          <option value="savings">Savings (simpanan)</option>
-        </select>
-      </label>
+      <div className="space-y-1 text-sm">
+        <span>Jenis pergerakan</span>
+        <ModernSelect
+          name="kind"
+          defaultValue="transfer"
+          ariaLabel="Jenis pergerakan dana"
+          options={[
+            { value: "transfer", label: "Internal transfer (pindahan dalaman)" },
+            { value: "savings", label: "Savings (simpanan)" },
+          ]}
+        />
+      </div>
       <label className="block text-sm">
         Butiran
         <input name="description" required maxLength={240} className={input} />

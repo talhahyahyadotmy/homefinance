@@ -51,3 +51,32 @@ export async function revokePendingInvite(form: FormData) {
 
   finish(error ? "error" : "revoked");
 }
+
+export async function resetDummyData(form: FormData) {
+  const { db, member, sandbox } = await uatContext();
+  if (!sandbox || member.role !== "admin") finish("denied");
+
+  const confirmed = form.get("confirm_reset") === "on";
+  if (!confirmed) finish("invalid");
+
+  const { error } = await db.rpc("admin_reset_sandbox_data", {
+    p_household: sandbox.id,
+    p_confirm: "RESET",
+  });
+
+  if (error) finish("error");
+
+  revalidatePath("/dashboard");
+  revalidatePath("/dashboard/uat");
+  revalidatePath("/dashboard/transactions");
+  revalidatePath("/dashboard/calendar");
+  revalidatePath("/dashboard/debts");
+  revalidatePath("/dashboard/assets");
+  revalidatePath("/dashboard/shopping");
+  revalidatePath("/dashboard/reports");
+  revalidatePath("/dashboard/reminders");
+  revalidatePath("/dashboard/notifications");
+  revalidatePath("/dashboard/opening");
+  revalidatePath("/dashboard/backup");
+  finish("reset");
+}

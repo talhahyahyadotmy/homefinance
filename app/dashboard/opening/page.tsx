@@ -1,4 +1,5 @@
 import { EmptyState, ModuleHeader, SandboxEmpty, StatusLabel } from "../module-ui";
+import { ModernSelect } from "../custom-select";
 import { uatContext } from "../../../lib/uat-context";
 import { sen } from "../../../lib/dashboard-present.mjs";
 import {
@@ -488,16 +489,18 @@ export default async function OpeningDataPage({
                         className={INPUT_CLASS}
                       />
                     </label>
-                    <label className="block text-sm">
-                      Format sumber / Source format
-                      <select name="source_format" required className={INPUT_CLASS}>
-                        {LEGACY_ARCHIVE_FORMATS.map((fmt) => (
-                          <option key={fmt} value={fmt}>
-                            {fmt.toUpperCase()}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
+                    <div className="space-y-1 text-sm">
+                      <span>Format sumber / Source format</span>
+                      <ModernSelect
+                        name="source_format"
+                        defaultValue={LEGACY_ARCHIVE_FORMATS[0]}
+                        ariaLabel="Format sumber arkib"
+                        options={LEGACY_ARCHIVE_FORMATS.map((fmt) => ({
+                          value: fmt,
+                          label: fmt.toUpperCase(),
+                        }))}
+                      />
+                    </div>
                   </div>
                   <label className="block text-sm">
                     Checksum SHA-256 (64 aksara hex huruf kecil)
