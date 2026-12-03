@@ -1,9 +1,8 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { appOrigin, createClient } from "./supabase/server";
-
+import { appOrigin, createClient, isCanonicalHost } from "./supabase/server";
 export async function uatContext() {
-  if ((await headers()).get("host") !== "myzaimu.vercel.app") redirect(appOrigin);
+  if (!isCanonicalHost((await headers()).get("host"))) redirect(appOrigin);
   const db = await createClient();
   const {data:{user},error}=await db.auth.getUser();
   if(error || !user || user.app_metadata.provider!=="google") redirect("/?error=session");

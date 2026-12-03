@@ -1,4 +1,108 @@
 @import "tailwindcss";
-:root { color-scheme: light; }
-body { margin:0; background:#f8fafc; color:#172033; font-family:Arial,system-ui,sans-serif; }
-button:focus-visible, a:focus-visible { outline:3px solid #2563eb; outline-offset:3px; }
+:root {
+  color-scheme: light;
+  --zaimu-primary: #2563eb;
+  --zaimu-text: #172033;
+  --zaimu-muted: #64748b;
+  --zaimu-canvas: #f8fafc;
+  --zaimu-surface: #fff;
+  --zaimu-border: #e2e8f0;
+  --zaimu-success: #166534;
+  --zaimu-warning: #92400e;
+  --zaimu-danger: #b91c1c;
+  --zaimu-radius: 1rem;
+  --zaimu-space: 0.25rem;
+  --zaimu-shadow: 0 1px 3px rgb(23 32 51 / 0.06);
+  --zaimu-font: var(--zaimu-inter, Inter), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+body { margin: 0; background: var(--zaimu-canvas); color: var(--zaimu-text); font-family: var(--zaimu-font); }
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible { outline: 3px solid var(--zaimu-primary); outline-offset: 3px; }
+.zaimu-card { min-width: 0; border: 1px solid var(--zaimu-border); border-radius: var(--zaimu-radius); background: var(--zaimu-surface); box-shadow: var(--zaimu-shadow); }
+.zaimu-money { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.zaimu-action { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: .625rem 1rem; border-radius: .75rem; background: var(--zaimu-primary); color: white; font-weight: 600; }
+.zaimu-action:hover { background: #1d4ed8; }
+@media (prefers-reduced-motion: reduce) { .zaimu-skeleton { animation: none; } }
+
+/* App shell: only navigation is hydrated; module content remains server-rendered. */
+:root { --zaimu-sidebar-width: 15rem; --zaimu-header-height: 4rem; --zaimu-bottom-height: 4.5rem; --zaimu-nav-active: #eff6ff; --zaimu-nav-text: #1d4ed8; }
+.zaimu-shell { min-height: 100dvh; }
+.zaimu-shell-body { min-width: 0; padding-bottom: calc(var(--zaimu-bottom-height) + env(safe-area-inset-bottom, 0px)); }
+.zaimu-sidebar { display: none; }
+.zaimu-brand { display: block; color: var(--zaimu-primary); font-size: 1.75rem; font-weight: 750; letter-spacing: -.045em; text-decoration: none; margin-bottom: 1.75rem; }
+.zaimu-brand span { display: block; color: var(--zaimu-muted); font-size: .75rem; font-weight: 500; letter-spacing: 0; }
+.zaimu-nav-group { margin-bottom: 1.25rem; }
+.zaimu-nav-group > p { color: var(--zaimu-muted); font-size: .7rem; font-weight: 650; text-transform: uppercase; letter-spacing: .08em; margin: 0 0 .35rem .75rem; }
+.zaimu-nav-link { display: flex; align-items: center; gap: .65rem; min-height: 44px; padding: .6rem .75rem; border-radius: .75rem; color: #334155; font-size: .875rem; font-weight: 600; text-decoration: none; }
+.zaimu-nav-link svg, .zaimu-icon-action svg, .zaimu-household svg { flex-shrink: 0; }
+.zaimu-nav-link:hover, .zaimu-nav-link[data-active="true"] { background: var(--zaimu-nav-active); color: var(--zaimu-nav-text); }
+.zaimu-sidebar-note { margin-top: auto; padding: .75rem; border-top: 1px solid var(--zaimu-border); font-size: .8rem; font-weight: 600; }
+.zaimu-sidebar-note span { color: var(--zaimu-muted); font-weight: 400; }
+.zaimu-topbar { display: flex; align-items: center; justify-content: space-between; min-height: var(--zaimu-header-height); gap: .5rem; padding: .5rem 1rem; background: var(--zaimu-surface); border-bottom: 1px solid var(--zaimu-border); }
+.zaimu-header-title { min-width: 0; display: flex; flex-direction: column; }
+.zaimu-mobile-brand { font-size: 1.25rem; font-weight: 750; color: var(--zaimu-primary); letter-spacing: -.04em; text-decoration: none; }
+.zaimu-crumb { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; font-size: .75rem; color: var(--zaimu-muted); overflow-wrap: anywhere; }
+.zaimu-crumb a { text-decoration: none; color: var(--zaimu-muted); }
+.zaimu-crumb [aria-current="page"] { font-weight: 650; color: var(--zaimu-text); }
+.zaimu-header-actions { flex-shrink: 0; display: flex; align-items: center; gap: .4rem; }
+.zaimu-household, .zaimu-icon-action { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-width: 44px; min-height: 44px; padding: .4rem .55rem; border: 1px solid var(--zaimu-border); border-radius: .75rem; text-decoration: none; color: var(--zaimu-text); background: var(--zaimu-surface); font-size: .8rem; font-weight: 600; }
+.zaimu-household:hover, .zaimu-icon-action:hover { background: var(--zaimu-nav-active); }
+.zaimu-shell-content { min-width: 0; }
+.zaimu-bottom-nav { position: fixed; z-index: 40; inset: auto 0 0; display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); padding: .35rem .25rem max(.35rem,env(safe-area-inset-bottom,0px)); border-top: 1px solid var(--zaimu-border); background: var(--zaimu-surface); }
+.zaimu-bottom-nav .zaimu-nav-link { min-width: 0; min-height: 52px; flex-direction: column; justify-content: center; gap: .2rem; padding: .35rem .15rem; font-size: .72rem; }
+.zaimu-skip { position: absolute; top: -100px; left: 1rem; z-index: 60; padding: .75rem; background: var(--zaimu-surface); color: var(--zaimu-primary); }
+.zaimu-skip:focus { top: .5rem; }
+.zaimu-more-link { display: flex; align-items: center; justify-content: space-between; min-height: 48px; gap: .75rem; padding: .75rem; border-bottom: 1px solid var(--zaimu-border); color: var(--zaimu-text); font-size: .875rem; font-weight: 600; text-decoration: none; }
+.zaimu-more-link:last-child { border-bottom: 0; }
+.zaimu-more-link:hover { background: var(--zaimu-nav-active); }
+#notifications { scroll-margin-top: 1rem; }
+@media (min-width: 1024px) {
+  .zaimu-sidebar { display: flex; flex-direction: column; position: fixed; inset: 0 auto 0 0; z-index: 30; width: var(--zaimu-sidebar-width); overflow-y: auto; border-right: 1px solid var(--zaimu-border); background: var(--zaimu-surface); padding: 1.25rem; }
+  .zaimu-shell-body { margin-left: var(--zaimu-sidebar-width); padding-bottom: 0; }
+  .zaimu-bottom-nav, .zaimu-mobile-brand { display: none; }
+  .zaimu-topbar { padding-inline: 1.75rem; }
+  .zaimu-crumb { font-size: .875rem; }
+}
+
+/* V2 module primitives, scoped to module surfaces. No JS required. */
+.zaimu-module { width:100%; max-width:72rem; min-width:0; margin-inline:auto; padding:1.5rem 1rem 2rem; overflow-wrap:anywhere; }
+.zaimu-module > * + * { margin-top:1.25rem; }
+.zaimu-module-header { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:.75rem; }
+.zaimu-module-header h1 { font-size:clamp(1.5rem,3vw,2rem); font-weight:700; letter-spacing:-.025em; line-height:1.25; }
+.zaimu-module-header p { color:var(--zaimu-muted); font-size:.8125rem; margin-top:.25rem; }
+.zaimu-module .zaimu-card { padding:1.25rem; }
+.zaimu-module .zaimu-card > :is(h2,h3,summary) { font-weight:650; }
+.zaimu-module .zaimu-card > :is(h2,h3) { font-size:1.0625rem; }
+.zaimu-module .zaimu-card :is(div,article,section,form,fieldset,label) { min-width:0; }
+.zaimu-module .zaimu-card :is(p,span,b,strong,dd) { overflow-wrap:anywhere; }
+.zaimu-module :is(input:not([type=hidden]):not([type=checkbox]):not([type=radio]), select, textarea) { min-height:44px; max-width:100%; min-width:0; border:1px solid #94a3b8; border-radius:.75rem; background:var(--zaimu-surface); padding:.625rem .75rem; font-size:1rem; }
+.zaimu-module input[type=checkbox], .zaimu-module input[type=radio] { width:1.25rem; height:1.25rem; flex-shrink:0; accent-color:var(--zaimu-primary); }
+.zaimu-module label:has(>input[type=checkbox]), .zaimu-module label:has(>input[type=radio]) { min-height:44px; }
+.zaimu-module :is(button,summary) { min-height:44px; max-width:100%; overflow-wrap:anywhere; }
+.zaimu-module summary { cursor:pointer; padding-block:.625rem; }
+.zaimu-module summary:hover { color:var(--zaimu-nav-text); }
+.zaimu-module button:disabled { opacity:.5; cursor:not-allowed; }
+.zaimu-module .zaimu-action, .zaimu-secondary, .zaimu-danger-action { display:inline-flex; align-items:center; justify-content:center; min-height:44px; border-radius:.75rem; padding:.625rem 1rem; font-size:.875rem; font-weight:600; text-align:center; text-decoration:none; }
+.zaimu-secondary { border:1px solid #94a3b8; background:var(--zaimu-surface); color:var(--zaimu-text); }
+.zaimu-secondary:hover { background:var(--zaimu-nav-active); }
+.zaimu-danger-action { border:1px solid #fca5a5; background:#fff; color:var(--zaimu-danger); }
+.zaimu-danger-action:hover { background:#fef2f2; }
+.zaimu-module [role=alert] { border:1px solid #fecaca; border-radius:.75rem; background:#fef2f2; color:#991b1b; padding:.75rem; font-size:.875rem; }
+.zaimu-module [role=status]:not(.zaimu-skeleton) { overflow-wrap:anywhere; }
+.zaimu-status { display:inline-flex; border-radius:999px; padding:.25rem .625rem; font-size:.75rem; font-weight:600; background:#f1f5f9; color:#334155; }
+.zaimu-status[data-kind=paid] { background:#dcfce7; color:#166534; }
+.zaimu-status[data-kind=estimate], .zaimu-status[data-kind=partial] { background:#fef3c7; color:#92400e; }
+.zaimu-status[data-kind=unpaid] { background:#fee2e2; color:#991b1b; }
+.zaimu-module .zaimu-money, .zaimu-module progress { font-variant-numeric:tabular-nums; max-width:100%; }
+.zaimu-module .zaimu-row { display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:.75rem; }
+.zaimu-module .zaimu-row > * { min-width:0; }
+.zaimu-module .zaimu-grid { display:grid; grid-template-columns:minmax(0,1fr); gap:.75rem; }
+.zaimu-module .zaimu-table-scroll { overflow-x:auto; max-width:100%; }
+.zaimu-module .zaimu-table-scroll table { border-collapse:collapse; width:100%; }
+.zaimu-module .zaimu-table-scroll :is(th,td) { text-align:left; border-bottom:1px solid var(--zaimu-border); padding:.75rem; }
+.zaimu-module .zaimu-filter { display:grid; gap:.75rem; align-items:end; grid-template-columns:minmax(0,1fr); }
+.zaimu-module .zaimu-empty { border:1px dashed #94a3b8; border-radius:.75rem; padding:1rem; color:var(--zaimu-text); font-size:.875rem; }
+@media(min-width:640px){.zaimu-module{padding-inline:1.5rem}.zaimu-module .zaimu-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.zaimu-module .zaimu-filter{grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) auto}}
+@media(min-width:1280px){.zaimu-module{padding-inline:2rem}.zaimu-module .zaimu-grid[data-columns="3"]{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+.zaimu-module nav[aria-label="Forecast horizon"] a, .zaimu-module nav[aria-label="Report period"] a { display:inline-flex; align-items:center; min-height:44px; }
+.zaimu-module a[href*="/reports/export?"] { min-height:44px; display:inline-flex; align-items:center; }

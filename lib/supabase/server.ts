@@ -1,23 +1,23 @@
 import { createServerClient } from "@supabase/ssr";
-import { cookies } from "next/headers";
+import { cookies,headers } from "next/headers";
+import { authEnvironment,isAuthHost } from "../auth-environment";
 
-export const appOrigin = "https://myzaimu.vercel.app";
+export const appOrigin = authEnvironment().origin;
+export const isCanonicalHost = (host:string|null)=>isAuthHost(host,appOrigin);
+export const authConfigured = ()=>authEnvironment().config!==null;
 
 export async function createClient() {
+  if(!isCanonicalHost((await headers()).get("host")))throw new Error("Unapproved authentication host");
   const store = await cookies();
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-  if (!url || !key) throw new Error("Supabase configuration unavailable");
-  return createServerClient(url, key, {
+  const config=authEnvironment().config;
+  if (!config) throw new Error("Supabase configuration unavailable");
+  return createServerClient(config.url, config.key, {
     cookieOptions: { path: "/", sameSite: "lax", secure: true, httpOnly: true },
     cookies: {
       getAll: () => store.getAll(),
       setAll: (items) => {
-        try {
-          items.forEach(({ name, value, options }) => store.set(name, value, options));
-        } catch {
-          // Server Components cannot write cookies; proxy refreshes dashboard sessions.
-        }
+        try { items.forEach(({ name, value, options }) => store.set(name, value, options)); }
+        catch { /* Proxy refreshes dashboard sessions. */ }
       },
     },
   });
