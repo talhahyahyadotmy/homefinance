@@ -17,14 +17,16 @@ function NavLink({item,selected,sectionActive=false}:{item:NavItem;selected:bool
 export default function DashboardLayout({children}:{children:React.ReactNode}){
  const pathname=usePathname();
  const active=(href:string)=>href==="/dashboard"?pathname===href:pathname===href||pathname.startsWith(href+"/");
+ const extraLabels:[string,string][]=[["/dashboard/backup","Backup & Recovery"],["/dashboard/reminders","Reminders & Digest"],["/dashboard/opening","Opening & Archive"]];
  const current=items.find(item=>active(item.href));
- const pageLabel=current?.label??(pathname==="/dashboard/backup"?"Backup & Recovery":"Dashboard");
+ const extra=extraLabels.find(([href])=>active(href));
+ const pageLabel=current?.label??extra?.[1]??"Dashboard";
  const moreActive=pathname!=="/dashboard"&&!mobile.some(item=>active(item.href));
  return <div className="zaimu-shell">
    <a href="#zaimu-content" className="zaimu-skip">Langkau ke kandungan</a>
    <aside className="zaimu-sidebar">
      <Link href="/dashboard" prefetch={false} className="zaimu-brand">zaimu.<span>Manage life. Together.</span></Link>
-     <nav aria-label="Desktop navigation">{groups.map(group=><div className="zaimu-nav-group" key={group.label}><p>{group.label}</p>{group.items.map(item=><NavLink key={item.href} item={item} selected={active(item.href)} sectionActive={item.href==="/dashboard/more"&&pathname==="/dashboard/backup"}/>)}</div>)}</nav>
+     <nav aria-label="Desktop navigation">{groups.map(group=><div className="zaimu-nav-group" key={group.label}><p>{group.label}</p>{group.items.map(item=><NavLink key={item.href} item={item} selected={active(item.href)} sectionActive={item.href==="/dashboard/more"&&Boolean(extra)}/>)}</div>)}</nav>
      <div className="zaimu-sidebar-note">Private household<br/><span>Development sandbox</span></div>
    </aside>
    <div className="zaimu-shell-body">

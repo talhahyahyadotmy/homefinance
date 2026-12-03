@@ -6,8 +6,8 @@ export default async function More(){
  const {member}=await uatContext();
  const groups=[
   {title:"Workspace",links:[["/dashboard/transactions","Transactions & Recycle Bin"],["/dashboard/debts","Debt & Loans"],["/dashboard/reports","Reports & Contributions"]]},
-  {title:"Household",links:[["/dashboard/calendar","Calendar & Forecast"],["/dashboard/uat#notifications","Notifications · Bills inbox"]]},
-  {title:"Settings",links:member.role==="admin"?[["/dashboard/backup","Backup & Recovery"]]:[]}
+  {title:"Household",links:[["/dashboard/calendar","Calendar & Forecast"],["/dashboard/reminders","Reminders & Daily Digest · 8 PM MYT"],["/dashboard/uat#notifications","Notifications · Bills inbox"]]},
+  {title:"Settings",links:[["/dashboard/opening","Opening Data & Legacy Archive"],...(member.role==="admin"?[["/dashboard/backup","Backup & Recovery"]]:[])]}
  ];
  return <main className="zaimu-module">
  <ModuleHeader title="More" subtitle={"Private household · "+(member.role==="admin"?"Admin":"Member")+" · Development sandbox"}/>
