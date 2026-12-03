@@ -1,20 +1,122 @@
 "use server";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { isIsoDate, isUuid, parseMyrToSen, validateTextLength } from "../../../lib/action-state";
 import { uatContext } from "../../../lib/uat-context";
-const uuid=(v:unknown):v is string=>typeof v==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(v);
-function sen(v:FormDataEntryValue|null){if(typeof v!=="string"||!/^\d{1,7}(\.\d{1,2})?$/.test(v))return null;const [w,f=""]=v.split(".");return Number(w)*100+Number(f.padEnd(2,"0"));}
-function finish(status:string):never{revalidatePath("/dashboard");redirect("/dashboard/transactions?status="+status);}
-export async function manageTransaction(form:FormData){
- const {db,member,sandbox}=await uatContext();const id=form.get("id"),operation=form.get("operation");
- if(!sandbox||!uuid(id)||typeof operation!=="string"||!["create","edit","soft_delete","restore"].includes(operation))finish("invalid");
- if(operation==="restore"&&member.role!=="admin")finish("error");
- let payload:Record<string,unknown>={};
- if(operation==="create"||operation==="edit"){
- const description=form.get("description"),kind=form.get("kind"),date=form.get("date"),amount=sen(form.get("amount")),personal=sen(form.get("personal")),revision=form.get("revision");
- if(typeof description!=="string"||!description.trim()||description.length>240||(kind!=="expense"&&kind!=="income")||typeof date!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(date)||amount===null||amount<=0||personal===null||personal>amount||(kind==="income"&&personal!==0)||(operation==="edit"&&(typeof revision!=="string"||!/^\d{1,15}$/.test(revision))))finish("invalid");
- payload={description,kind,date,amount_sen:amount,personal_sen:personal,revision};
- }
- const {error}=await db.rpc("manual_uat_transaction",{p_household:sandbox.id,p_id:id,p_action:operation,p_payload:payload});
- finish(error?"error":"saved");
+
+function optionalSen(v: FormDataEntryValue | null) {
+  if (v === null) return 0;
+  if (typeof v !== "string") return null;
+  if (v.trim() === "") return 0;
+  return parseMyrToSen(v, 7);
+}
+
+function finish(status: string): never {
+  revalidatePath("/dashboard");
+  revalidatePath("/dashboard/transactions");
+  redirect("/dashboard/transactions?status=" + status);
+}
+
+export async function manageTransaction(form: FormData) {
+  const { db, member, sandbox } = await uatContext();
+  const id = form.get("id");
+  const operation = form.get("operation");
+  if (
+    !sandbox ||
+    !isUuid(id) ||
+    typeof operation !== "string" ||
+    !["create", "edit", "soft_delete", "restore"].includes(operation)
+  ) {
+    finish("invalid");
+  }
+  if(operation==="restore"&&member.role!=="admin")finish("error");
+  let payload: Record<string, unknown> = {};
+  if (operation === "create" || operation === "edit") {
+    const description = validateTextLength(form.get("description"), 1, 240);
+    const kind = form.get("kind");
+    const date = form.get("date");
+    const amount = parseMyrToSen(form.get("amount"), 7);
+    const personal = parseMyrToSen(form.get("personal"), 7);
+    const external = optionalSen(form.get("external"));
+    const revision = form.get("revision");
+    if (
+      description === null ||
+      (kind !== "expense" && kind !== "income") ||
+      !isIsoDate(date) ||
+      amount === null ||
+      amount <= 0 ||
+      personal === null ||
+      external === null ||
+      personal + external > amount ||
+      (kind === "income" && (personal !== 0 || external !== 0)) ||
+      (operation === "edit" && (typeof revision !== "string" || !/^\d{1,15}$/.test(revision)))
+    ) {
+      finish("invalid");
+    }
+    payload = {
+      description,
+      kind,
+      date,
+      amount_sen: amount,
+      personal_sen: personal,
+      external_sen: external,
+      revision,
+    };
+  }
+  const { error } = await db.rpc("manual_uat_transaction", {
+    p_household: sandbox.id,
+    p_id: id,
+    p_action: operation,
+    p_payload: payload,
+  });
+  finish(error ? "error" : "saved");
+}
+
+export async function manageLinkedTransaction(form: FormData) {
+  const { db, member, sandbox } = await uatContext();
+  const id = form.get("id");
+  const operation = form.get("operation");
+  if (
+    !sandbox ||
+    !isUuid(id) ||
+    (operation !== "soft_delete" && operation !== "restore")
+  ) {
+    finish("invalid");
+  }
+  if (operation === "restore" && member.role !== "admin") finish("error");
+  const { error } = await db.rpc("manage_uat_linked_transaction", {
+    p_household: sandbox.id,
+    p_transaction: id,
+    p_action: operation,
+  });
+  finish(error ? "error" : "saved");
+}
+
+export async function recordTransfer(form: FormData) {
+  const { db, sandbox } = await uatContext();
+  const request = form.get("request");
+  const kind = form.get("kind");
+  const date = form.get("date");
+  const amount = parseMyrToSen(form.get("amount"), 7);
+  const description = validateTextLength(form.get("description"), 1, 240);
+  if (
+    !sandbox ||
+    !isUuid(request) ||
+    (kind !== "transfer" && kind !== "savings") ||
+    !isIsoDate(date) ||
+    amount === null ||
+    amount <= 0 ||
+    description === null
+  ) {
+    finish("invalid");
+  }
+  const { error } = await db.rpc("record_uat_transfer", {
+    p_household: sandbox.id,
+    p_request: request,
+    p_kind: kind,
+    p_date: date,
+    p_amount_sen: amount,
+    p_description: description,
+  });
+  finish(error ? "error" : "saved");
 }

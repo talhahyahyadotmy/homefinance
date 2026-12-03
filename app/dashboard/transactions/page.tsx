@@ -10,7 +10,7 @@ import {
   type HistoryPageRow,
 } from "../../../lib/history-page.mjs";
 import { uatContext } from "../../../lib/uat-context";
-import { manageTransaction } from "./actions";
+import { manageLinkedTransaction, manageTransaction, recordTransfer } from "./actions";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -39,9 +39,19 @@ const SUPPORTED_LIFECYCLE_KINDS = new Set([
   "commitment_payment",
   "debt_repayment",
   "receivable_collection",
+  "transfer",
+  "savings",
 ]);
 
-function Entry({ row, today }: { row?: HistoryPageRow; today: string }) {
+function Entry({
+  row,
+  today,
+  externalSen = 0,
+}: {
+  row?: HistoryPageRow;
+  today: string;
+  externalSen?: number;
+}) {
   return (
     <form action={manageTransaction} className="mt-3 space-y-3">
       <input type="hidden" name="id" value={row?.id ?? randomUUID()} />
@@ -99,7 +109,47 @@ function Entry({ row, today }: { row?: HistoryPageRow; today: string }) {
           className={input}
         />
       </label>
+      <label className="block text-sm">
+        Dana luar RM (opsyenal; sumber luaran berasingan; income mesti 0)
+        <input
+          name="external"
+          inputMode="decimal"
+          defaultValue={row ? (externalSen / 100).toFixed(2) : "0"}
+          className={input}
+        />
+      </label>
       <button className={button}>{row ? "Save changes" : "Record UAT transaction"}</button>
+    </form>
+  );
+}
+
+function TransferEntry({ today }: { today: string }) {
+  return (
+    <form action={recordTransfer} className="mt-3 space-y-3">
+      <input type="hidden" name="request" value={randomUUID()} />
+      <p className="text-xs text-slate-600">
+        Pindahan dalaman dan simpanan direkod berasingan dan dikecualikan daripada jumlah perbelanjaan serta pendapatan isi rumah (BR-011).
+      </p>
+      <label className="block text-sm">
+        Jenis pergerakan
+        <select name="kind" className={input}>
+          <option value="transfer">Internal transfer (pindahan dalaman)</option>
+          <option value="savings">Savings (simpanan)</option>
+        </select>
+      </label>
+      <label className="block text-sm">
+        Butiran
+        <input name="description" required maxLength={240} className={input} />
+      </label>
+      <label className="block text-sm">
+        Amaun RM
+        <input name="amount" inputMode="decimal" required className={input} />
+      </label>
+      <label className="block text-sm">
+        Tarikh
+        <input name="date" type="date" required max={today} defaultValue={today} className={input} />
+      </label>
+      <button className={button}>Record transfer / savings</button>
     </form>
   );
 }
@@ -114,7 +164,7 @@ export default async function Transactions({
     deletedOffset?: string;
   }>;
 }) {
-  const { db, sandbox, user, member } = await uatContext();
+  const { db, sandbox, member } = await uatContext();
   const p = await searchParams;
   const today = new Intl.DateTimeFormat("sv-SE", {
     timeZone: "Asia/Kuala_Lumpur",
@@ -175,6 +225,36 @@ export default async function Transactions({
         !deletedPage)
   );
 
+  const externalByTx = new Map<string, number>();
+  if (sandbox && activePage) {
+    const editableExpenseIds = activePage.rows
+      .filter((r) => !r.protected_link && r.kind === "expense")
+      .map((r) => r.id);
+    if (editableExpenseIds.length > 0) {
+      const { data: extSources } = await db
+        .from("funding_sources")
+        .select("id")
+        .eq("household_id", sandbox.id)
+        .eq("owner_kind", "external");
+      const extSourceIds = (extSources ?? []).map((s) => String(s.id));
+      if (extSourceIds.length > 0) {
+        const { data: extContribs } = await db
+          .from("contributions")
+          .select("transaction_id,amount_sen")
+          .eq("household_id", sandbox.id)
+          .in("transaction_id", editableExpenseIds)
+          .in("funding_source_id", extSourceIds);
+        for (const c of extContribs ?? []) {
+          const txId = String(c.transaction_id);
+          const amt = Number(c.amount_sen);
+          if (Number.isSafeInteger(amt) && amt > 0) {
+            externalByTx.set(txId, (externalByTx.get(txId) ?? 0) + amt);
+          }
+        }
+      }
+    }
+  }
+
   const txHref = (overrides: {
     kind?: HistoryKind;
     activeOffset?: number;
@@ -216,7 +296,7 @@ export default async function Transactions({
     <main className="zaimu-module">
       <ModuleHeader title="Transactions & Recycle Bin" />
       <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
-        UAT ONLY. Edit transaksi manual sendiri; rekod bil dan hutang boleh dipadam/pulih dengan semakan baki. Invois shopping dan servis belum boleh diubah. Restore Admin dalam 14 hari sahaja; purge belum aktif.
+        UAT ONLY. Kedua-dua ahli aktif berkongsi hak edit yang sama bagi transaksi manual (BR-031) dengan sokongan dana luar berasingan (BR-010). Pindahan dalaman dan simpanan tidak dikira sebagai perbelanjaan atau pendapatan (BR-011). Invois shopping dan servis boleh dipadam secara atomik dan dipulihkan oleh Admin dalam 14 hari sahaja; purge belum aktif.
       </p>
       {p.status && (
         <p role="status" className={box}>
@@ -236,6 +316,11 @@ export default async function Transactions({
           <details className={box}>
             <summary className="cursor-pointer font-semibold">+ Manual entry</summary>
             <Entry today={today} />
+          </details>
+
+          <details className={box}>
+            <summary className="cursor-pointer font-semibold">+ Internal transfer / savings</summary>
+            <TransferEntry today={today} />
           </details>
 
           <section className={box} aria-label="Filter transactions by kind">
@@ -307,15 +392,18 @@ export default async function Transactions({
                   )
                 ) : (
                   page.rows.map((r) => {
+                    // BR-031: Both active household members have equal financial edit rights
+                    // on non-linked active manual expense/income rows.
                     const editable =
                       !r.protected_link &&
                       (r.kind === "expense" || r.kind === "income") &&
-                      r.recorded_by === user.id &&
                       !r.deleted_at;
                     const supported = !r.protected_link && SUPPORTED_LIFECYCLE_KINDS.has(r.kind);
                     const deadline = r.restore_expires_at ? Date.parse(r.restore_expires_at) : 0;
                     const expired =
                       Boolean(r.deleted_at) && (!Number.isFinite(deadline) || deadline <= Date.now());
+                    const linkedActionable =
+                      r.protected_link && (!r.deleted_at || (!expired && member.role === "admin"));
 
                     return (
                       <article key={r.id} className="border-t border-slate-100 pt-3">
@@ -341,7 +429,11 @@ export default async function Transactions({
                         {editable && (
                           <details className="mt-2">
                             <summary className="cursor-pointer text-sm text-blue-700">Edit</summary>
-                            <Entry row={r} today={today} />
+                            <Entry
+                              row={r}
+                              today={today}
+                              externalSen={externalByTx.get(r.id) ?? 0}
+                            />
                           </details>
                         )}
                         {supported && (!r.deleted_at || (!expired && member.role === "admin")) && (
@@ -363,7 +455,30 @@ export default async function Transactions({
                           </details>
                         )}
                         {r.protected_link && (
-                          <p className="mt-1 text-xs text-slate-500">Linked invoice · protected</p>
+                          <p className="mt-1 text-xs text-slate-500">
+                            Linked invoice · shopping/service
+                            {r.deleted_at && !expired && member.role !== "admin"
+                              ? " · Admin-only restore within 14 days"
+                              : ""}
+                          </p>
+                        )}
+                        {linkedActionable && (
+                          <details className="mt-2">
+                            <summary className="cursor-pointer text-sm text-blue-700">
+                              {r.deleted_at ? "Restore linked invoice" : "Remove linked invoice"}
+                            </summary>
+                            <form action={manageLinkedTransaction} className="mt-2">
+                              <input type="hidden" name="id" value={r.id} />
+                              <input
+                                type="hidden"
+                                name="operation"
+                                value={r.deleted_at ? "restore" : "soft_delete"}
+                              />
+                              <button className="zaimu-secondary">
+                                {r.deleted_at ? "Confirm linked restore" : "Confirm linked remove"}
+                              </button>
+                            </form>
+                          </details>
                         )}
                         {expired && <p className="mt-1 text-xs text-slate-500">Restore expired</p>}
                       </article>
@@ -417,4 +532,5 @@ export default async function Transactions({
     </main>
   );
 }
+
 
