@@ -1,5 +1,5 @@
 import { headers } from "next/headers";
-import { IslamicCornerOrnament, IslamicMonogram } from "./dashboard/islamic-motifs";
+import { IslamicCornerOrnament } from "./dashboard/islamic-motifs";
 import { appOrigin, isCanonicalHost, authConfigured } from "../lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -7,10 +7,10 @@ export const dynamic = "force-dynamic";
 const errors: Record<string, string> = {
   login: "Google Sign-In tidak dapat dimulakan. Cuba lagi.",
   oauth: "Google Sign-In tidak selesai. Cuba lagi.",
-  access: "Akaun ini belum diberi akses kepada household Zaimu.",
-  session: "Sila login semula untuk meneruskan.",
+  access: "Akaun ini belum diberi akses kepada keluarga Zaimu.",
+  session: "Sila log masuk semula untuk meneruskan.",
   origin: "Sila gunakan domain rasmi Zaimu.",
-  logout: "Log out tidak dapat disahkan. Cuba semula dari dashboard.",
+  logout: "Log keluar tidak dapat disahkan. Cuba semula dari papan pemuka.",
 };
 
 export default async function Home({
@@ -24,13 +24,16 @@ export default async function Home({
   const configured = authConfigured();
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-5 py-12">
-      <header className="mb-7 flex flex-col items-center text-center">
-        <IslamicMonogram size={60} />
-        <h1 className="mt-3 text-3xl font-extrabold tracking-tight text-slate-900">zaimu.</h1>
-        <p className="mt-1 text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">
-          Manage life. Together.
-        </p>
+    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-5 py-10">
+      <header className="mb-6 flex flex-col items-center text-center">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/zaimu-logo.png"
+          alt="Zaimu — Manage life. Together."
+          width={220}
+          height={196}
+          className="h-auto w-48 sm:w-52 select-none"
+        />
       </header>
 
       <section className="zaimu-card relative overflow-hidden p-7 sm:p-8">

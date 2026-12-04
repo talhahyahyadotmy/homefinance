@@ -23,7 +23,12 @@ self.addEventListener("push", (event) => {
         data = {
           title: typeof parsed.title === "string" && parsed.title ? parsed.title : data.title,
           body: typeof parsed.body === "string" && parsed.body ? parsed.body : data.body,
-          url: typeof parsed.url === "string" && parsed.url.startsWith("/") ? parsed.url : data.url,
+          url:
+            typeof parsed.url === "string" &&
+            parsed.url.startsWith("/") &&
+            !parsed.url.startsWith("//")
+              ? parsed.url
+              : data.url,
           tag: typeof parsed.tag === "string" && parsed.tag ? parsed.tag : data.tag,
         };
       }
@@ -36,6 +41,8 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     self.registration.showNotification(data.title, {
       body: data.body,
+      icon: "/icon-192.png",
+      badge: "/badge-72.png",
       tag: data.tag,
       renotify: true,
       data: { url: data.url },

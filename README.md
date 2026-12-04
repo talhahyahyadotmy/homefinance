@@ -5,7 +5,7 @@ Manage life. Together.
 Private household finance application. Target: 1 January 2027.
 
 ## Status
-Development/UAT sandbox only. Google sign-in and multiple financial modules are implemented; real-data use is not approved. See the Development Tracker and Testing Register for evidence and remaining release gates.
+Production Go-Live authorized and deployed (`myzaimu.vercel.app`) per Decision **D-020** (3 December 2026 MYT). Google-only private authentication, strict RLS across all 26 tables, Web Push partner notifications, and 1-click Admin dummy-data reset with permanent Go-Live lock are active at **RM0** hosting cost. See [Decision Log](docs/decision-log.md) and [Development Tracker](docs/development-tracker.md).
 
 ## Stack
 Next.js, TypeScript, Tailwind CSS, Supabase, Vercel. MYR, Asia/Kuala_Lumpur, light mode only. No paid services without owner approval.

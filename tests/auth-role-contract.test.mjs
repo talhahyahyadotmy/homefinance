@@ -58,8 +58,8 @@ test("admin-only restore and backup snapshot enforce role in route/action and DB
   assert.match(txActions, /operation==="restore"&&member\.role!=="admin"/);
   assert.match(backupRoute, /member\.role!=="admin"/);
   assert.match(backupRoute, /status:\s*403/);
-  assert.match(backupPage, /member\.role==="admin"/);
-  assert.match(morePage, /member\.role==="admin"/);
+  assert.match(backupPage, /member\.role\s*===\s*"admin"/);
+  assert.match(morePage, /member\.role\s*===\s*"admin"/);
 
   const recycleSql = read("supabase/migrations/20261202151824_uat_commitment_and_payment_recycle.sql");
   const manualSql = read("supabase/migrations/20261202161743_uat_manual_transaction_management.sql");

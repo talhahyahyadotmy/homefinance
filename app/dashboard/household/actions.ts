@@ -67,6 +67,7 @@ export async function resetDummyData(form: FormData) {
   if (error) finish("error");
 
   revalidatePath("/dashboard");
+  revalidatePath("/dashboard/bills");
   revalidatePath("/dashboard/uat");
   revalidatePath("/dashboard/transactions");
   revalidatePath("/dashboard/calendar");
@@ -79,4 +80,20 @@ export async function resetDummyData(form: FormData) {
   revalidatePath("/dashboard/opening");
   revalidatePath("/dashboard/backup");
   finish("reset");
+}
+
+export async function lockDummyReset(form: FormData) {
+  const { db, member, sandbox } = await uatContext();
+  if (!sandbox || member.role !== "admin") finish("denied");
+
+  const confirmed = form.get("confirm_lock") === "on";
+  if (!confirmed) finish("invalid");
+
+  const { error } = await db.rpc("admin_lock_dummy_reset", {
+    p_household: sandbox.id,
+    p_confirm: "KUNCI",
+  });
+
+  if (error) finish("error");
+  finish("locked");
 }

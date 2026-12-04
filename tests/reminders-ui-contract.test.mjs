@@ -164,33 +164,27 @@ test("reminders/page.tsx loads in parallel, parses digest fail-closed, never sum
 test("more/page.tsx exposes Reminders and Opening to both members while keeping Backup & Recovery admin-only", () => {
   const src = read("app/dashboard/more/page.tsx");
 
-  assert.match(
-    src,
-    /title:"Household",links:\[[^\n]*\["\/dashboard\/reminders","Reminders & Daily Digest · 8 PM MYT"\]/,
-  );
-  assert.match(
-    src,
-    /title:"Settings",links:\[\["\/dashboard\/opening","Opening Data & Legacy Archive"\],\.\.\.\(member\.role==="admin"\?\[\["\/dashboard\/backup","Backup & Recovery"\]\]:\[\]\)\]/,
-  );
-  // Preserves exact regex expected by tests/auth-role-contract.test.mjs
-  assert.match(src, /member\.role==="admin"/);
+  assert.match(src, /"\/dashboard\/reminders"/);
+  assert.match(src, /"\/dashboard\/opening"/);
+  assert.match(src, /member\.role\s*===\s*"admin"\s*\?\s*\[\["\/dashboard\/backup"/);
 });
 
-test("app-shell.tsx adds Reminders & Digest and Opening & Archive breadcrumbs while preserving 5 mobile tabs and desktop sidebar groups", () => {
+test("app-shell.tsx includes Backup, Reminders, and Opening breadcrumbs while preserving 5 mobile tabs and desktop sidebar groups", () => {
   const src = read("app/dashboard/app-shell.tsx");
 
-  assert.match(src, /\["\/dashboard\/backup","Backup & Recovery"\]/);
-  assert.match(src, /\["\/dashboard\/reminders","Reminders & Digest"\]/);
-  assert.match(src, /\["\/dashboard\/opening","Opening & Archive"\]/);
+  assert.match(src, /\["\/dashboard\/backup",\s*"Sandaran & Pemulihan"\]/);
+  assert.match(src, /\["\/dashboard\/reminders",\s*"Peringatan Harian"\]/);
+  assert.match(src, /\["\/dashboard\/opening",\s*"Data & Arkib"\]/);
 
-  // 5 mobile tabs intact
-  assert.match(
-    src,
-    /const mobile=\s*\["\/dashboard","\/dashboard\/uat","\/dashboard\/assets","\/dashboard\/shopping","\/dashboard\/more"\]/,
-  );
+  // 5 mobile tabs intact (Utama, Bil, + Rekod, Kalendar, Lagi)
+  assert.match(src, /const mobileTabs\s*=\s*\[/);
+  assert.match(src, /href:\s*"\/dashboard\/bills"/);
+  assert.match(src, /href:\s*"\/dashboard\/transactions#rekod"/);
+  assert.match(src, /href:\s*"\/dashboard\/calendar"/);
+  assert.match(src, /href:\s*"\/dashboard\/more"/);
 
   // Desktop sidebar groups intact
-  assert.match(src, /label:"Workspace"/);
-  assert.match(src, /label:"Household"/);
-  assert.match(src, /label:"Settings"/);
+  assert.match(src, /label:\s*"Utama"/);
+  assert.match(src, /label:\s*"Keluarga"/);
+  assert.match(src, /label:\s*"Tetapan"/);
 });

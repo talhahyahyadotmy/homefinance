@@ -27,12 +27,12 @@ const input = "mt-1 block w-full rounded-lg border border-slate-300 bg-white p-2
 const button = "zaimu-action";
 
 const kindOptions: ReadonlyArray<{ value: HistoryKind; label: string }> = [
-  { value: "all", label: "All kinds" },
-  { value: "expense", label: "Expense" },
-  { value: "income", label: "Income" },
-  { value: "commitment_payment", label: "Commitment payment" },
-  { value: "debt_repayment", label: "Debt repayment" },
-  { value: "receivable_collection", label: "Receivable collection" },
+  { value: "all", label: "Semua jenis" },
+  { value: "expense", label: "Perbelanjaan" },
+  { value: "income", label: "Pendapatan" },
+  { value: "commitment_payment", label: "Bayaran bil" },
+  { value: "debt_repayment", label: "Bayaran hutang" },
+  { value: "receivable_collection", label: "Kutipan hutang" },
 ];
 
 const SUPPORTED_LIFECYCLE_KINDS = new Set([
@@ -307,16 +307,16 @@ export default async function Transactions({
       ? [
           {
             key: "active",
-            title: "Active transactions",
+            title: "Transaksi aktif",
             emptyText: "Tiada transaksi aktif untuk tapisan ini.",
-            navLabel: "Active transactions pagination",
+            navLabel: "Navigasi halaman transaksi aktif",
             page: activePage,
           },
           {
             key: "deleted",
-            title: "Recycle Bin · 14 days",
-            emptyText: "Recycle Bin kosong untuk tapisan ini.",
-            navLabel: "Recycle bin pagination",
+            title: "Tong Kitar Semula · 14 hari",
+            emptyText: "Tong Kitar Semula kosong untuk tapisan ini.",
+            navLabel: "Navigasi halaman tong kitar semula",
             page: deletedPage,
           },
         ]
@@ -324,7 +324,7 @@ export default async function Transactions({
 
   return (
     <main className="zaimu-module">
-      <ModuleHeader title="Transactions & Recycle Bin" />
+      <ModuleHeader title="Transaksi & Tong Kitar Semula" />
       <p className="rounded-xl border border-blue-100 bg-blue-50/60 px-4 py-3 text-xs leading-relaxed text-slate-700">
         Kedua-dua ahli berkongsi hak kemas kini transaksi manual dengan sokongan dana luar berasingan. Pindahan &amp; simpanan dalaman diasingkan daripada perbelanjaan; rekod dipadam boleh dipulihkan oleh Admin dalam 14 hari.
       </p>
@@ -343,7 +343,7 @@ export default async function Transactions({
         <p role="alert">Data tidak lengkap atau tidak dapat dimuatkan.</p>
       ) : (
         <>
-          <details className={box}>
+          <details id="rekod" open className={box}>
             <summary className="cursor-pointer font-semibold">+ Rekod belanja atau pendapatan</summary>
             <Entry today={today} />
           </details>

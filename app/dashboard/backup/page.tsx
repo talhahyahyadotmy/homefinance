@@ -190,19 +190,29 @@ export default async function Backup() {
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="font-semibold">
                           {triggerLabel(run.trigger_kind)} ·{" "}
-                          {run.status === "verified" ? "Verified" : "Failed"}
+                          {run.status === "verified" ? "Catatan manual (Admin)" : "Gagal"}
                         </span>
-                        <span className="text-slate-600">{run.created_at.slice(0, 19).replace("T", " ")} UTC</span>
+                        <span className="text-slate-600">
+                          {new Intl.DateTimeFormat("ms-MY", {
+                            timeZone: "Asia/Kuala_Lumpur",
+                            day: "2-digit",
+                            month: "short",
+                            year: "numeric",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          }).format(new Date(run.created_at))}{" "}
+                          MYT
+                        </span>
                       </div>
                       <div className="flex flex-wrap gap-3 text-slate-700">
                         <span>Format: {run.snapshot_format}</span>
-                        <span>Size: {formatBytes(run.envelope_bytes)}</span>
-                        <span>Storage: {usageText}</span>
+                        <span>Saiz: {formatBytes(run.envelope_bytes)}</span>
+                        <span>Storan: {usageText}</span>
                         <span>
-                          Previous preserved: {run.preserved_previous_backup ? "Yes" : "No"}
+                          Sandaran lama dikekalkan: {run.preserved_previous_backup ? "Ya" : "Tidak"}
                         </span>
                         {run.storage_alert_80 ? (
-                          <span className="font-semibold text-rose-700">80% Alert</span>
+                          <span className="font-semibold text-rose-700">Amaran 80%</span>
                         ) : null}
                       </div>
                       {run.notes ? <p className="text-slate-600">{run.notes}</p> : null}
@@ -214,7 +224,7 @@ export default async function Backup() {
 
             <details className="border-t border-slate-100 pt-3">
               <summary className="text-xs font-semibold text-blue-700">
-                + Rekod larian sandaran (Admin)
+                + Catat larian sandaran manual (Admin)
               </summary>
               <form action={recordBackupRun} className="mt-3 max-w-xl space-y-2.5 text-xs">
                 <div className="grid gap-2.5 sm:grid-cols-2">
@@ -232,13 +242,13 @@ export default async function Backup() {
                     />
                   </div>
                   <div className="space-y-1">
-                    <span className="block font-medium text-slate-700">Status</span>
+                    <span className="block font-medium text-slate-700">Status catatan</span>
                     <ModernSelect
                       name="run_status"
                       defaultValue="verified"
-                      ariaLabel="Status sandaran"
+                      ariaLabel="Status catatan sandaran"
                       options={[
-                        { value: "verified", label: "Disahkan (Verified)" },
+                        { value: "verified", label: "Catatan manual — disimpan & disemak Admin" },
                         { value: "failed", label: "Gagal (sandaran lama dikekalkan)" },
                       ]}
                     />

@@ -224,16 +224,9 @@ export function PushSubscriptionCard({
       </div>
 
       {!vapidPublicKey && (
-        <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50/80 px-3.5 py-2.5 text-xs text-amber-950">
-          <p className="font-semibold">Semakan pemboleh ubah Vercel (Environment: Preview):</p>
-          <ul className="mt-1 space-y-0.5">
-            <li>{hasPublicKey ? "✅" : "❌"} <code>NEXT_PUBLIC_VAPID_PUBLIC_KEY</code></li>
-            <li>{hasPrivateKey ? "✅" : "❌"} <code>VAPID_PRIVATE_KEY</code></li>
-          </ul>
-          <p className="mt-1 text-[11px] text-amber-900">
-            Pastikan kedua-duanya ditetapkan untuk environment <strong>Preview</strong> di Vercel, kemudian tekan <strong>Redeploy</strong>.
-          </p>
-        </div>
+        <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50/80 px-3.5 py-2.5 text-xs text-amber-950">
+          Notifikasi telefon belum diaktifkan pada pelayan. Inboks dalam aplikasi &amp; lencana loceng tetap berfungsi seperti biasa.
+        </p>
       )}
 
       {feedback && (

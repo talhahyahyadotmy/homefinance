@@ -50,7 +50,7 @@ export async function notifyPartnerPaymentPush(
       title: `Zaimu · ${opts.categoryLabel}`,
       body: `${actor} merekodkan ${opts.description} (${formatMyr(opts.amountSen)})`,
       url: opts.url ?? "/dashboard/notifications",
-      tag: `zaimu-outflow-${householdId.slice(0, 8)}`,
+      tag: `zaimu-outflow-${householdId.slice(0, 8)}-${Date.now()}`,
     });
 
     if (result.prunedEndpoints.length > 0) {

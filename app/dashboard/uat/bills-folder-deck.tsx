@@ -48,21 +48,35 @@ function formatDue(iso: string): string {
   }).format(d);
 }
 
-type FolderTab = "all" | "pending" | "estimate" | "paid";
+export type FolderTab = "all" | "overdue" | "pending" | "estimate" | "paid";
 
 export function BillsFolderDeck({
   rows,
   ready,
+  todayIso,
+  totalGenerated,
+  initialTab = "all",
   confirmBillAction,
   recordPaymentAction,
 }: {
   rows: FolderBillRow[];
   ready: boolean;
+  todayIso: string;
+  totalGenerated: number;
+  initialTab?: FolderTab;
   confirmBillAction: (formData: FormData) => void | Promise<void>;
   recordPaymentAction: (formData: FormData) => void | Promise<void>;
 }) {
-  const [tab, setTab] = useState<FolderTab>("all");
+  const [tab, setTab] = useState<FolderTab>(initialTab);
   const [activeId, setActiveId] = useState<string>(() => {
+    if (initialTab === "overdue") {
+      const firstOverdue = rows.find((r) => r.status !== "paid" && r.due_on < todayIso);
+      if (firstOverdue) return firstOverdue.id;
+    }
+    if (initialTab === "paid") {
+      const firstPaid = rows.find((r) => r.status === "paid");
+      if (firstPaid) return firstPaid.id;
+    }
     const firstPending = rows.find((r) => r.status !== "paid");
     return firstPending?.id ?? rows[0]?.id ?? "";
   });
@@ -70,23 +84,46 @@ export function BillsFolderDeck({
   const [reqIds, setReqIds] = useState<Record<string, string>>({});
 
   const counts = useMemo(() => {
+    let overdue = 0;
+    let overdueSen = 0;
     let pending = 0;
     let estimate = 0;
     let paid = 0;
     for (const r of rows) {
+      if (r.status !== "paid" && r.due_on < todayIso) {
+        overdue += 1;
+        overdueSen += r.outstanding;
+      }
       if (r.status === "paid") paid += 1;
       else if (r.status === "estimate") estimate += 1;
       else pending += 1;
     }
-    return { all: rows.length, pending, estimate, paid };
-  }, [rows]);
+    return { all: rows.length, overdue, overdueSen, pending, estimate, paid };
+  }, [rows, todayIso]);
 
   const filtered = useMemo(() => {
     if (tab === "all") return rows;
+    if (tab === "overdue") return rows.filter((r) => r.status !== "paid" && r.due_on < todayIso);
     if (tab === "pending") return rows.filter((r) => r.status === "unpaid" || r.status === "partial");
     if (tab === "estimate") return rows.filter((r) => r.status === "estimate");
     return rows.filter((r) => r.status === "paid");
-  }, [rows, tab]);
+  }, [rows, tab, todayIso]);
+
+  const summaryText = useMemo(() => {
+    const total = Math.max(totalGenerated, rows.length);
+    if (tab === "all") {
+      return `Memaparkan ${filtered.length} daripada ${total} bil keseluruhan`;
+    }
+    if (tab === "overdue") {
+      return `${filtered.length} bil tertunggak daripada ${total} bil keseluruhan · Jumlah baki ${money(counts.overdueSen)}`;
+    }
+    const labelMap: Record<Exclude<FolderTab, "all" | "overdue">, string> = {
+      pending: "perlu bayar",
+      estimate: "anggaran",
+      paid: "selesai",
+    };
+    return `${filtered.length} bil ${labelMap[tab]} daripada ${total} bil keseluruhan`;
+  }, [tab, filtered.length, totalGenerated, rows.length, counts.overdueSen]);
 
   function getRequestId(rowId: string): string {
     if (reqIds[rowId]) return reqIds[rowId];
@@ -111,6 +148,9 @@ export function BillsFolderDeck({
         {(
           [
             ["all", "Semua fail", counts.all],
+            ...(counts.overdue > 0 || tab === "overdue"
+              ? ([["overdue", "Tunggakan", counts.overdue]] as const)
+              : []),
             ["pending", "Perlu bayar", counts.pending],
             ["estimate", "Anggaran", counts.estimate],
             ["paid", "Selesai", counts.paid],
@@ -128,18 +168,22 @@ export function BillsFolderDeck({
                 const nextList =
                   key === "all"
                     ? rows
-                    : key === "pending"
-                      ? rows.filter((r) => r.status === "unpaid" || r.status === "partial")
-                      : key === "estimate"
-                        ? rows.filter((r) => r.status === "estimate")
-                        : rows.filter((r) => r.status === "paid");
+                    : key === "overdue"
+                      ? rows.filter((r) => r.status !== "paid" && r.due_on < todayIso)
+                      : key === "pending"
+                        ? rows.filter((r) => r.status === "unpaid" || r.status === "partial")
+                        : key === "estimate"
+                          ? rows.filter((r) => r.status === "estimate")
+                          : rows.filter((r) => r.status === "paid");
                 if (nextList.length > 0 && !nextList.some((x) => x.id === activeId)) {
                   setActiveId(nextList[0].id);
                 }
               }}
               className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
                 selected
-                  ? "border-[#1e3a5f] bg-[#1e3a5f] text-white shadow-xs"
+                  ? key === "overdue"
+                    ? "border-rose-700 bg-rose-700 text-white shadow-xs"
+                    : "border-[#1e3a5f] bg-[#1e3a5f] text-white shadow-xs"
                   : "border-slate-200 bg-white text-slate-600 hover:border-blue-300 hover:bg-blue-50/50"
               }`}
             >
@@ -156,9 +200,18 @@ export function BillsFolderDeck({
         })}
       </div>
 
+      {/* Live recalculated counter matching the active folder tab */}
+      <p role="status" className="text-xs font-medium text-slate-600">
+        {summaryText}
+      </p>
+
       {filtered.length === 0 ? (
         <div className="zaimu-empty text-center">
-          <p className="text-sm font-semibold text-slate-700">Tiada fail bil dalam folder ini.</p>
+          <p className="text-sm font-semibold text-slate-700">
+            {tab === "overdue"
+              ? "Alhamdulillah, tiada bil tertunggak pada halaman ini."
+              : "Tiada fail bil dalam folder ini."}
+          </p>
         </div>
       ) : (
         /* Stacked Transition Folder File Deck */

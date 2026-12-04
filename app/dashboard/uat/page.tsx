@@ -52,11 +52,19 @@ export default async function UatPage({
     offset?: string;
     payOffset?: string;
     binOffset?: string;
+    tab?: string;
   }>;
 }) {
   const { db, user, member, sandbox } = await uatContext();
   const params = await searchParams;
   const status = typeof params.status === "string" ? messages[params.status] : undefined;
+  const initialTab =
+    params.tab === "overdue" ||
+    params.tab === "pending" ||
+    params.tab === "estimate" ||
+    params.tab === "paid"
+      ? params.tab
+      : "all";
   const q = normalizeBillsQuery({
     q: params.q,
     filter: params.filter,
@@ -212,18 +220,20 @@ export default async function UatPage({
 
   return (
     <main className="zaimu-module">
-      <ModuleHeader title="Bills & Payments" />
-      <section className="zaimu-card-tint flex flex-wrap items-center justify-between gap-3 p-4">
-        <div className="min-w-0">
-          <p className="text-xs font-bold uppercase tracking-wider text-blue-800">Ruang simulasi keluarga</p>
-          <p className="mt-1 text-xs leading-relaxed text-slate-700">
-            Semua rekod bil dan pembayaran disimpan dalam ruang simulasi yang terasing daripada data sebenar.
-          </p>
-        </div>
-        <form action={openSandbox}>
-          <button className="zaimu-secondary text-xs">{sandbox ? "Segerak data" : "Aktifkan ruang"}</button>
-        </form>
-      </section>
+      <ModuleHeader title="Bil & Komitmen" subtitle="Urus bil bulanan, tunggakan, dan rekod pembayaran keluarga" />
+      {!ready && (
+        <section className="zaimu-card-tint flex flex-wrap items-center justify-between gap-3 p-4">
+          <div className="min-w-0">
+            <p className="text-xs font-bold uppercase tracking-wider text-blue-800">Penyelarasan sumber dana</p>
+            <p className="mt-1 text-xs leading-relaxed text-slate-700">
+              Tekan butang di sebelah untuk menyegerakkan sumber dana peribadi &amp; bersama sebelum merekod bayaran.
+            </p>
+          </div>
+          <form action={openSandbox}>
+            <button className="zaimu-secondary text-xs">Segerak data</button>
+          </form>
+        </section>
+      )}
       {status && (
         <p role="status" className="zaimu-card p-3 text-sm">
           {status}
@@ -231,7 +241,7 @@ export default async function UatPage({
       )}
       {failed ? (
         <p role="alert">
-          Data bil UAT tidak dapat dimuatkan atau tidak sah. Tiada jumlah dipaparkan; muat semula atau tekan Sync sandbox sebelum mencuba lagi.
+          Data bil tidak dapat dimuatkan buat masa ini. Tiada jumlah dipaparkan; muat semula halaman dan cuba lagi.
         </p>
       ) : (
         sandbox &&
@@ -442,15 +452,13 @@ export default async function UatPage({
                   </button>
                 </form>
                 <div className="mt-3 zaimu-row">
-                  <p role="status" className="text-xs text-slate-600">
-                    {pageData.rows.length > 0
-                      ? `Memaparkan ${rangeStart}–${rangeEnd} daripada ${pageData.matched_count} bil sepadan (${pageData.total_count} jumlah bil dijana)`
-                      : pageData.matched_count > 0
-                        ? `0 rekod pada halaman ini · ${pageData.matched_count} bil sepadan (${pageData.total_count} jumlah bil dijana)`
-                        : `0 bil sepadan daripada ${pageData.total_count} jumlah bil dijana`}
+                  <p className="text-xs text-slate-600">
+                    {totalPages > 1
+                      ? `Halaman ${currentPage} daripada ${totalPages} · ${pageData.matched_count} bil sepadan`
+                      : `Jumlah bil dijana: ${pageData.total_count}`}
                   </p>
                   <Link
-                    href={buildHistoryHref("/dashboard/uat", {
+                    href={buildHistoryHref("/dashboard/bills", {
                       payOffset: payQuery.offset,
                       binOffset: binQuery.offset,
                     })}
@@ -479,6 +487,9 @@ export default async function UatPage({
                 <BillsFolderDeck
                   rows={pageData.rows}
                   ready={Boolean(ready)}
+                  todayIso={today}
+                  totalGenerated={pageData.total_count}
+                  initialTab={initialTab}
                   confirmBillAction={confirmBill}
                   recordPaymentAction={recordPayment}
                 />
