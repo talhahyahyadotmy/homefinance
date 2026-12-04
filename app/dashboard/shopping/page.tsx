@@ -1,5 +1,6 @@
 import { ModuleHeader, SandboxEmpty } from "../module-ui";
 import { uatContext } from "../../../lib/uat-context";
+import type { PriceHistoryRef } from "../../../lib/malaysia-catalog";
 import {
   AddShoppingItemForm,
   CheckShoppingItemForm,
@@ -49,11 +50,22 @@ export default async function Shopping({
 
   const failed = lists?.error || prices?.error || (lists && lists.count !== lists.data?.length);
 
+  const historyRefs: PriceHistoryRef[] = (prices?.data ?? []).map((p) => ({
+    name: String(p.name ?? ""),
+    merchant: String(p.merchant ?? ""),
+    occurred_on: String(p.occurred_on ?? ""),
+    unit_price_sen: Number(p.unit_price_sen ?? 0),
+    normalized_unit: String(p.normalized_unit ?? "unit"),
+  }));
+
   return (
     <main className="zaimu-module">
-      <ModuleHeader title="Belian & Sejarah Harga" />
+      <ModuleHeader
+        title="Rancangan Perbelanjaan"
+        subtitle="Senarai semak barangan dapur & penjagaan diri dengan perbandingan harga secara langsung"
+      />
       <p className="rounded-xl border border-blue-100 bg-blue-50/60 px-4 py-3 text-xs leading-relaxed text-slate-700">
-        Senarai semak barangan tidak merekodkan bayaran secara automatik sehingga anda mengesahkan checkout.
+        Taip harga semasa untuk lihat perbezaan % &amp; jumlah jimat berbanding rujukan pasaran dan sejarah belian lepas. Bayaran hanya masuk ke <strong>Perbelanjaan</strong> selepas anda sahkan checkout.
       </p>
       {params.status && (
         <p role="status" className={box + " text-sm"}>
@@ -71,7 +83,7 @@ export default async function Shopping({
       ) : (
         <>
           <details className={box}>
-            <summary className="cursor-pointer font-bold">+ Senarai belian baharu</summary>
+            <summary className="cursor-pointer font-bold">+ Senarai rancangan baharu</summary>
             <CreateShoppingListForm today={today} />
           </details>
 
@@ -90,9 +102,11 @@ export default async function Shopping({
               estimated_sen: number | null;
               created_at: string;
             }[];
-            const ready = rows.length > 0 && rows.every((i) => i.checked && i.actual_sen !== null);
+            const readyCount = rows.filter((i) => i.checked && i.actual_sen !== null).length;
+            const ready = rows.length > 0 && readyCount === rows.length;
             const total = rows.reduce((a, i) => a + Number(i.actual_sen ?? i.estimated_sen ?? 0), 0);
             const missing = rows.filter((i) => i.actual_sen === null && i.estimated_sen === null).length;
+            const pct = rows.length > 0 ? Math.round((readyCount / rows.length) * 100) : 0;
 
             return (
               <section key={l.id} className={box + " space-y-4"}>
@@ -100,7 +114,7 @@ export default async function Shopping({
                   <div>
                     <h2 className="font-bold">{l.name}</h2>
                     <p className="text-xs text-slate-600">
-                      {l.planned_on} · {l.transaction_id ? "Sudah dibeli" : "Dirancang"}
+                      {l.planned_on} · {l.transaction_id ? "Sudah dibeli" : `${readyCount}/${rows.length} barang sedia`}
                       {l.merchant ? " · " + l.merchant : ""}
                     </p>
                   </div>
@@ -115,6 +129,15 @@ export default async function Shopping({
                     </p>
                   </div>
                 </div>
+
+                {!l.transaction_id && rows.length > 0 && (
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+                    <div
+                      className="h-full rounded-full bg-blue-600 transition-all duration-300"
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+                )}
 
                 {rows.map((i) => (
                   <div key={i.id} className="border-t border-slate-100 pt-3">
@@ -134,10 +157,14 @@ export default async function Shopping({
                       <CheckShoppingItemForm
                         listId={l.id}
                         itemId={i.id}
+                        itemName={i.name}
+                        quantity={Number(i.quantity)}
+                        unit={i.unit}
                         initialChecked={i.checked}
                         initialActual={
                           i.actual_sen === null ? "" : (Number(i.actual_sen) / 100).toFixed(2)
                         }
+                        history={historyRefs}
                       />
                     )}
                   </div>
@@ -149,7 +176,7 @@ export default async function Shopping({
                       <summary className="cursor-pointer text-sm font-semibold text-blue-700">
                         + Tambah barang
                       </summary>
-                      <AddShoppingItemForm listId={l.id} />
+                      <AddShoppingItemForm listId={l.id} history={historyRefs} />
                     </details>
                     <details>
                       <summary className="cursor-pointer text-sm font-semibold text-blue-700">
@@ -175,9 +202,9 @@ export default async function Shopping({
           })}
 
           <section className={box}>
-            <h2 className="font-bold">Sejarah Harga</h2>
+            <h2 className="font-bold">Sejarah Harga Keluarga</h2>
             <p className="text-xs text-slate-600">
-              100 rekod terkini maksimum. Harga seunit berdasarkan unit yang sama (kg, l atau unit).
+              100 rekod terkini maksimum. Harga seunit digunakan secara automatik untuk perbandingan semasa anda menaip.
             </p>
             {(prices?.data ?? []).map((i) => (
               <div

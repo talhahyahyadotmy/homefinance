@@ -207,13 +207,24 @@ export async function manageTransactionState(
         revision,
       };
     }
-    const { error } = await db.rpc("manual_uat_transaction", {
+    const { data: savedTxId, error } = await db.rpc("manual_uat_transaction", {
       p_household: sandbox.id,
       p_id: id,
       p_action: operation,
       p_payload: payload,
     });
     if (error) return mapRpcError(error);
+
+    const rawCategory = form.get("category_id");
+    if ((operation === "create" || operation === "edit") && isUuid(rawCategory)) {
+      const targetTxId = typeof savedTxId === "string" && isUuid(savedTxId) ? savedTxId : id;
+      await db.rpc("uat_set_transaction_category", {
+        p_household: sandbox.id,
+        p_transaction: targetTxId,
+        p_category: rawCategory,
+      });
+    }
+
     if (operation === "create" && payload.kind === "expense" && typeof payload.amount_sen === "number") {
       const { data: prof } = await db
         .from("profiles")
@@ -228,13 +239,36 @@ export async function manageTransactionState(
       });
     }
     revalidateTxAll();
-    if (operation === "create") return okSaved("Transaksi baharu berjaya direkodkan.");
-    if (operation === "edit") return okSaved("Perubahan transaksi disimpan.");
+    if (operation === "create") return okSaved("Perbelanjaan baharu berjaya direkodkan.");
+    if (operation === "edit") return okSaved("Perubahan rekod disimpan.");
     if (operation === "soft_delete") return okSaved("Rekod dipindahkan ke Tong Kitar Semula.");
     return okSaved("Rekod berjaya dipulihkan.");
   } catch (err) {
     unstable_rethrow(err);
-    return fail("unknown", "Operasi transaksi gagal. Cuba semula.");
+    return fail("unknown", "Operasi tidak dapat diselesaikan. Cuba semula.");
+  }
+}
+
+export async function createCategoryState(
+  _prev: ActionState | null,
+  form: FormData,
+): Promise<ActionState> {
+  try {
+    const { db, sandbox } = await uatContext();
+    const name = validateTextLength(form.get("name"), 1, 60);
+    if (!sandbox || name === null) {
+      return fail("invalid", "Masukkan nama kategori yang sah (1–60 aksara).");
+    }
+    const { error } = await db.rpc("uat_create_category", {
+      p_household: sandbox.id,
+      p_name: name,
+    });
+    if (error) return mapRpcError(error);
+    revalidateTxAll();
+    return okSaved(`Kategori "${name}" telah ditambah.`);
+  } catch (err) {
+    unstable_rethrow(err);
+    return fail("unknown", "Gagal menambah kategori baharu.");
   }
 }
 

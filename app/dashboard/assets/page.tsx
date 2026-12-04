@@ -1,9 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { ModuleHeader, SandboxEmpty } from "../module-ui";
-import { ModernSelect } from "../custom-select";
-import { ModernDatePicker } from "../modern-date-picker";
 import { uatContext } from "../../../lib/uat-context";
 import { createAsset, recordService, payService } from "./actions";
+import { AssetCreateForm } from "./asset-create-form";
 import {
   AssetCardDeck,
   type AssetRecord,
@@ -55,7 +54,7 @@ export default async function Assets({
     <main className="zaimu-module">
       <ModuleHeader
         title="Aset & Servis Keluarga"
-        subtitle="Pantau cukai jalan, insurans, waranti & rekod penyelenggaraan dalam satu tempat"
+        subtitle="Pantau peralatan elektronik, waranti, cukai jalan, insurans & rekod servis dalam satu tempat"
       />
 
       {p.status && msgs[p.status] && (
@@ -71,53 +70,8 @@ export default async function Assets({
       ) : (
         <>
           <details className="zaimu-card p-4">
-            <summary className="text-sm font-bold text-slate-900">+ Daftar aset baharu</summary>
-            <form action={createAsset} className="mt-3 max-w-2xl space-y-3 text-xs">
-              <input type="hidden" name="request" value={randomUUID()} />
-              <div className="grid gap-3 sm:grid-cols-2">
-                <label className="block space-y-1 font-medium text-slate-700">
-                  Nama aset
-                  <input name="name" required maxLength={120} placeholder="Contoh: Perodua Myvi 1.5 AV" className="w-full" />
-                </label>
-                <div className="space-y-1 font-medium text-slate-700">
-                  <span>Jenis aset</span>
-                  <ModernSelect
-                    name="type"
-                    defaultValue="car"
-                    ariaLabel="Pilih jenis aset"
-                    options={[
-                      { value: "car", label: "Kereta" },
-                      { value: "motorcycle", label: "Motosikal" },
-                      { value: "air_conditioner", label: "Penyaman udara" },
-                      { value: "appliance", label: "Peralatan rumah" },
-                      { value: "property", label: "Hartanah" },
-                      { value: "other", label: "Lain-lain" },
-                    ]}
-                  />
-                </div>
-              </div>
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <label className="block space-y-1 font-medium text-slate-700">
-                  Odometer (km)
-                  <input name="km" type="number" min={0} max={10000000} placeholder="Pilihan" className="w-full" />
-                </label>
-                <div className="space-y-1 font-medium text-slate-700">
-                  <span>Tamat cukai jalan</span>
-                  <ModernDatePicker name="road" placeholder="Pilih tarikh" ariaLabel="Tarikh tamat cukai jalan" />
-                </div>
-                <div className="space-y-1 font-medium text-slate-700">
-                  <span>Tamat insurans</span>
-                  <ModernDatePicker name="insurance" placeholder="Pilih tarikh" ariaLabel="Tarikh tamat insurans" />
-                </div>
-                <div className="space-y-1 font-medium text-slate-700">
-                  <span>Tamat waranti</span>
-                  <ModernDatePicker name="warranty" placeholder="Pilih tarikh" ariaLabel="Tarikh tamat waranti" />
-                </div>
-              </div>
-              <button type="submit" className="zaimu-action">
-                Simpan aset
-              </button>
-            </form>
+            <summary className="text-sm font-bold text-slate-900">+ Daftar aset / peralatan baharu</summary>
+            <AssetCreateForm requestId={randomUUID()} createAction={createAsset} />
           </details>
 
           <AssetCardDeck

@@ -12,7 +12,7 @@ const groups = [
     items: [
       { href: "/dashboard", label: "Utama", mobileLabel: "Utama", icon: "M3 10l9-7 9 7v10H3z M9 20v-7h6v7" },
       { href: "/dashboard/bills", label: "Bil & Komitmen", mobileLabel: "Bil", icon: "M5 3h14v18l-3-2-4 2-4-2-3 2z M8 8h8 M8 12h8" },
-      { href: "/dashboard/transactions", label: "Transaksi", mobileLabel: "Rekod", icon: "M4 7h16 M4 12h16 M4 17h10" },
+      { href: "/dashboard/transactions", label: "Perbelanjaan", mobileLabel: "Rekod", icon: "M4 7h16 M4 12h16 M4 17h10" },
       { href: "/dashboard/debts", label: "Hutang & Pinjaman", mobileLabel: "Hutang", icon: "M3 6h18v12H3z M3 10h18 M7 15h3" },
       { href: "/dashboard/reports", label: "Laporan", mobileLabel: "Laporan", icon: "M4 20V10 M10 20V4 M16 20V14 M22 20H2" },
     ],
@@ -21,7 +21,7 @@ const groups = [
     label: "Keluarga",
     items: [
       { href: "/dashboard/assets", label: "Aset & Servis", mobileLabel: "Aset", icon: "M3 15l2-7h14l2 7v5h-3v-3H6v3H3z M7 14h2 M15 14h2" },
-      { href: "/dashboard/shopping", label: "Belian & Harga", mobileLabel: "Belian", icon: "M3 4h2l3 12h10l3-9H6 M9 21h.01 M18 21h.01" },
+      { href: "/dashboard/shopping", label: "Rancangan Perbelanjaan", mobileLabel: "Rancangan", icon: "M3 4h2l3 12h10l3-9H6 M9 21h.01 M18 21h.01" },
       { href: "/dashboard/calendar", label: "Kalendar", mobileLabel: "Kalendar", icon: "M3 5h18v16H3z M7 3v4 M17 3v4 M3 10h18" },
       { href: "/dashboard/reminders", label: "Peringatan 8 PM", mobileLabel: "Peringatan", icon: "M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9 M10 21h4" },
     ],

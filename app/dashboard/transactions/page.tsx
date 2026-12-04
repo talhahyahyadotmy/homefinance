@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { ModuleHeader, SandboxEmpty } from "../module-ui";
-import { ModernSelect } from "../custom-select";
 import {
   buildHistoryHref,
   normalizeHistoryQuery,
@@ -11,7 +10,14 @@ import {
 } from "../../../lib/history-page.mjs";
 import { uatContext } from "../../../lib/uat-context";
 import { manageLinkedTransaction, manageTransaction } from "./actions";
-import { TransactionInlineForm, TransferInlineForm } from "./tx-forms";
+import {
+  AddCategoryMiniForm,
+  RecordDisclosureCard,
+  TransactionInlineForm,
+  TransferInlineForm,
+  TxFilterBar,
+  type CategoryOption,
+} from "./tx-forms";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -22,7 +28,6 @@ const money = (n: number) =>
     : "—";
 
 const box = "zaimu-card p-4";
-const button = "zaimu-action";
 
 const kindOptions: ReadonlyArray<{ value: HistoryKind; label: string }> = [
   { value: "all", label: "Semua jenis" },
@@ -32,6 +37,17 @@ const kindOptions: ReadonlyArray<{ value: HistoryKind; label: string }> = [
   { value: "debt_repayment", label: "Bayaran hutang" },
   { value: "receivable_collection", label: "Kutipan hutang" },
 ];
+
+const kindDisplay: Record<string, string> = {
+  expense: "Perbelanjaan",
+  income: "Pendapatan",
+  commitment_payment: "Bayaran bil",
+  debt_repayment: "Bayaran hutang",
+  receivable_collection: "Kutipan hutang",
+  transfer: "Pindahan dalaman",
+  savings: "Simpanan",
+  borrowing: "Pinjaman",
+};
 
 const SUPPORTED_LIFECYCLE_KINDS = new Set([
   "expense",
@@ -47,12 +63,21 @@ function Entry({
   row,
   today,
   externalSen = 0,
+  categories = [],
 }: {
   row?: HistoryPageRow;
   today: string;
   externalSen?: number;
+  categories?: readonly CategoryOption[];
 }) {
-  return <TransactionInlineForm row={row} today={today} externalSen={externalSen} />;
+  return (
+    <TransactionInlineForm
+      row={row}
+      today={today}
+      externalSen={externalSen}
+      categories={categories}
+    />
+  );
 }
 
 function TransferEntry({ today }: { today: string }) {
@@ -92,7 +117,7 @@ export default async function Transactions({
   });
   const selectedKind = activeQuery.kind;
 
-  const [activeResult, deletedResult] = sandbox
+  const [activeResult, deletedResult, catResult] = sandbox
     ? await Promise.all([
         db.rpc("uat_transactions_page", {
           p_household: sandbox.id,
@@ -108,8 +133,20 @@ export default async function Transactions({
           p_offset: deletedQuery.offset,
           p_limit: deletedQuery.limit,
         }),
+        db
+          .from("categories")
+          .select("id,name")
+          .eq("household_id", sandbox.id)
+          .is("archived_at", null)
+          .neq("name", "UAT only")
+          .order("name"),
       ])
-    : [null, null];
+    : [null, null, null];
+
+  const categories: CategoryOption[] = (catResult?.data ?? []).map((c) => ({
+    id: String(c.id),
+    name: String(c.name),
+  }));
 
   const activePage =
     activeResult && !activeResult.error
@@ -218,9 +255,12 @@ export default async function Transactions({
 
   return (
     <main className="zaimu-module">
-      <ModuleHeader title="Transaksi & Tong Kitar Semula" />
+      <ModuleHeader
+        title="Perbelanjaan & Tong Kitar Semula"
+        subtitle="Buku lejar utama keluarga — rekod belanja harian, pendapatan, simpanan & kategori"
+      />
       <p className="rounded-xl border border-blue-100 bg-blue-50/60 px-4 py-3 text-xs leading-relaxed text-slate-700">
-        Kedua-dua ahli berkongsi hak kemas kini transaksi manual dengan sokongan dana luar berasingan. Pindahan &amp; simpanan dalaman diasingkan daripada perbelanjaan; rekod dipadam boleh dipulihkan oleh Admin dalam 14 hari.
+        Kedua-dua ahli berkongsi hak kemas kini rekod manual. Pindahan &amp; simpanan dalaman diasingkan daripada perbelanjaan; rekod dipadam boleh dipulihkan oleh Admin dalam 14 hari.
       </p>
       {p.status && (
         <p role="status" className={box}>
@@ -237,41 +277,23 @@ export default async function Transactions({
         <p role="alert">Data tidak lengkap atau tidak dapat dimuatkan.</p>
       ) : (
         <>
-          <details id="rekod" open className={box}>
-            <summary className="cursor-pointer font-semibold">+ Rekod belanja atau pendapatan</summary>
-            <Entry today={today} />
-          </details>
+          <RecordDisclosureCard>
+            <Entry today={today} categories={categories} />
+            <details className="mt-4 border-t border-slate-100 pt-3">
+              <summary className="cursor-pointer text-xs font-semibold text-blue-700">
+                + Tambah kategori keluarga baharu
+              </summary>
+              <AddCategoryMiniForm />
+            </details>
+          </RecordDisclosureCard>
 
           <details className={box}>
             <summary className="cursor-pointer font-semibold">+ Internal transfer / savings</summary>
             <TransferEntry today={today} />
           </details>
 
-          <section className={box} aria-label="Filter transactions by kind">
-            <form
-              key={selectedKind}
-              method="get"
-              action="/dashboard/transactions"
-              className="flex flex-wrap items-end gap-2.5"
-            >
-              <div className="min-w-[13rem] flex-1 space-y-1 text-xs font-medium text-slate-600 sm:max-w-xs">
-                <span>Jenis transaksi</span>
-                <ModernSelect
-                  name="kind"
-                  ariaLabel="Tapis mengikut jenis transaksi"
-                  defaultValue={selectedKind}
-                  options={kindOptions}
-                />
-              </div>
-              <button type="submit" className={button}>
-                Tapis
-              </button>
-              {selectedKind !== "all" && (
-                <Link href="/dashboard/transactions" prefetch={false} className="zaimu-secondary">
-                  Reset tapisan
-                </Link>
-              )}
-            </form>
+          <section className={box} aria-label="Tapis perbelanjaan mengikut jenis">
+            <TxFilterBar selectedKind={selectedKind} options={kindOptions} />
           </section>
 
           {sections.map(({ key, title, emptyText, navLabel, page }) => {
@@ -289,17 +311,18 @@ export default async function Transactions({
                 : txHref({ deletedOffset: next });
 
             return (
-              <section key={key} id={key === "active" ? "active-transactions" : "recycle-bin"} className={box + " space-y-3"}>
+              <section
+                key={key}
+                id={key === "active" ? "active-transactions" : "recycle-bin"}
+                className={box + " space-y-3"}
+              >
                 <div>
                   <h2 className="font-bold">{title}</h2>
                   <p className="mt-1 text-xs text-slate-600">
-                    Halaman diproses di server ({page.limit} rekod per halaman, jumlah keseluruhan {page.total_count} rekod).
+                    {page.rows.length > 0
+                      ? `Memaparkan ${rangeStart}–${rangeEnd} daripada ${page.total_count} rekod`
+                      : `Jumlah keseluruhan: ${page.total_count} rekod`}
                   </p>
-                  {page.rows.length > 0 && (
-                    <p role="status" className="mt-1 text-xs text-slate-600">
-                      Memaparkan {rangeStart}–{rangeEnd} daripada {page.total_count} rekod
-                    </p>
-                  )}
                 </div>
 
                 {page.rows.length === 0 ? (
@@ -330,18 +353,18 @@ export default async function Transactions({
 
                     return (
                       <article key={r.id} className="border-t border-slate-100 pt-3">
-                        <div className="zaimu-row text-sm">
-                          <div>
-                            <b>{r.description}</b>
+                        <div className="flex flex-wrap items-start justify-between gap-2 text-sm">
+                          <div className="min-w-0 flex-1">
+                            <b className="break-words">{r.description}</b>
                             <p className="text-xs text-slate-500">
-                              {r.occurred_on} · {r.kind}
+                              {r.occurred_on} · {kindDisplay[r.kind] ?? r.kind}
                             </p>
                           </div>
-                          <b className="zaimu-money">{money(r.amount)}</b>
+                          <b className="zaimu-money shrink-0 text-right">{money(r.amount)}</b>
                         </div>
                         {r.deleted_at && !expired && (
                           <p className="mt-1 text-xs text-slate-500">
-                            Restore before{" "}
+                            Boleh dipulihkan sebelum{" "}
                             {new Intl.DateTimeFormat("ms-MY", {
                               timeZone: "Asia/Kuala_Lumpur",
                               dateStyle: "medium",
@@ -351,19 +374,20 @@ export default async function Transactions({
                         )}
                         {editable && (
                           <details className="mt-2">
-                            <summary className="cursor-pointer text-sm text-blue-700">Edit</summary>
+                            <summary className="cursor-pointer text-sm text-blue-700">Sunting</summary>
                             <Entry
                               key={`${r.id}:${r.revision}:${externalByTx.get(r.id) ?? 0}`}
                               row={r}
                               today={today}
                               externalSen={externalByTx.get(r.id) ?? 0}
+                              categories={categories}
                             />
                           </details>
                         )}
                         {supported && (!r.deleted_at || (!expired && member.role === "admin")) && (
                           <details className="mt-2">
                             <summary className="cursor-pointer text-sm text-blue-700">
-                              {r.deleted_at ? "Restore" : "Remove"}
+                              {r.deleted_at ? "Pulihkan" : "Padam"}
                             </summary>
                             <form action={manageTransaction} className="mt-2">
                               <input type="hidden" name="id" value={r.id} />
@@ -373,16 +397,16 @@ export default async function Transactions({
                                 value={r.deleted_at ? "restore" : "soft_delete"}
                               />
                               <button className="zaimu-secondary">
-                                {r.deleted_at ? "Confirm restore" : "Confirm remove"}
+                                {r.deleted_at ? "Sahkan pulih" : "Sahkan padam"}
                               </button>
                             </form>
                           </details>
                         )}
                         {r.protected_link && (
                           <p className="mt-1 text-xs text-slate-500">
-                            Linked invoice · shopping/service
+                            Invois berpaut · belian/servis
                             {r.deleted_at && !expired && member.role !== "admin"
-                              ? " · Admin-only restore within 14 days"
+                              ? " · Pemulihan terhad kepada Admin dalam 14 hari"
                               : ""}
                           </p>
                         )}
@@ -399,12 +423,12 @@ export default async function Transactions({
                                 value={r.deleted_at ? "restore" : "soft_delete"}
                               />
                               <button className="zaimu-secondary">
-                                {r.deleted_at ? "Confirm linked restore" : "Confirm linked remove"}
+                                {r.deleted_at ? "Sahkan pulih invois" : "Sahkan padam invois"}
                               </button>
                             </form>
                           </details>
                         )}
-                        {expired && <p className="mt-1 text-xs text-slate-500">Restore expired</p>}
+                        {expired && <p className="mt-1 text-xs text-slate-500">Tempoh pulih tamat</p>}
                       </article>
                     );
                   })
@@ -413,37 +437,37 @@ export default async function Transactions({
                 {(page.total_count > 0 || hasPrev) && (
                   <nav
                     aria-label={navLabel}
-                    className="border-t border-slate-100 pt-3 zaimu-row items-center"
+                    className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3"
                   >
                     {hasPrev ? (
                       <Link
                         href={pageLink(prevOffset)}
                         prefetch={false}
                         rel="prev"
-                        className="zaimu-secondary"
+                        className="zaimu-secondary text-xs"
                       >
-                        Previous
+                        Sebelumnya
                       </Link>
                     ) : (
-                      <span className="zaimu-secondary opacity-50" aria-disabled="true">
-                        Previous
+                      <span className="zaimu-secondary text-xs opacity-50" aria-disabled="true">
+                        Sebelumnya
                       </span>
                     )}
-                    <p className="text-sm text-slate-600">
-                      Page {currentPage} of {totalPages} · {page.total_count} total
+                    <p className="text-xs text-slate-600">
+                      Halaman {currentPage} / {totalPages} · {page.total_count} rekod
                     </p>
                     {hasNext ? (
                       <Link
                         href={pageLink(nextOffset)}
                         prefetch={false}
                         rel="next"
-                        className="zaimu-secondary"
+                        className="zaimu-secondary text-xs"
                       >
-                        Next
+                        Seterusnya
                       </Link>
                     ) : (
-                      <span className="zaimu-secondary opacity-50" aria-disabled="true">
-                        Next
+                      <span className="zaimu-secondary text-xs opacity-50" aria-disabled="true">
+                        Seterusnya
                       </span>
                     )}
                   </nav>

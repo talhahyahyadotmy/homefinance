@@ -10,7 +10,7 @@ export default async function More() {
     {
       title: "Kewangan",
       links: [
-        ["/dashboard/transactions", "Transaksi & Tong Kitar Semula"],
+        ["/dashboard/transactions", "Perbelanjaan & Tong Kitar Semula"],
         ["/dashboard/debts", "Hutang & Pinjaman"],
         ["/dashboard/reports", "Laporan & Sumbangan"],
       ],
@@ -19,7 +19,7 @@ export default async function More() {
       title: "Keluarga",
       links: [
         ["/dashboard/assets", "Aset & Servis"],
-        ["/dashboard/shopping", "Belian & Sejarah Harga"],
+        ["/dashboard/shopping", "Rancangan Perbelanjaan"],
         ["/dashboard/calendar", "Kalendar & Unjuran"],
         ["/dashboard/reminders", "Peringatan Harian · 8:00 PM MYT"],
         ["/dashboard/notifications", "Notifikasi Pasangan"],
