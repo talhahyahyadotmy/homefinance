@@ -155,8 +155,10 @@ test("transactions page removes creator-only edit gate (BR-031), keeps paginatio
   assert.match(page, /parseHistoryPage/);
   assert.match(page, /buildHistoryHref/);
 
+  const txForms = read("app/dashboard/transactions/tx-forms.tsx");
+
   // External MYR field on manual entry/edit
-  assert.match(page, /name="external"/);
+  assert.match(txForms, /name="external"/);
 
   // Linked invoice soft-delete & Admin-only 14-day restore disclosure
   assert.match(page, /action=\{manageLinkedTransaction\}/);
@@ -166,7 +168,7 @@ test("transactions page removes creator-only edit gate (BR-031), keeps paginatio
 
   // Collapsible internal transfer / savings form
   assert.match(page, /\+ Internal transfer \/ savings/);
-  assert.match(page, /action=\{recordTransfer\}/);
-  assert.match(page, /value:\s*"transfer"/);
-  assert.match(page, /value:\s*"savings"/);
+  assert.match(txForms, /recordTransferState/);
+  assert.match(txForms, /value:\s*"transfer"/);
+  assert.match(txForms, /value:\s*"savings"/);
 });

@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import type { BillStatus } from "../../../lib/bills-page.mjs";
+import { ConfirmBillInlineForm, PayBillInlineForm } from "./bill-action-forms";
 
 export type FolderBillRow = {
   id: string;
@@ -306,76 +307,15 @@ export function BillsFolderDeck({
                     </div>
 
                     {row.is_estimate ? (
-                      <form action={confirmBillAction} className="max-w-lg space-y-3 text-xs">
-                        <input type="hidden" name="instance" value={row.id} />
-                        <p className="rounded-xl border border-sky-100 bg-sky-50/70 px-3 py-2 text-sky-900">
-                          Bil ini masih berstatus <strong>Anggaran</strong>. Sahkan amaun bil sebenar dahulu sebelum merekodkan bayaran.
-                        </p>
-                        <label className="block space-y-1 font-medium text-slate-700">
-                          Amaun bil sebenar (RM)
-                          <input
-                            name="amount"
-                            inputMode="decimal"
-                            required
-                            defaultValue={(row.amount / 100).toFixed(2)}
-                            className="w-full"
-                          />
-                        </label>
-                        <button type="submit" className="zaimu-action">
-                          Sahkan amaun bil
-                        </button>
-                      </form>
+                      <ConfirmBillInlineForm
+                        instanceId={row.id}
+                        initialAmount={(row.amount / 100).toFixed(2)}
+                      />
                     ) : row.outstanding > 0 && ready ? (
-                      <form action={recordPaymentAction} className="max-w-lg space-y-3 text-xs">
-                        <input type="hidden" name="instance" value={row.id} />
-                        <input type="hidden" name="request" value={getRequestId(row.id)} />
-                        <div className="grid gap-3 sm:grid-cols-2">
-                          <label className="block space-y-1 font-medium text-slate-700">
-                            <span className="flex items-center justify-between gap-2">
-                              <span>Amaun bayaran (RM)</span>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setPayDraft((prev) => ({
-                                    ...prev,
-                                    [row.id]: (row.outstanding / 100).toFixed(2),
-                                  }))
-                                }
-                                className="text-[11px] font-semibold text-blue-700 hover:underline"
-                              >
-                                Isi baki penuh
-                              </button>
-                            </span>
-                            <input
-                              name="amount"
-                              inputMode="decimal"
-                              required
-                              placeholder={(row.outstanding / 100).toFixed(2)}
-                              value={payDraft[row.id] ?? ""}
-                              onChange={(e) =>
-                                setPayDraft((prev) => ({ ...prev, [row.id]: e.target.value }))
-                              }
-                              className="w-full"
-                            />
-                          </label>
-                          <label className="block space-y-1 font-medium text-slate-700">
-                            Dana peribadi RM (baki dana bersama)
-                            <input
-                              name="personal"
-                              inputMode="decimal"
-                              required
-                              defaultValue="0"
-                              className="w-full"
-                            />
-                          </label>
-                        </div>
-                        <p className="text-[11px] text-slate-500">
-                          Pembayar: akaun aktif semasa · Tarikh: hari ini (MYT). Pasangan anda akan dimaklumkan secara automatik.
-                        </p>
-                        <button type="submit" className="zaimu-action">
-                          Rekod bayaran bil
-                        </button>
-                      </form>
+                      <PayBillInlineForm
+                        instanceId={row.id}
+                        outstandingLabel={(row.outstanding / 100).toFixed(2)}
+                      />
                     ) : row.outstanding > 0 ? (
                       <p className="text-xs text-slate-600">
                         Tekan &ldquo;Segerak data&rdquo; di bahagian atas untuk menyediakan sumber dana.

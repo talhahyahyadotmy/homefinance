@@ -4,6 +4,7 @@ import { ModuleHeader, StatusLabel } from "../module-ui";
 import { ModernSelect } from "../custom-select";
 import { ModernDatePicker } from "../modern-date-picker";
 import { BillsFolderDeck } from "./bills-folder-deck";
+import { CreateCommitmentInlineForm } from "./bill-action-forms";
 import { normalizeBillsQuery, parseBillsPage, type BillStatus } from "../../../lib/bills-page.mjs";
 import { buildHistoryHref, normalizeHistoryQuery, parseHistoryPage } from "../../../lib/history-page.mjs";
 import { uatContext } from "../../../lib/uat-context";
@@ -341,57 +342,8 @@ export default async function UatPage({
             </section>
 
             <details className="zaimu-card p-5">
-              <summary className="cursor-pointer font-bold">+ Add commitment (UAT)</summary>
-              <form action={createCommitment} className="mt-4 space-y-3">
-                <input type="hidden" name="request" value={randomUUID()} />
-                <label className="block text-sm">
-                  Nama bil ujian
-                  <input name="name" maxLength={120} required className={input} placeholder="Test bill" />
-                </label>
-                <label className="block text-sm">
-                  Amaun RM
-                  <input name="amount" required inputMode="decimal" className={input} />
-                </label>
-                <div className="space-y-1 text-sm">
-                  <span>Tarikh matang</span>
-                  <ModernDatePicker name="due" required defaultValue={today} ariaLabel="Tarikh matang bil" />
-                </div>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="space-y-1 text-sm">
-                    <span>Kekerapan</span>
-                    <ModernSelect
-                      name="frequency"
-                      defaultValue="monthly"
-                      ariaLabel="Pilih kekerapan komitmen"
-                      options={[
-                        { value: "monthly", label: "Bulanan (Monthly)" },
-                        { value: "one_off", label: "Sekali sahaja (One-off)" },
-                      ]}
-                    />
-                  </div>
-                  <div className="space-y-1 text-sm">
-                    <span>Keutamaan</span>
-                    <ModernSelect
-                      name="priority"
-                      defaultValue="3"
-                      ariaLabel="Pilih keutamaan bil"
-                      options={[
-                        { value: "1", label: "P1 · Kritikal" },
-                        { value: "2", label: "P2 · Penting" },
-                        { value: "3", label: "P3 · Biasa" },
-                        { value: "4", label: "P4 · Rendah" },
-                      ]}
-                    />
-                  </div>
-                </div>
-                <label className="flex items-center gap-2 text-sm">
-                  <input type="checkbox" name="variable" /> Variable bill (estimate)
-                </label>
-                <label className="flex items-center gap-2 text-sm">
-                  <input type="checkbox" name="debit" /> Expected auto-debit
-                </label>
-                <button className={btn}>Simpan komitmen</button>
-              </form>
+              <summary className="cursor-pointer font-bold">+ Tambah komitmen baharu</summary>
+              <CreateCommitmentInlineForm today={today} />
             </details>
 
             <section className="space-y-3" aria-labelledby="bill-list">

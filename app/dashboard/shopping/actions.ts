@@ -1,49 +1,169 @@
 "use server";
-import { redirect } from "next/navigation";
+
+import { redirect, unstable_rethrow } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { mapRpcError, type ActionErrorCode, type ActionState } from "../../../lib/action-state";
 import { uatContext } from "../../../lib/uat-context";
 import { notifyPartnerPaymentPush } from "../../../lib/partner-notify";
-const path="/dashboard/shopping";
-const uuid=(v:unknown):v is string=>typeof v==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(v);
-function sen(v:FormDataEntryValue|null){if(v===""||v===null)return null;if(typeof v!=="string"||!/^\d{1,7}(\.\d{1,2})?$/.test(v))return undefined;const [w,f=""]=v.split(".");return Number(w)*100+Number(f.padEnd(2,"0"));}
-function date(v:unknown):v is string{return typeof v==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v);}
-function finish(status:string):never{revalidatePath(path);revalidatePath("/dashboard/calendar");revalidatePath("/dashboard/notifications");redirect(path+"?status="+status);}
-export async function shoppingAction(form:FormData){
- const {db,user,sandbox}=await uatContext();
- const action=form.get("operation"),list=form.get("list");
- if(!sandbox||!uuid(list))finish("invalid");
- let payload:Record<string,unknown>={};
- if(action==="create_list"){
- const name=form.get("name"),d=form.get("date");
- if(typeof name!=="string"||!name.trim()||name.length>120||!date(d))finish("invalid");
- payload={name,date:d};
- }else if(action==="add_item"){
- const item=form.get("item"),name=form.get("name"),q=form.get("quantity"),unit=form.get("unit"),estimate=sen(form.get("estimate"));
- if(!uuid(item)||typeof name!=="string"||!name.trim()||name.length>120||typeof q!=="string"||!/^\d{1,7}(\.\d{1,3})?$/.test(q)||Number(q)<=0||Number(q)>1000000||typeof unit!=="string"||!["unit","kg","g","l","ml"].includes(unit)||estimate===undefined)finish("invalid");
- payload={item,name,quantity:Number(q),unit,estimated_sen:estimate};
- }else if(action==="check_item"){
- const item=form.get("item"),actual=sen(form.get("actual")),checked=form.get("checked")==="on";
- if(!uuid(item)||actual===undefined)finish("invalid");
- payload={item,actual_sen:actual,checked};
- }else if(action==="checkout"){
- const request=form.get("request"),d=form.get("date"),merchant=form.get("merchant"),personal=sen(form.get("personal")),revision=form.get("revision");
- if(!uuid(request)||!date(d)||typeof merchant!=="string"||!merchant.trim()||merchant.length>120||personal===null||personal===undefined||typeof revision!=="string"||!/^\d{1,15}$/.test(revision))finish("invalid");
- payload={request,date:d,merchant,personal_sen:personal,revision};
- }else finish("invalid");
- const {data:txId,error}=await db.rpc("shopping_uat",{p_household:sandbox.id,p_action:action,p_list:list,p_payload:payload});
- if(!error&&action==="checkout"&&txId){
-  const [{data:prof},{data:tx}]=await Promise.all([
-   db.from("profiles").select("display_name").eq("user_id",user.id).maybeSingle(),
-   db.from("transactions").select("description,amount_sen").eq("id",txId).maybeSingle(),
-  ]);
-  if(tx&&Number(tx.amount_sen)>0){
-   await notifyPartnerPaymentPush(db,sandbox.id,{
-    actorName:prof?.display_name,
-    description:tx.description||`Belian di ${String(payload.merchant??"kedai")}`,
-    amountSen:Number(tx.amount_sen),
-    categoryLabel:"Checkout Belian",
-   });
+
+const fail = (code: ActionErrorCode, message: string): ActionState => ({
+  ok: false,
+  code,
+  message,
+  retryable: code === "unavailable" || code === "unknown",
+});
+const okSaved = (message: string): ActionState => ({
+  ok: true,
+  code: "saved",
+  requestId: "",
+  message,
+});
+
+const path = "/dashboard/shopping";
+const uuid = (v: unknown): v is string =>
+  typeof v === "string" &&
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(v);
+
+function sen(v: FormDataEntryValue | null) {
+  if (v === "" || v === null) return null;
+  if (typeof v !== "string" || !/^\d{1,7}(\.\d{1,2})?$/.test(v.trim())) return undefined;
+  const [w, f = ""] = v.trim().split(".");
+  return Number(w) * 100 + Number(f.padEnd(2, "0"));
+}
+
+function date(v: unknown): v is string {
+  return typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
+}
+
+function revalidateShopping() {
+  revalidatePath(path);
+  revalidatePath("/dashboard");
+  revalidatePath("/dashboard/calendar");
+  revalidatePath("/dashboard/notifications");
+}
+
+function finish(status: string): never {
+  revalidateShopping();
+  redirect(path + "?status=" + status);
+}
+
+async function runShoppingCore(form: FormData): Promise<ActionState> {
+  const { db, user, sandbox } = await uatContext();
+  const action = form.get("operation");
+  const list = form.get("list");
+  if (!sandbox || !uuid(list)) {
+    return fail("invalid", "Senarai belian tidak sah.");
   }
- }
- finish(error?"error":"saved");
+
+  let payload: Record<string, unknown> = {};
+  if (action === "create_list") {
+    const name = form.get("name");
+    const d = form.get("date");
+    if (typeof name !== "string" || !name.trim() || name.length > 120 || !date(d)) {
+      return fail("invalid", "Semak nama senarai dan tarikh dirancang.");
+    }
+    payload = { name: name.trim(), date: d };
+  } else if (action === "add_item") {
+    const item = form.get("item");
+    const name = form.get("name");
+    const q = form.get("quantity");
+    const unit = form.get("unit");
+    const estimate = sen(form.get("estimate"));
+    if (
+      !uuid(item) ||
+      typeof name !== "string" ||
+      !name.trim() ||
+      name.length > 120 ||
+      typeof q !== "string" ||
+      !/^\d{1,7}(\.\d{1,3})?$/.test(q.trim()) ||
+      Number(q) <= 0 ||
+      Number(q) > 1000000 ||
+      typeof unit !== "string" ||
+      !["unit", "kg", "g", "l", "ml"].includes(unit) ||
+      estimate === undefined
+    ) {
+      return fail("invalid", "Semak nama barang, kuantiti, unit dan anggaran harga.");
+    }
+    payload = { item, name: name.trim(), quantity: Number(q), unit, estimated_sen: estimate };
+  } else if (action === "check_item") {
+    const item = form.get("item");
+    const actual = sen(form.get("actual"));
+    const checked = form.get("checked") === "on";
+    if (!uuid(item) || actual === undefined) {
+      return fail("invalid", "Masukkan harga sebenar yang sah (cth: 12.50).");
+    }
+    payload = { item, actual_sen: actual, checked };
+  } else if (action === "checkout") {
+    const request = form.get("request");
+    const d = form.get("date");
+    const merchant = form.get("merchant");
+    const personal = sen(form.get("personal"));
+    const revision = form.get("revision");
+    if (
+      !uuid(request) ||
+      !date(d) ||
+      typeof merchant !== "string" ||
+      !merchant.trim() ||
+      merchant.length > 120 ||
+      personal === null ||
+      personal === undefined ||
+      typeof revision !== "string" ||
+      !/^\d{1,15}$/.test(revision)
+    ) {
+      return fail("invalid", "Semak nama kedai, tarikh belian dan amaun dana peribadi.");
+    }
+    payload = { request, date: d, merchant: merchant.trim(), personal_sen: personal, revision };
+  } else {
+    return fail("invalid", "Operasi belian tidak dikenali.");
+  }
+
+  const { data: txId, error } = await db.rpc("shopping_uat", {
+    p_household: sandbox.id,
+    p_action: action,
+    p_list: list,
+    p_payload: payload,
+  });
+
+  if (error) {
+    return mapRpcError(error);
+  }
+
+  if (action === "checkout" && txId) {
+    const [{ data: prof }, { data: tx }] = await Promise.all([
+      db.from("profiles").select("display_name").eq("user_id", user.id).maybeSingle(),
+      db.from("transactions").select("description,amount_sen").eq("id", txId).maybeSingle(),
+    ]);
+    if (tx && Number(tx.amount_sen) > 0) {
+      await notifyPartnerPaymentPush(db, sandbox.id, {
+        actorName: prof?.display_name,
+        description: tx.description || `Belian di ${String(payload.merchant ?? "kedai")}`,
+        amountSen: Number(tx.amount_sen),
+        categoryLabel: "Checkout Belian",
+      });
+    }
+  }
+
+  revalidateShopping();
+
+  if (action === "create_list") return okSaved("Senarai belian baharu dicipta.");
+  if (action === "add_item") return okSaved("Barang ditambah ke senarai.");
+  if (action === "check_item") return okSaved("Item dikemas kini.");
+  return okSaved("Checkout berjaya disimpan & pasangan dimaklumkan.");
+}
+
+export async function shoppingAction(form: FormData) {
+  const res = await runShoppingCore(form);
+  finish(res.ok ? "saved" : res.code === "invalid" ? "invalid" : "error");
+}
+
+export async function shoppingActionState(
+  _prev: ActionState | null,
+  form: FormData,
+): Promise<ActionState> {
+  try {
+    return await runShoppingCore(form);
+  } catch (err) {
+    unstable_rethrow(err);
+    return fail("unknown", "Operasi belian tidak dapat diselesaikan. Cuba semula.");
+  }
 }

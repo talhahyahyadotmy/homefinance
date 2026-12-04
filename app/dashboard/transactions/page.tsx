@@ -1,8 +1,6 @@
 import Link from "next/link";
-import { randomUUID } from "node:crypto";
 import { ModuleHeader, SandboxEmpty } from "../module-ui";
 import { ModernSelect } from "../custom-select";
-import { ModernDatePicker } from "../modern-date-picker";
 import {
   buildHistoryHref,
   normalizeHistoryQuery,
@@ -12,7 +10,8 @@ import {
   type HistoryPageRow,
 } from "../../../lib/history-page.mjs";
 import { uatContext } from "../../../lib/uat-context";
-import { manageLinkedTransaction, manageTransaction, recordTransfer } from "./actions";
+import { manageLinkedTransaction, manageTransaction } from "./actions";
+import { TransactionInlineForm, TransferInlineForm } from "./tx-forms";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -23,7 +22,6 @@ const money = (n: number) =>
     : "—";
 
 const box = "zaimu-card p-4";
-const input = "mt-1 block w-full rounded-lg border border-slate-300 bg-white p-2";
 const button = "zaimu-action";
 
 const kindOptions: ReadonlyArray<{ value: HistoryKind; label: string }> = [
@@ -54,115 +52,11 @@ function Entry({
   today: string;
   externalSen?: number;
 }) {
-  return (
-    <form action={manageTransaction} className="mt-3 space-y-3">
-      <input type="hidden" name="id" value={row?.id ?? randomUUID()} />
-      <input type="hidden" name="operation" value={row ? "edit" : "create"} />
-      {row && <input type="hidden" name="revision" value={row.revision} />}
-      {row ? (
-        <input type="hidden" name="kind" value={row.kind} />
-      ) : (
-        <div className="space-y-1 text-sm">
-          <span>Jenis</span>
-          <ModernSelect
-            name="kind"
-            defaultValue="expense"
-            ariaLabel="Jenis transaksi"
-            options={[
-              { value: "expense", label: "Perbelanjaan (Expense)" },
-              { value: "income", label: "Pendapatan (Income · bukan pinjaman)" },
-            ]}
-          />
-        </div>
-      )}
-      <label className="block text-sm">
-        Butiran
-        <input
-          name="description"
-          required
-          maxLength={240}
-          defaultValue={row?.description ?? ""}
-          className={input}
-        />
-      </label>
-      <label className="block text-sm">
-        Amaun RM
-        <input
-          name="amount"
-          inputMode="decimal"
-          defaultValue={row ? (row.amount / 100).toFixed(2) : ""}
-          required
-          className={input}
-        />
-      </label>
-      <div className="space-y-1 text-sm">
-        <span>Tarikh</span>
-        <ModernDatePicker
-          name="date"
-          required
-          max={today}
-          defaultValue={row?.occurred_on ?? today}
-          ariaLabel="Tarikh transaksi"
-        />
-      </div>
-      <label className="block text-sm">
-        Dana peribadi RM (baki dana bersama; income mesti 0)
-        <input
-          name="personal"
-          inputMode="decimal"
-          required
-          defaultValue={row ? (row.personal / 100).toFixed(2) : "0"}
-          className={input}
-        />
-      </label>
-      <label className="block text-sm">
-        Dana luar RM (opsyenal; sumber luaran berasingan; income mesti 0)
-        <input
-          name="external"
-          inputMode="decimal"
-          defaultValue={row ? (externalSen / 100).toFixed(2) : "0"}
-          className={input}
-        />
-      </label>
-      <button className={button}>{row ? "Simpan perubahan" : "Rekod transaksi"}</button>
-    </form>
-  );
+  return <TransactionInlineForm row={row} today={today} externalSen={externalSen} />;
 }
 
 function TransferEntry({ today }: { today: string }) {
-  return (
-    <form action={recordTransfer} className="mt-3 max-w-lg space-y-3">
-      <input type="hidden" name="request" value={randomUUID()} />
-      <p className="text-xs text-slate-600">
-        Pindahan dalaman dan simpanan direkod berasingan dan dikecualikan daripada jumlah perbelanjaan serta pendapatan isi rumah (BR-011).
-      </p>
-      <div className="space-y-1 text-sm">
-        <span>Jenis pergerakan</span>
-        <ModernSelect
-          name="kind"
-          defaultValue="transfer"
-          ariaLabel="Jenis pergerakan dana"
-          options={[
-            { value: "transfer", label: "Internal transfer (pindahan dalaman)" },
-            { value: "savings", label: "Savings (simpanan)" },
-          ]}
-        />
-      </div>
-      <label className="block text-sm">
-        Butiran
-        <input name="description" required maxLength={240} className={input} />
-      </label>
-      <label className="block text-sm">
-        Amaun RM
-        <input name="amount" inputMode="decimal" required className={input} />
-      </label>
-      <div className="space-y-1 text-sm">
-        <span>Tarikh</span>
-        <ModernDatePicker name="date" required max={today} defaultValue={today} ariaLabel="Tarikh pindahan" />
-      </div>
-      <button className={button}>Rekod pindahan / simpanan</button>
-    </form>
-  );
+  return <TransferInlineForm today={today} />;
 }
 
 export default async function Transactions({

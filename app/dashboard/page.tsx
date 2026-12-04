@@ -1,5 +1,5 @@
 import Link from "next/link";
-import AvailableFunds from "./available-funds";
+import { ForecastPanel, type HorizonForecast } from "./forecast-panel";
 import { uatContext } from "../../lib/uat-context";
 import { parseOverview } from "../../lib/dashboard-overview.mjs";
 import { sen } from "../../lib/dashboard-present.mjs";
@@ -134,16 +134,33 @@ export default async function Dashboard({
       : null;
 
   const k = overview?.k ?? null;
-  const f = overview?.f ?? null;
   const c = overview?.c ?? null;
   const attention = overview?.attention ?? null;
   const coverage = overview?.coverage ?? null;
   const payments = overview?.payments ?? null;
   const asOf = overview?.asOf ?? today;
 
-  const end = new Date(`${asOf}T00:00:00Z`);
-  end.setUTCDate(end.getUTCDate() + days - 1);
-  const until = end.toISOString().slice(0, 10);
+  const forecasts: Record<number, HorizonForecast | null> = {};
+  for (const d of horizons) {
+    const ov =
+      sandbox && result && !result.error ? parseOverview(result.data, sandbox.id, user.id, d) : null;
+    if (ov?.f) {
+      const endDate = new Date(`${asOf}T00:00:00Z`);
+      endDate.setUTCDate(endDate.getUTCDate() + d - 1);
+      forecasts[d] = {
+        days: d,
+        until: endDate.toISOString().slice(0, 10),
+        confirmed: ov.f.confirmed,
+        estimate: ov.f.estimate,
+        known: ov.f.known,
+        unknown: ov.f.unknown,
+        reminders: ov.f.reminders,
+      };
+    } else {
+      forecasts[d] = null;
+    }
+  }
+
   const period = asOf.slice(0, 7);
   const monthLabel = formatMonthLabel(period);
   const firstName = (identity?.display_name ?? "Ahli Zaimu").trim().split(/\s+/)[0] || "Ahli Zaimu";
@@ -546,103 +563,8 @@ export default async function Dashboard({
             </div>
           </section>
 
-          {/* Forecast & Simulator Row */}
-          <section className="order-3 zaimu-card min-w-0 p-5 sm:p-6">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <h2 className="text-lg font-bold tracking-tight text-slate-900">
-                  Unjuran aliran tunai
-                </h2>
-                <p className="mt-0.5 text-xs text-slate-500">
-                  Hingga {formatHumanDate(until)} (termasuk tunggakan; berasingan daripada Perlu Dibayar)
-                </p>
-              </div>
-              <nav aria-label="Tempoh unjuran" className="flex flex-wrap gap-1.5">
-                {horizons.map((d) => (
-                  <Link
-                    key={d}
-                    href={`/dashboard?days=${d}`}
-                    prefetch={false}
-                    aria-current={d === days ? "page" : undefined}
-                    className={`inline-flex min-h-9 items-center rounded-lg border px-3 text-xs font-semibold transition ${
-                      d === days
-                        ? "border-[#1e3a5f] bg-[#1e3a5f] text-white"
-                        : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-                    }`}
-                  >
-                    {d} hari
-                  </Link>
-                ))}
-              </nav>
-            </div>
-
-            {f ? (
-              <>
-                <div className="mt-5 flex flex-wrap items-baseline justify-between gap-4 border-b border-slate-100 pb-4">
-                  <div>
-                    <p className="text-xs font-medium text-slate-500">Jumlah diketahui</p>
-                    <p className="zaimu-money mt-1 text-3xl font-bold tracking-tight text-slate-900">
-                      {money(f.known)}
-                    </p>
-                  </div>
-                  <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-xs sm:grid-cols-4">
-                    <div>
-                      <dt className="text-slate-500">Disahkan</dt>
-                      <dd className="zaimu-money mt-0.5 font-semibold text-slate-900">
-                        {money(f.confirmed)}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-slate-500">Anggaran</dt>
-                      <dd className="zaimu-money mt-0.5 font-semibold text-slate-900">
-                        {money(f.estimate)}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-slate-500">Tiada amaun</dt>
-                      <dd className="mt-0.5 font-semibold text-slate-900">{f.unknown} acara</dd>
-                    </div>
-                    <div>
-                      <dt className="text-slate-500">Peringatan</dt>
-                      <dd className="mt-0.5 font-semibold text-slate-900">{f.reminders}</dd>
-                    </div>
-                  </dl>
-                </div>
-
-                <p className="mt-3 text-xs text-slate-500">
-                  Acara tanpa amaun tidak diandaikan sebagai RM 0.00.
-                </p>
-
-                <details className="mt-4 rounded-xl border border-slate-200/80 bg-slate-50/70 p-4">
-                  <summary className="cursor-pointer text-sm font-semibold text-slate-900">
-                    Simulasi dana tersedia ({days} hari)
-                  </summary>
-                  <p className="mt-1 text-xs text-slate-600">
-                    Bandingkan tunai di tangan dengan keperluan tempoh ini tanpa menyimpan sebarang rekod.
-                  </p>
-                  <AvailableFunds
-                    key={days}
-                    known={f.known}
-                    estimate={f.estimate}
-                    unknown={f.unknown}
-                  />
-                  <Link
-                    href={`/dashboard/calendar?days=${days}`}
-                    prefetch={false}
-                    className="mt-3 inline-block text-xs font-semibold text-blue-700 hover:underline"
-                  >
-                    Pilih item khusus dalam simulator Kalendar ›
-                  </Link>
-                </details>
-              </>
-            ) : (
-              <div className="mt-4">
-                <Unavailable>
-                  Unjuran aliran tunai tidak tersedia. Tiada jumlah separa dipaparkan.
-                </Unavailable>
-              </div>
-            )}
-          </section>
+          {/* Instant Zero-Reload Forecast & Simulator Row */}
+          <ForecastPanel initialDays={days} forecasts={forecasts} />
 
           {/* Collapsible Coverage & Completeness Disclosure */}
           <details className="order-4 zaimu-card p-5">

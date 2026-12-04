@@ -70,3 +70,165 @@ export async function readNotification(form:FormData){
  const {error}=await db.from("notifications").update({read_at:new Date().toISOString()}).eq("id",id).eq("household_id",sandbox.id).eq("recipient_id",user.id).is("read_at",null);
  finish(error?"error":"read");
 }
+
+import { unstable_rethrow } from "next/navigation";
+import { mapRpcError, type ActionErrorCode, type ActionState } from "../../../lib/action-state";
+
+const fail = (code: ActionErrorCode, message: string): ActionState => ({
+  ok: false,
+  code,
+  message,
+  retryable: code === "unavailable" || code === "unknown",
+});
+const okSaved = (message: string): ActionState => ({
+  ok: true,
+  code: "saved",
+  requestId: "",
+  message,
+});
+
+function revalidateBillsAll() {
+  revalidatePath("/dashboard/bills");
+  revalidatePath("/dashboard/uat");
+  revalidatePath("/dashboard");
+  revalidatePath("/dashboard/calendar");
+  revalidatePath("/dashboard/notifications");
+}
+
+export async function confirmBillState(
+  _prev: ActionState | null,
+  form: FormData,
+): Promise<ActionState> {
+  try {
+    const { db, sandbox } = await uatContext();
+    const id = form.get("instance");
+    const amount = sen(form.get("amount"));
+    if (!sandbox || !uuid(id) || amount === null || amount <= 0) {
+      return fail("invalid", "Masukkan amaun bil sebenar yang sah (cth: 120.50).");
+    }
+    const { error } = await db.rpc("confirm_uat_bill", {
+      p_household: sandbox.id,
+      p_instance: id,
+      p_amount_sen: amount,
+    });
+    if (error) return mapRpcError(error);
+    revalidateBillsAll();
+    return okSaved("Amaun bil sebenar telah disahkan.");
+  } catch (err) {
+    unstable_rethrow(err);
+    return fail("unknown", "Gagal mengesahkan amaun bil. Cuba semula.");
+  }
+}
+
+export async function recordPaymentState(
+  _prev: ActionState | null,
+  form: FormData,
+): Promise<ActionState> {
+  try {
+    const { db, user, sandbox } = await uatContext();
+    const id = form.get("instance");
+    const request = form.get("request");
+    const amount = sen(form.get("amount"));
+    const personal = sen(form.get("personal"));
+    if (
+      !sandbox ||
+      !uuid(id) ||
+      !uuid(request) ||
+      amount === null ||
+      amount <= 0 ||
+      personal === null ||
+      personal < 0 ||
+      personal > amount
+    ) {
+      return fail("invalid", "Semak amaun bayaran dan dana peribadi (tidak boleh melebihi bayaran).");
+    }
+    const { data: sources, error: sourceError } = await db
+      .from("funding_sources")
+      .select("id,owner_kind,owner_user_id")
+      .eq("household_id", sandbox.id)
+      .is("archived_at", null);
+    if (sourceError || !sources) return fail("unknown", "Sumber dana tidak dapat dibaca.");
+    const own = sources.find((s) => s.owner_kind === "member" && s.owner_user_id === user.id);
+    const joint = sources.find((s) => s.owner_kind === "joint");
+    if (!own || !joint) return fail("unknown", "Sila tekan Segerak data dahulu untuk menyediakan sumber dana.");
+    const funding: Record<string, number> = {};
+    if (personal > 0) funding[own.id] = personal;
+    if (amount - personal > 0) funding[joint.id] = amount - personal;
+    const { error } = await db.rpc("record_payment", {
+      p_household_id: sandbox.id,
+      p_instance_id: id,
+      p_request_id: request,
+      p_amount_sen: amount,
+      p_occurred_on: todayKL(),
+      p_paid_by: user.id,
+      p_funding: funding,
+    });
+    if (error) return mapRpcError(error);
+    const { data: prof } = await db
+      .from("profiles")
+      .select("display_name")
+      .eq("user_id", user.id)
+      .maybeSingle();
+    await notifyPartnerPaymentPush(db, sandbox.id, {
+      actorName: prof?.display_name,
+      description: "bayaran bil komitmen",
+      amountSen: amount,
+      categoryLabel: "Bayaran Bil",
+    });
+    revalidateBillsAll();
+    return okSaved("Bayaran bil berjaya direkodkan & pasangan dimaklumkan.");
+  } catch (err) {
+    unstable_rethrow(err);
+    return fail("unknown", "Gagal merekodkan bayaran bil. Cuba semula.");
+  }
+}
+
+export async function createCommitmentState(
+  _prev: ActionState | null,
+  form: FormData,
+): Promise<ActionState> {
+  try {
+    const { db, sandbox } = await uatContext();
+    const request = form.get("request");
+    const name = form.get("name");
+    const amount = sen(form.get("amount"));
+    const due = form.get("due");
+    const frequency = form.get("frequency");
+    const priority = Number(form.get("priority"));
+    if (
+      !sandbox ||
+      !uuid(request) ||
+      typeof name !== "string" ||
+      !name.trim() ||
+      name.length > 120 ||
+      amount === null ||
+      amount <= 0 ||
+      typeof due !== "string" ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(due) ||
+      typeof frequency !== "string" ||
+      !["monthly", "one_off"].includes(frequency) ||
+      !Number.isInteger(priority) ||
+      priority < 1 ||
+      priority > 4
+    ) {
+      return fail("invalid", "Semak nama bil, amaun, tarikh matang dan keutamaan.");
+    }
+    const { error } = await db.rpc("create_uat_commitment", {
+      p_household: sandbox.id,
+      p_request: request,
+      p_name: name.trim(),
+      p_amount_sen: amount,
+      p_due: due,
+      p_frequency: frequency,
+      p_variable: form.get("variable") === "on",
+      p_debit: form.get("debit") === "on",
+      p_priority: priority,
+    });
+    if (error) return mapRpcError(error);
+    revalidateBillsAll();
+    return okSaved("Komitmen baharu berjaya disimpan.");
+  } catch (err) {
+    unstable_rethrow(err);
+    return fail("unknown", "Gagal mencipta komitmen. Cuba semula.");
+  }
+}

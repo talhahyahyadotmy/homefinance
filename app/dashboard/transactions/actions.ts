@@ -131,3 +131,148 @@ export async function recordTransfer(form: FormData) {
   });
   finish(error ? "error" : "saved");
 }
+
+import { unstable_rethrow } from "next/navigation";
+import { mapRpcError, type ActionErrorCode, type ActionState } from "../../../lib/action-state";
+
+const fail = (code: ActionErrorCode, message: string): ActionState => ({
+  ok: false,
+  code,
+  message,
+  retryable: code === "unavailable" || code === "unknown",
+});
+const okSaved = (message: string): ActionState => ({
+  ok: true,
+  code: "saved",
+  requestId: "",
+  message,
+});
+
+function revalidateTxAll() {
+  revalidatePath("/dashboard");
+  revalidatePath("/dashboard/transactions");
+  revalidatePath("/dashboard/notifications");
+  revalidatePath("/dashboard/reports");
+}
+
+export async function manageTransactionState(
+  _prev: ActionState | null,
+  form: FormData,
+): Promise<ActionState> {
+  try {
+    const { db, user, member, sandbox } = await uatContext();
+    const id = form.get("id");
+    const operation = form.get("operation");
+    if (
+      !sandbox ||
+      !isUuid(id) ||
+      typeof operation !== "string" ||
+      !["create", "edit", "soft_delete", "restore"].includes(operation)
+    ) {
+      return fail("invalid", "Permintaan transaksi tidak sah.");
+    }
+    if (operation === "restore" && member.role !== "admin") {
+      return fail("denied", "Hanya Admin boleh memulihkan rekod dipadam.");
+    }
+    let payload: Record<string, unknown> = {};
+    if (operation === "create" || operation === "edit") {
+      const description = validateTextLength(form.get("description"), 1, 240);
+      const kind = form.get("kind");
+      const date = form.get("date");
+      const amount = parseMyrToSen(form.get("amount"), 7);
+      const personal = parseMyrToSen(form.get("personal"), 7);
+      const external = optionalSen(form.get("external"));
+      const revision = form.get("revision");
+      if (
+        description === null ||
+        (kind !== "expense" && kind !== "income") ||
+        !isIsoDate(date) ||
+        amount === null ||
+        amount <= 0 ||
+        personal === null ||
+        external === null ||
+        personal + external > amount ||
+        (kind === "income" && (personal !== 0 || external !== 0)) ||
+        (operation === "edit" && (typeof revision !== "string" || !/^\d{1,15}$/.test(revision)))
+      ) {
+        return fail("invalid", "Semak butiran, amaun, tarikh dan pecahan sumber dana.");
+      }
+      payload = {
+        description,
+        kind,
+        date,
+        amount_sen: amount,
+        personal_sen: personal,
+        external_sen: external,
+        revision,
+      };
+    }
+    const { error } = await db.rpc("manual_uat_transaction", {
+      p_household: sandbox.id,
+      p_id: id,
+      p_action: operation,
+      p_payload: payload,
+    });
+    if (error) return mapRpcError(error);
+    if (operation === "create" && payload.kind === "expense" && typeof payload.amount_sen === "number") {
+      const { data: prof } = await db
+        .from("profiles")
+        .select("display_name")
+        .eq("user_id", user.id)
+        .maybeSingle();
+      await notifyPartnerPaymentPush(db, sandbox.id, {
+        actorName: prof?.display_name,
+        description: String(payload.description ?? "perbelanjaan"),
+        amountSen: payload.amount_sen,
+        categoryLabel: "Perbelanjaan Baharu",
+      });
+    }
+    revalidateTxAll();
+    if (operation === "create") return okSaved("Transaksi baharu berjaya direkodkan.");
+    if (operation === "edit") return okSaved("Perubahan transaksi disimpan.");
+    if (operation === "soft_delete") return okSaved("Rekod dipindahkan ke Tong Kitar Semula.");
+    return okSaved("Rekod berjaya dipulihkan.");
+  } catch (err) {
+    unstable_rethrow(err);
+    return fail("unknown", "Operasi transaksi gagal. Cuba semula.");
+  }
+}
+
+export async function recordTransferState(
+  _prev: ActionState | null,
+  form: FormData,
+): Promise<ActionState> {
+  try {
+    const { db, sandbox } = await uatContext();
+    const request = form.get("request");
+    const kind = form.get("kind");
+    const date = form.get("date");
+    const amount = parseMyrToSen(form.get("amount"), 7);
+    const description = validateTextLength(form.get("description"), 1, 240);
+    if (
+      !sandbox ||
+      !isUuid(request) ||
+      (kind !== "transfer" && kind !== "savings") ||
+      !isIsoDate(date) ||
+      amount === null ||
+      amount <= 0 ||
+      description === null
+    ) {
+      return fail("invalid", "Semak jenis pindahan, butiran, amaun dan tarikh.");
+    }
+    const { error } = await db.rpc("record_uat_transfer", {
+      p_household: sandbox.id,
+      p_request: request,
+      p_kind: kind,
+      p_date: date,
+      p_amount_sen: amount,
+      p_description: description,
+    });
+    if (error) return mapRpcError(error);
+    revalidateTxAll();
+    return okSaved("Pindahan / simpanan dalaman berjaya direkodkan.");
+  } catch (err) {
+    unstable_rethrow(err);
+    return fail("unknown", "Gagal merekodkan pindahan. Cuba semula.");
+  }
+}
