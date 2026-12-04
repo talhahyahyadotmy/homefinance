@@ -80,8 +80,9 @@ begin
     v_uid,
     'households',
     p_household,
-    'admin_reset_dummy_data',
+    'purge',
     jsonb_build_object(
+      'event', 'admin_reset_dummy_data',
       'deleted_transactions', v_deleted_tx,
       'deleted_bills', v_deleted_bills
     )
@@ -139,8 +140,8 @@ begin
     v_uid,
     'households',
     p_household,
-    'admin_lock_dummy_reset',
-    jsonb_build_object('dummy_reset_locked', true)
+    'update',
+    jsonb_build_object('event', 'admin_lock_dummy_reset', 'dummy_reset_locked', true)
   );
 
   return jsonb_build_object('ok', true, 'locked', true);
