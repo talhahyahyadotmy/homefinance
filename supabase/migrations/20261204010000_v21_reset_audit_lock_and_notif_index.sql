@@ -74,13 +74,13 @@ begin
   perform public.uat_ensure_family_categories(p_household);
 
   -- Record the reset action itself in audit_logs (BR-033)
-  insert into public.audit_logs (household_id, actor_user_id, action, table_name, record_id, after_data)
+  insert into public.audit_logs (household_id, actor_id, entity_type, entity_id, action, after_data)
   values (
     p_household,
     v_uid,
-    'admin_reset_dummy_data',
     'households',
     p_household,
+    'admin_reset_dummy_data',
     jsonb_build_object(
       'deleted_transactions', v_deleted_tx,
       'deleted_bills', v_deleted_bills
@@ -133,13 +133,13 @@ begin
       dummy_reset_locked_at = coalesce(dummy_reset_locked_at, now())
   where id = p_household;
 
-  insert into public.audit_logs (household_id, actor_user_id, action, table_name, record_id, after_data)
+  insert into public.audit_logs (household_id, actor_id, entity_type, entity_id, action, after_data)
   values (
     p_household,
     v_uid,
-    'admin_lock_dummy_reset',
     'households',
     p_household,
+    'admin_lock_dummy_reset',
     jsonb_build_object('dummy_reset_locked', true)
   );
 
