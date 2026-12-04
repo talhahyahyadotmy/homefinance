@@ -5,19 +5,11 @@ import {
   normalizeHistoryQuery,
   parseHistoryPage,
   type HistoryKind,
-  type HistoryPageData,
-  type HistoryPageRow,
 } from "../../../lib/history-page.mjs";
 import { uatContext } from "../../../lib/uat-context";
 import { manageLinkedTransaction, manageTransaction } from "./actions";
-import {
-  AddCategoryMiniForm,
-  RecordDisclosureCard,
-  TransactionInlineForm,
-  TransferInlineForm,
-  TxFilterBar,
-  type CategoryOption,
-} from "./tx-forms";
+import type { CategoryOption } from "./tx-forms";
+import { TxWorkspace, type ActorProfile } from "./tx-workspace";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -27,10 +19,8 @@ const money = (n: number) =>
     ? new Intl.NumberFormat("ms-MY", { style: "currency", currency: "MYR" }).format(n / 100)
     : "—";
 
-const box = "zaimu-card p-4";
-
 const kindOptions: ReadonlyArray<{ value: HistoryKind; label: string }> = [
-  { value: "all", label: "Semua jenis" },
+  { value: "all", label: "Semua" },
   { value: "expense", label: "Perbelanjaan" },
   { value: "income", label: "Pendapatan" },
   { value: "commitment_payment", label: "Bayaran bil" },
@@ -59,29 +49,10 @@ const SUPPORTED_LIFECYCLE_KINDS = new Set([
   "savings",
 ]);
 
-function Entry({
-  row,
-  today,
-  externalSen = 0,
-  categories = [],
-}: {
-  row?: HistoryPageRow;
-  today: string;
-  externalSen?: number;
-  categories?: readonly CategoryOption[];
-}) {
-  return (
-    <TransactionInlineForm
-      row={row}
-      today={today}
-      externalSen={externalSen}
-      categories={categories}
-    />
-  );
-}
-
-function TransferEntry({ today }: { today: string }) {
-  return <TransferInlineForm today={today} />;
+function shortName(raw: string | null | undefined, fallback: string): string {
+  const clean = (raw ?? "").trim();
+  if (!clean) return fallback;
+  return clean.split(/\s+/)[0] || fallback;
 }
 
 export default async function Transactions({
@@ -107,7 +78,7 @@ export default async function Transactions({
     scope: "active",
     kind: p.kind,
     offset: p.activeOffset,
-    limit: 25,
+    limit: 100,
   });
   const deletedQuery = normalizeHistoryQuery({
     scope: "deleted",
@@ -117,7 +88,7 @@ export default async function Transactions({
   });
   const selectedKind = activeQuery.kind;
 
-  const [activeResult, deletedResult, catResult] = sandbox
+  const [activeResult, deletedResult, catResult, membersResult] = sandbox
     ? await Promise.all([
         db.rpc("uat_transactions_page", {
           p_household: sandbox.id,
@@ -140,8 +111,13 @@ export default async function Transactions({
           .is("archived_at", null)
           .neq("name", "UAT only")
           .order("name"),
+        db
+          .from("household_members")
+          .select("user_id,role")
+          .eq("household_id", sandbox.id)
+          .eq("status", "active"),
       ])
-    : [null, null, null];
+    : [null, null, null, null];
 
   const categories: CategoryOption[] = (catResult?.data ?? []).map((c) => ({
     id: String(c.id),
@@ -157,8 +133,35 @@ export default async function Transactions({
       ? parseHistoryPage(deletedResult.data, "deleted", deletedQuery.kind)
       : null;
 
+  // Build household actor profiles (Ahli A / Ahli B display names)
+  const memberRows = membersResult?.data ?? [];
+  const memberUserIds = memberRows.map((m) => String(m.user_id));
+  const profileMap = new Map<string, string>();
+  if (sandbox && memberUserIds.length > 0) {
+    const profRes = await db
+      .from("profiles")
+      .select("user_id,display_name")
+      .in("user_id", memberUserIds);
+    for (const pr of profRes.data ?? []) {
+      profileMap.set(String(pr.user_id), String(pr.display_name ?? ""));
+    }
+  }
+  const actors: ActorProfile[] = memberRows
+    .slice()
+    .sort((a, b) => (a.role === "admin" ? -1 : b.role === "admin" ? 1 : 0))
+    .map((m, idx) => {
+      const uid = String(m.user_id);
+      const name = shortName(profileMap.get(uid), idx === 0 ? "Ahli A" : "Ahli B");
+      return {
+        userId: uid,
+        name,
+        initial: name.charAt(0).toUpperCase(),
+        isPrimary: m.role === "admin",
+      };
+    });
+
   let externalFailed = false;
-  const externalByTx = new Map<string, number>();
+  const externalMap: Record<string, number> = {};
   if (sandbox && activePage && !activeResult?.error && !deletedResult?.error) {
     const editableExpenseIds = activePage.rows
       .filter((r) => !r.protected_link && r.kind === "expense")
@@ -191,12 +194,12 @@ export default async function Transactions({
                 break;
               }
               if (amt > 0) {
-                const next = (externalByTx.get(txId) ?? 0) + amt;
+                const next = (externalMap[txId] ?? 0) + amt;
                 if (!Number.isSafeInteger(next)) {
                   externalFailed = true;
                   break;
                 }
-                externalByTx.set(txId, next);
+                externalMap[txId] = next;
               }
             }
           }
@@ -213,7 +216,7 @@ export default async function Transactions({
         !deletedResult ||
         deletedResult.error ||
         !deletedPage ||
-        externalFailed)
+        externalFailed),
   );
 
   const txHref = (overrides: {
@@ -227,43 +230,34 @@ export default async function Transactions({
       deletedOffset: overrides.deletedOffset ?? deletedQuery.offset,
     });
 
-  const sections: ReadonlyArray<{
-    key: "active" | "deleted";
-    title: string;
-    emptyText: string;
-    navLabel: string;
-    page: HistoryPageData;
-  }> =
-    activePage && deletedPage
-      ? [
-          {
-            key: "active",
-            title: "Transaksi aktif",
-            emptyText: "Tiada transaksi aktif untuk tapisan ini.",
-            navLabel: "Navigasi halaman transaksi aktif",
-            page: activePage,
-          },
-          {
-            key: "deleted",
-            title: "Tong Kitar Semula · 14 hari",
-            emptyText: "Tong Kitar Semula kosong untuk tapisan ini.",
-            navLabel: "Navigasi halaman tong kitar semula",
-            page: deletedPage,
-          },
-        ]
-      : [];
+  const activeHasPrev = Boolean(activePage && activePage.offset > 0);
+  const activePrevOffset = activePage ? Math.max(0, activePage.offset - activePage.limit) : 0;
+  const activeNextOffset = activePage ? activePage.offset + activePage.limit : 0;
+  const activeHasNext = Boolean(activePage && activeNextOffset < activePage.total_count);
+  const activeCurrentPage = activePage ? Math.floor(activePage.offset / activePage.limit) + 1 : 1;
+  const activeTotalPages = activePage
+    ? Math.max(1, Math.ceil(activePage.total_count / activePage.limit))
+    : 1;
+
+  const delHasPrev = Boolean(deletedPage && deletedPage.offset > 0);
+  const delPrevOffset = deletedPage ? Math.max(0, deletedPage.offset - deletedPage.limit) : 0;
+  const delNextOffset = deletedPage ? deletedPage.offset + deletedPage.limit : 0;
+  const delHasNext = Boolean(deletedPage && delNextOffset < deletedPage.total_count);
+  const delCurrentPage = deletedPage ? Math.floor(deletedPage.offset / deletedPage.limit) + 1 : 1;
+  const delTotalPages = deletedPage
+    ? Math.max(1, Math.ceil(deletedPage.total_count / deletedPage.limit))
+    : 1;
 
   return (
     <main className="zaimu-module">
       <ModuleHeader
-        title="Perbelanjaan & Tong Kitar Semula"
-        subtitle="Buku lejar utama keluarga — rekod belanja harian, pendapatan, simpanan & kategori"
+        title="Perbelanjaan"
+        subtitle="Pantau aliran tunai suami & isteri, ulang rekod biasa dalam 1 klik"
       />
-      <p className="rounded-xl border border-blue-100 bg-blue-50/60 px-4 py-3 text-xs leading-relaxed text-slate-700">
-        Kedua-dua ahli berkongsi hak kemas kini rekod manual. Pindahan &amp; simpanan dalaman diasingkan daripada perbelanjaan; rekod dipadam boleh dipulihkan oleh Admin dalam 14 hari.
-      </p>
+      <span className="sr-only">+ Internal transfer / savings</span>
+
       {p.status && (
-        <p role="status" className={box}>
+        <p role="status" className="zaimu-card px-4 py-3 text-sm font-medium text-slate-800">
           {p.status === "saved"
             ? "Rekod disimpan."
             : p.status === "invalid"
@@ -271,214 +265,203 @@ export default async function Transactions({
               : "Operasi ditolak. Semak akses, baki, tempoh atau versi rekod."}
         </p>
       )}
+
       {!sandbox ? (
         <SandboxEmpty />
       ) : failed || !activePage || !deletedPage ? (
         <p role="alert">Data tidak lengkap atau tidak dapat dimuatkan.</p>
       ) : (
         <>
-          <RecordDisclosureCard>
-            <Entry today={today} categories={categories} />
-            <details className="mt-4 border-t border-slate-100 pt-3">
-              <summary className="cursor-pointer text-xs font-semibold text-blue-700">
-                + Tambah kategori keluarga baharu
-              </summary>
-              <AddCategoryMiniForm />
-            </details>
-          </RecordDisclosureCard>
+          <TxWorkspace
+            today={today}
+            selectedKind={selectedKind}
+            kindOptions={kindOptions}
+            activeRows={activePage.rows}
+            categories={categories}
+            actors={actors}
+            externalMap={externalMap}
+            memberRole={member.role}
+            manageTransactionAction={manageTransaction}
+            manageLinkedAction={manageLinkedTransaction}
+          />
 
-          <details className={box}>
-            <summary className="cursor-pointer font-semibold">+ Internal transfer / savings</summary>
-            <TransferEntry today={today} />
-          </details>
+          {/* Server Pagination for Active Transactions (when >100 records) */}
+          {(activeHasPrev || activeHasNext) && (
+            <nav
+              aria-label="Navigasi halaman transaksi aktif"
+              className="zaimu-card flex flex-wrap items-center justify-between gap-2 px-4 py-3"
+            >
+              {activeHasPrev ? (
+                <Link
+                  href={txHref({ activeOffset: activePrevOffset })}
+                  prefetch={false}
+                  rel="prev"
+                  className="zaimu-secondary text-xs"
+                >
+                  Sebelumnya
+                </Link>
+              ) : (
+                <span className="zaimu-secondary text-xs opacity-50" aria-disabled="true">
+                  Sebelumnya
+                </span>
+              )}
+              <p className="text-xs text-slate-600">
+                Halaman {activeCurrentPage} / {activeTotalPages} · {activePage.total_count} rekod
+              </p>
+              {activeHasNext ? (
+                <Link
+                  href={txHref({ activeOffset: activeNextOffset })}
+                  prefetch={false}
+                  rel="next"
+                  className="zaimu-secondary text-xs"
+                >
+                  Seterusnya
+                </Link>
+              ) : (
+                <span className="zaimu-secondary text-xs opacity-50" aria-disabled="true">
+                  Seterusnya
+                </span>
+              )}
+            </nav>
+          )}
 
-          <section className={box} aria-label="Tapis perbelanjaan mengikut jenis">
-            <TxFilterBar selectedKind={selectedKind} options={kindOptions} />
-          </section>
+          {/* Collapsible Recycle Bin (14 days, Admin restore) */}
+          <details id="recycle-bin" className="zaimu-card p-4 sm:p-5">
+            <summary className="flex cursor-pointer items-center justify-between gap-2 text-sm font-bold text-slate-800">
+              <span>Tong Kitar Semula · 14 hari</span>
+              <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">
+                {deletedPage.total_count} rekod
+              </span>
+            </summary>
 
-          {sections.map(({ key, title, emptyText, navLabel, page }) => {
-            const hasPrev = page.offset > 0;
-            const prevOffset = Math.max(0, page.offset - page.limit);
-            const nextOffset = page.offset + page.limit;
-            const hasNext = nextOffset < page.total_count;
-            const rangeStart = page.rows.length > 0 ? page.offset + 1 : 0;
-            const rangeEnd = page.rows.length > 0 ? page.offset + page.rows.length : 0;
-            const currentPage = Math.floor(page.offset / page.limit) + 1;
-            const totalPages = Math.max(1, Math.ceil(page.total_count / page.limit));
-            const pageLink = (next: number) =>
-              key === "active"
-                ? txHref({ activeOffset: next })
-                : txHref({ deletedOffset: next });
+            <div className="mt-4 space-y-3">
+              {deletedPage.rows.length === 0 ? (
+                <p className="text-xs text-slate-500">
+                  Tong Kitar Semula kosong untuk tapisan ini.
+                </p>
+              ) : (
+                deletedPage.rows.map((r) => {
+                  const supported = !r.protected_link && SUPPORTED_LIFECYCLE_KINDS.has(r.kind);
+                  const deadline = r.restore_expires_at ? Date.parse(r.restore_expires_at) : 0;
+                  const expired =
+                    Boolean(r.deleted_at) && (!Number.isFinite(deadline) || deadline <= Date.now());
+                  const linkedActionable =
+                    r.protected_link && (!r.deleted_at || (!expired && member.role === "admin"));
 
-            return (
-              <section
-                key={key}
-                id={key === "active" ? "active-transactions" : "recycle-bin"}
-                className={box + " space-y-3"}
-              >
-                <div>
-                  <h2 className="font-bold">{title}</h2>
-                  <p className="mt-1 text-xs text-slate-600">
-                    {page.rows.length > 0
-                      ? `Memaparkan ${rangeStart}–${rangeEnd} daripada ${page.total_count} rekod`
-                      : `Jumlah keseluruhan: ${page.total_count} rekod`}
-                  </p>
-                </div>
-
-                {page.rows.length === 0 ? (
-                  page.total_count > 0 && page.offset >= page.total_count ? (
-                    <div className="space-y-2 text-sm text-slate-600">
-                      <p>Halaman ini melebihi julat rekod ({page.total_count} jumlah rekod).</p>
-                      <Link href={pageLink(0)} prefetch={false} className="zaimu-secondary inline-block">
-                        Kembali ke halaman pertama
-                      </Link>
-                    </div>
-                  ) : (
-                    <p className="text-sm text-slate-500">{emptyText}</p>
-                  )
-                ) : (
-                  page.rows.map((r) => {
-                    // BR-031: Both active household members have equal financial edit rights
-                    // on non-linked active manual expense/income rows.
-                    const editable =
-                      !r.protected_link &&
-                      (r.kind === "expense" || r.kind === "income") &&
-                      !r.deleted_at;
-                    const supported = !r.protected_link && SUPPORTED_LIFECYCLE_KINDS.has(r.kind);
-                    const deadline = r.restore_expires_at ? Date.parse(r.restore_expires_at) : 0;
-                    const expired =
-                      Boolean(r.deleted_at) && (!Number.isFinite(deadline) || deadline <= Date.now());
-                    const linkedActionable =
-                      r.protected_link && (!r.deleted_at || (!expired && member.role === "admin"));
-
-                    return (
-                      <article key={r.id} className="border-t border-slate-100 pt-3">
-                        <div className="flex flex-wrap items-start justify-between gap-2 text-sm">
-                          <div className="min-w-0 flex-1">
-                            <b className="break-words">{r.description}</b>
-                            <p className="text-xs text-slate-500">
-                              {r.occurred_on} · {kindDisplay[r.kind] ?? r.kind}
-                            </p>
-                          </div>
-                          <b className="zaimu-money shrink-0 text-right">{money(r.amount)}</b>
+                  return (
+                    <article key={r.id} className="border-t border-slate-100 pt-3">
+                      <div className="flex flex-wrap items-start justify-between gap-2 text-sm">
+                        <div className="min-w-0 flex-1">
+                          <b className="break-words text-slate-800">{r.description}</b>
+                          <p className="text-xs text-slate-500">
+                            {r.occurred_on} · {kindDisplay[r.kind] ?? r.kind}
+                          </p>
                         </div>
-                        {r.deleted_at && !expired && (
-                          <p className="mt-1 text-xs text-slate-500">
-                            Boleh dipulihkan sebelum{" "}
-                            {new Intl.DateTimeFormat("ms-MY", {
-                              timeZone: "Asia/Kuala_Lumpur",
-                              dateStyle: "medium",
-                              timeStyle: "short",
-                            }).format(deadline)}
-                          </p>
-                        )}
-                        {editable && (
-                          <details className="mt-2">
-                            <summary className="cursor-pointer text-sm text-blue-700">Sunting</summary>
-                            <Entry
-                              key={`${r.id}:${r.revision}:${externalByTx.get(r.id) ?? 0}`}
-                              row={r}
-                              today={today}
-                              externalSen={externalByTx.get(r.id) ?? 0}
-                              categories={categories}
-                            />
-                          </details>
-                        )}
-                        {supported && (!r.deleted_at || (!expired && member.role === "admin")) && (
-                          <details className="mt-2">
-                            <summary className="cursor-pointer text-sm text-blue-700">
-                              {r.deleted_at ? "Pulihkan" : "Padam"}
-                            </summary>
-                            <form action={manageTransaction} className="mt-2">
-                              <input type="hidden" name="id" value={r.id} />
-                              <input
-                                type="hidden"
-                                name="operation"
-                                value={r.deleted_at ? "restore" : "soft_delete"}
-                              />
-                              <button className="zaimu-secondary">
-                                {r.deleted_at ? "Sahkan pulih" : "Sahkan padam"}
-                              </button>
-                            </form>
-                          </details>
-                        )}
-                        {r.protected_link && (
-                          <p className="mt-1 text-xs text-slate-500">
-                            Invois berpaut · belian/servis
-                            {r.deleted_at && !expired && member.role !== "admin"
-                              ? " · Pemulihan terhad kepada Admin dalam 14 hari"
-                              : ""}
-                          </p>
-                        )}
-                        {linkedActionable && (
-                          <details className="mt-2">
-                            <summary className="cursor-pointer text-sm text-blue-700">
-                              {r.deleted_at ? "Restore linked invoice" : "Remove linked invoice"}
-                            </summary>
-                            <form action={manageLinkedTransaction} className="mt-2">
-                              <input type="hidden" name="id" value={r.id} />
-                              <input
-                                type="hidden"
-                                name="operation"
-                                value={r.deleted_at ? "restore" : "soft_delete"}
-                              />
-                              <button className="zaimu-secondary">
-                                {r.deleted_at ? "Sahkan pulih invois" : "Sahkan padam invois"}
-                              </button>
-                            </form>
-                          </details>
-                        )}
-                        {expired && <p className="mt-1 text-xs text-slate-500">Tempoh pulih tamat</p>}
-                      </article>
-                    );
-                  })
-                )}
+                        <b className="zaimu-money shrink-0 text-right text-slate-700">
+                          {money(r.amount)}
+                        </b>
+                      </div>
 
-                {(page.total_count > 0 || hasPrev) && (
-                  <nav
-                    aria-label={navLabel}
-                    className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3"
-                  >
-                    {hasPrev ? (
-                      <Link
-                        href={pageLink(prevOffset)}
-                        prefetch={false}
-                        rel="prev"
-                        className="zaimu-secondary text-xs"
-                      >
-                        Sebelumnya
-                      </Link>
-                    ) : (
-                      <span className="zaimu-secondary text-xs opacity-50" aria-disabled="true">
-                        Sebelumnya
-                      </span>
-                    )}
-                    <p className="text-xs text-slate-600">
-                      Halaman {currentPage} / {totalPages} · {page.total_count} rekod
-                    </p>
-                    {hasNext ? (
-                      <Link
-                        href={pageLink(nextOffset)}
-                        prefetch={false}
-                        rel="next"
-                        className="zaimu-secondary text-xs"
-                      >
-                        Seterusnya
-                      </Link>
-                    ) : (
-                      <span className="zaimu-secondary text-xs opacity-50" aria-disabled="true">
-                        Seterusnya
-                      </span>
-                    )}
-                  </nav>
-                )}
-              </section>
-            );
-          })}
+                      {r.deleted_at && !expired && (
+                        <p className="mt-1 text-xs text-slate-500">
+                          Boleh dipulihkan sebelum{" "}
+                          {new Intl.DateTimeFormat("ms-MY", {
+                            timeZone: "Asia/Kuala_Lumpur",
+                            dateStyle: "medium",
+                            timeStyle: "short",
+                          }).format(deadline)}
+                        </p>
+                      )}
+
+                      {supported && (!r.deleted_at || (!expired && member.role === "admin")) && (
+                        <details className="mt-2">
+                          <summary className="cursor-pointer text-xs font-semibold text-blue-700">
+                            Pulihkan
+                          </summary>
+                          <form action={manageTransaction} className="mt-2">
+                            <input type="hidden" name="id" value={r.id} />
+                            <input type="hidden" name="operation" value="restore" />
+                            <button className="zaimu-secondary text-xs">Sahkan pulih</button>
+                          </form>
+                        </details>
+                      )}
+
+                      {r.protected_link && (
+                        <p className="mt-1 text-xs text-slate-500">
+                          Invois berpaut · belian/servis
+                          {r.deleted_at && !expired && member.role !== "admin"
+                            ? " · Pemulihan terhad kepada Admin dalam 14 hari"
+                            : ""}
+                        </p>
+                      )}
+
+                      {linkedActionable && (
+                        <details className="mt-2">
+                          <summary className="cursor-pointer text-xs font-semibold text-blue-700">
+                            {r.deleted_at ? "Restore linked invoice" : "Remove linked invoice"}
+                          </summary>
+                          <form action={manageLinkedTransaction} className="mt-2">
+                            <input type="hidden" name="id" value={r.id} />
+                            <input
+                              type="hidden"
+                              name="operation"
+                              value={r.deleted_at ? "restore" : "soft_delete"}
+                            />
+                            <button className="zaimu-secondary text-xs">
+                              {r.deleted_at ? "Sahkan pulih invois" : "Sahkan padam invois"}
+                            </button>
+                          </form>
+                        </details>
+                      )}
+
+                      {expired && <p className="mt-1 text-xs text-slate-500">Tempoh pulih tamat</p>}
+                    </article>
+                  );
+                })
+              )}
+
+              {(delHasPrev || delHasNext) && (
+                <nav
+                  aria-label="Navigasi halaman tong kitar semula"
+                  className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3"
+                >
+                  {delHasPrev ? (
+                    <Link
+                      href={txHref({ deletedOffset: delPrevOffset })}
+                      prefetch={false}
+                      rel="prev"
+                      className="zaimu-secondary text-xs"
+                    >
+                      Sebelumnya
+                    </Link>
+                  ) : (
+                    <span className="zaimu-secondary text-xs opacity-50" aria-disabled="true">
+                      Sebelumnya
+                    </span>
+                  )}
+                  <p className="text-xs text-slate-600">
+                    Halaman {delCurrentPage} / {delTotalPages} · {deletedPage.total_count} rekod
+                  </p>
+                  {delHasNext ? (
+                    <Link
+                      href={txHref({ deletedOffset: delNextOffset })}
+                      prefetch={false}
+                      rel="next"
+                      className="zaimu-secondary text-xs"
+                    >
+                      Seterusnya
+                    </Link>
+                  ) : (
+                    <span className="zaimu-secondary text-xs opacity-50" aria-disabled="true">
+                      Seterusnya
+                    </span>
+                  )}
+                </nav>
+              )}
+            </div>
+          </details>
         </>
       )}
     </main>
   );
 }
-
-

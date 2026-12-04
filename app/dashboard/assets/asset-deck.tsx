@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { IslamicCornerOrnament } from "../islamic-motifs";
 import { ModernDatePicker } from "../modern-date-picker";
 import ServiceItems from "./service-items";
 
@@ -60,11 +59,11 @@ function daysBetween(fromIso: string, toIso: string): number {
 }
 
 function expiryMeta(dateStr: string | null, today: string) {
-  if (!dateStr) return { text: "Tiada rekod", tone: "text-slate-400", badge: "bg-slate-100 text-slate-600" };
+  if (!dateStr) return { text: "Tiada rekod", badge: "bg-slate-100 text-slate-600 border-slate-200" };
   const diff = daysBetween(today, dateStr);
-  if (diff < 0) return { text: `Tamat ${Math.abs(diff)} hari lalu`, tone: "text-rose-700", badge: "bg-rose-50 text-rose-700" };
-  if (diff <= 30) return { text: `${diff} hari lagi`, tone: "text-amber-700", badge: "bg-amber-50 text-amber-800" };
-  return { text: `Aktif (${diff} hari lagi)`, tone: "text-emerald-700", badge: "bg-emerald-50 text-emerald-700" };
+  if (diff < 0) return { text: `Tamat ${Math.abs(diff)} hari lalu`, badge: "bg-rose-50 text-rose-700 border-rose-200" };
+  if (diff <= 30) return { text: `${diff} hari lagi`, badge: "bg-amber-50 text-amber-800 border-amber-200" };
+  return { text: `Aktif (${diff} hari lagi)`, badge: "bg-emerald-50 text-emerald-700 border-emerald-200" };
 }
 
 export function AssetCardDeck({
@@ -95,10 +94,16 @@ export function AssetCardDeck({
 
   if (!active) {
     return (
-      <div className="zaimu-empty text-center">
-        <p className="font-semibold text-slate-700">Belum ada aset keluarga didaftarkan.</p>
-        <p className="mt-1 text-xs text-slate-500">
-          Klik &ldquo;+ Daftar aset baharu&rdquo; di atas untuk menambah kereta, penyaman udara atau peralatan rumah.
+      <div className="zaimu-card p-8 text-center space-y-2">
+        <div className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-blue-700">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+            <path d="m9 12 2 2 4-4" />
+          </svg>
+        </div>
+        <p className="text-sm font-bold text-slate-800">Belum ada aset keluarga didaftarkan.</p>
+        <p className="text-xs text-slate-500">
+          Klik &ldquo;Daftar Aset / Peralatan Baharu&rdquo; di atas untuk menambah kereta, peti sejuk, penyaman udara atau gajet.
         </p>
       </div>
     );
@@ -109,53 +114,56 @@ export function AssetCardDeck({
   );
   const activeServices = services.filter((s) => s.asset_id === active.id);
   const activeMeta = TYPE_META[active.asset_type] ?? TYPE_META.other;
+  const isVehicle = active.asset_type === "car" || active.asset_type === "motorcycle";
+
+  const renewalCards = isVehicle
+    ? ([
+        ["Cukai Jalan (Road Tax)", active.road_tax_until],
+        ["Insurans / Takaful", active.insurance_until],
+        ["Waranti Pengeluar", active.warranty_until],
+      ] as const)
+    : ([["Waranti Pengeluar", active.warranty_until]] as const);
 
   return (
-    <div className="space-y-4">
-      {/* Horizontal Transition Slot Card Carousel (Klasha / Fintech Card Deck) */}
-      <div>
-        <div className="mb-2 flex items-center justify-between text-xs text-slate-500">
-          <span className="font-semibold text-slate-700">
-            Pilih kad aset ({assets.length} aset)
-          </span>
-          <span>Leret atau klik kad untuk tukar paparan</span>
-        </div>
-
-        <div className="zaimu-slot-rail" role="tablist" aria-label="Kad aset keluarga">
-          {assets.map((asset) => {
-            const selected = asset.id === active.id;
-            const meta = TYPE_META[asset.asset_type] ?? TYPE_META.other;
-            const assetServices = services.filter((s) => s.asset_id === asset.id);
-            const unpaidCount = assetServices.filter(
-              (s) => !s.transaction_id && Number(s.invoice_total_sen) > 0,
-            ).length;
-            const soonestExpiry = [asset.road_tax_until, asset.insurance_until, asset.warranty_until]
+    <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+      {/* Left 5 cols: Master Selectable Asset Cards */}
+      <div className="space-y-2.5 lg:col-span-5" role="tablist" aria-label="Senarai aset keluarga">
+        {assets.map((asset) => {
+          const selected = asset.id === active.id;
+          const meta = TYPE_META[asset.asset_type] ?? TYPE_META.other;
+          const assetServices = services.filter((s) => s.asset_id === asset.id);
+          const unpaidCount = assetServices.filter(
+            (s) => !s.transaction_id && Number(s.invoice_total_sen) > 0,
+          ).length;
+          const soonestExpiry =
+            [asset.road_tax_until, asset.insurance_until, asset.warranty_until]
               .filter((d): d is string => Boolean(d))
               .sort()[0] ?? null;
+          const exp = expiryMeta(soonestExpiry, today);
 
-            return (
-              <button
-                key={asset.id}
-                type="button"
-                role="tab"
-                aria-selected={selected}
-                data-selected={selected}
-                onClick={() => {
-                  setSelectedId(asset.id);
-                  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
-                    setReqKey(crypto.randomUUID());
-                  }
-                }}
-                className="zaimu-slot-card"
-              >
-                {selected && (
-                  <IslamicCornerOrnament className="pointer-events-none absolute -top-12 -right-12 h-36 w-36 opacity-85" />
-                )}
-
-                <div className="relative z-10 flex items-center justify-between gap-2">
+          return (
+            <button
+              key={asset.id}
+              type="button"
+              role="tab"
+              aria-selected={selected}
+              onClick={() => {
+                setSelectedId(asset.id);
+                if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
+                  setReqKey(crypto.randomUUID());
+                }
+              }}
+              className={`w-full rounded-2xl border p-4 text-left transition ${
+                selected
+                  ? "border-blue-500 bg-blue-50/45 shadow-sm ring-2 ring-blue-100"
+                  : "border-slate-200/80 bg-white hover:border-blue-200 hover:bg-slate-50/70"
+              }`}
+            >
+              <div className="flex items-start justify-between gap-2.5">
+                <div className="flex items-start gap-3 min-w-0">
                   <span
-                    className={`inline-flex h-9 w-9 items-center justify-center rounded-xl ${
-                      selected ? "bg-white/15 text-white" : "bg-blue-50 text-blue-700"
+                    className={`mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+                      selected ? "bg-[#1e3a5f] text-white" : "bg-blue-50 text-blue-700"
                     }`}
                   >
                     <svg
@@ -172,100 +180,91 @@ export function AssetCardDeck({
                       <path d={meta.icon} />
                     </svg>
                   </span>
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
-                      unpaidCount > 0
-                        ? "bg-rose-500 text-white"
-                        : selected
-                          ? "bg-white/15 text-blue-100"
-                          : "bg-slate-100 text-slate-600"
-                    }`}
-                  >
-                    {unpaidCount > 0 ? `${unpaidCount} belum bayar` : meta.label}
-                  </span>
+                  <div className="min-w-0">
+                    <span className="text-[11px] font-bold uppercase tracking-wide text-blue-700">
+                      {meta.label}
+                    </span>
+                    <h3 className="mt-0.5 truncate text-sm font-bold text-slate-900">
+                      {asset.name}
+                    </h3>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      {asset.odometer_km !== null
+                        ? `${asset.odometer_km.toLocaleString("ms-MY")} km`
+                        : `${assetServices.length} rekod servis`}
+                    </p>
+                  </div>
                 </div>
+                <svg
+                  viewBox="0 0 20 20"
+                  width="16"
+                  height="16"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  className={`mt-1 shrink-0 ${selected ? "text-blue-600" : "text-slate-300"}`}
+                  aria-hidden="true"
+                >
+                  <path d="m7 4 6 6-6 6" />
+                </svg>
+              </div>
 
-                <div className="relative z-10 mt-4">
-                  <p
-                    className={`truncate text-sm font-bold ${
-                      selected ? "text-white" : "text-slate-900"
-                    }`}
-                  >
-                    {asset.name}
-                  </p>
-                  <p
-                    className={`mt-1 text-xs ${
-                      selected ? "text-blue-100/90" : "text-slate-500"
-                    }`}
-                  >
-                    {asset.odometer_km !== null
-                      ? `Odometer ${asset.odometer_km.toLocaleString("ms-MY")} km`
-                      : `${assetServices.length} rekod servis`}
-                  </p>
-                </div>
-
-                <div
-                  className={`relative z-10 mt-4 flex items-center justify-between border-t pt-2.5 text-[11px] ${
-                    selected
-                      ? "border-white/15 text-blue-100"
-                      : "border-slate-100 text-slate-500"
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                <span
+                  className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+                    unpaidCount > 0
+                      ? "border-rose-200 bg-rose-50 text-rose-700"
+                      : exp.badge
                   }`}
                 >
-                  <span>Pembaharuan terdekat</span>
-                  <strong className={selected ? "text-white" : "text-slate-800"}>
-                    {soonestExpiry ?? "—"}
-                  </strong>
-                </div>
-              </button>
-            );
-          })}
-        </div>
+                  {unpaidCount > 0 ? `${unpaidCount} invois belum bayar` : exp.text}
+                </span>
+                <span className="text-[11px] text-slate-400">{assetServices.length} rekod</span>
+              </div>
+            </button>
+          );
+        })}
       </div>
 
-      {/* Active Slot Detail Panel with smooth fade-up transition */}
-      <article key={active.id} className="zaimu-slot-panel zaimu-card space-y-5 p-4 sm:p-6">
+      {/* Right 7 cols: Asset Detail + Vertical Service Timeline */}
+      <article key={active.id} className="zaimu-card space-y-5 p-4 sm:p-6 lg:col-span-7">
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-blue-700">
+            <span className="inline-flex rounded-md bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700">
               {activeMeta.label}
-            </p>
-            <h2 className="mt-0.5 text-lg font-extrabold tracking-tight text-slate-900">
+            </span>
+            <h2 className="mt-1.5 text-lg font-extrabold tracking-tight text-slate-900">
               {active.name}
             </h2>
-            <p className="mt-0.5 text-xs text-slate-500">
-              Bacaan odometer terkini:{" "}
-              <strong className="text-slate-800">
-                {active.odometer_km !== null
-                  ? `${active.odometer_km.toLocaleString("ms-MY")} km`
-                  : "Tiada rekod km"}
-              </strong>
-            </p>
+            {isVehicle && (
+              <p className="mt-0.5 text-xs text-slate-500">
+                Odometer terkini:{" "}
+                <strong className="text-slate-800">
+                  {active.odometer_km !== null
+                    ? `${active.odometer_km.toLocaleString("ms-MY")} km`
+                    : "Tiada rekod km"}
+                </strong>
+              </p>
+            )}
           </div>
           <span className="zaimu-status" data-kind="paid">
             {activeServices.length} sejarah servis
           </span>
         </div>
 
-        {/* 3 Renewal Countdown Cards */}
-        <div className="grid gap-3 sm:grid-cols-3">
-          {(
-            [
-              ["Cukai Jalan (Road Tax)", active.road_tax_until],
-              ["Insurans / Takaful", active.insurance_until],
-              ["Waranti Pengeluar", active.warranty_until],
-            ] as const
-          ).map(([label, dt]) => {
+        {/* Renewal / Warranty Countdown Cards */}
+        <div className={`grid gap-3 ${isVehicle ? "sm:grid-cols-3" : "sm:grid-cols-1"}`}>
+          {renewalCards.map(([label, dt]) => {
             const st = expiryMeta(dt, today);
             return (
               <div
                 key={label}
-                className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-3.5"
+                className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5"
               >
                 <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                   {label}
                 </p>
                 <p className="mt-1 text-sm font-bold text-slate-900">{dt ?? "—"}</p>
-                <span className={`mt-1.5 inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold ${st.badge}`}>
+                <span className={`mt-1.5 inline-block rounded-full border px-2 py-0.5 text-[10px] font-semibold ${st.badge}`}>
                   {st.text}
                 </span>
               </div>
@@ -274,14 +273,12 @@ export function AssetCardDeck({
         </div>
 
         {/* Next Scheduled Maintenance */}
-        <div>
-          <h3 className="text-sm font-bold text-slate-900">Jadual Servis Seterusnya</h3>
-          {activeDue.length === 0 ? (
-            <p className="mt-1.5 text-xs text-slate-500">
-              Tiada jadual servis akan datang ditetapkan lagi.
-            </p>
-          ) : (
-            <div className="mt-2.5 grid gap-2.5 sm:grid-cols-2">
+        {activeDue.length > 0 && (
+          <div>
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+              Jadual Servis Seterusnya
+            </h3>
+            <div className="mt-2 grid gap-2 sm:grid-cols-2">
               {activeDue.map((d) => (
                 <div
                   key={d.name}
@@ -295,12 +292,12 @@ export function AssetCardDeck({
                 </div>
               ))}
             </div>
-          )}
-        </div>
+          </div>
+        )}
 
-        {/* Collapsible Record Maintenance Form */}
-        <details className="rounded-xl border border-slate-200/80 bg-slate-50/50 p-3.5">
-          <summary className="text-sm font-semibold text-blue-700">
+        {/* Inline Collapsible Record Service Form */}
+        <details className="rounded-xl border border-blue-200/80 bg-blue-50/35 p-3.5">
+          <summary className="cursor-pointer text-xs font-bold text-[#1e3a5f]">
             + Rekod servis baharu untuk {active.name}
           </summary>
           <form action={recordServiceAction} className="mt-3 max-w-xl space-y-3 text-xs">
@@ -311,14 +308,16 @@ export function AssetCardDeck({
                 <span>Tarikh servis</span>
                 <ModernDatePicker name="date" defaultValue={today} max={today} required ariaLabel="Tarikh servis" />
               </div>
-              <label className="block space-y-1">
-                Mileage semasa servis (km)
-                <input type="number" name="km" min={0} max={10000000} placeholder="Contoh: 65000" className="w-full" />
-              </label>
+              {isVehicle && (
+                <label className="block space-y-1">
+                  Mileage semasa servis (km)
+                  <input type="number" name="km" min={0} max={10000000} placeholder="Contoh: 65000" className="w-full" />
+                </label>
+              )}
             </div>
             <label className="block space-y-1">
-              Bengkel / pembekal
-              <input name="merchant" maxLength={120} placeholder="Contoh: Perodua Service Glenmarie" className="w-full" />
+              Bengkel / pusat servis / pembekal
+              <input name="merchant" maxLength={120} placeholder="Contoh: Perodua Service / Samsung Malaysia" className="w-full" />
             </label>
             <ServiceItems />
             <button type="submit" className="zaimu-action">
@@ -327,27 +326,34 @@ export function AssetCardDeck({
           </form>
         </details>
 
-        {/* Service History Timeline */}
-        <div>
-          <h3 className="text-sm font-bold text-slate-900">Sejarah Servis &amp; Invois</h3>
+        {/* Vertical Service Timeline */}
+        <div className="space-y-3">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+            Garis Masa Servis &amp; Invois
+          </h3>
           {activeServices.length === 0 ? (
-            <p className="mt-1.5 text-xs text-slate-500">Belum ada sejarah servis bagi aset ini.</p>
+            <p className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 p-4 text-center text-xs text-slate-500">
+              Belum ada sejarah servis bagi aset ini.
+            </p>
           ) : (
-            <div className="mt-2.5 space-y-2.5">
+            <div className="relative pl-5 space-y-3 before:absolute before:left-[7px] before:top-2 before:bottom-2 before:w-0.5 before:bg-blue-100">
               {activeServices.map((s) => {
                 const serviceItems = items.filter((i) => i.service_id === s.id);
                 const unpaid = !s.transaction_id && Number(s.invoice_total_sen) > 0;
                 return (
                   <div
                     key={s.id}
-                    className="rounded-xl border border-slate-200/80 bg-white p-3.5"
+                    className="relative rounded-xl border border-slate-200/80 bg-white p-3.5 transition hover:border-blue-200 hover:bg-slate-50/50"
                   >
+                    <span className="absolute -left-[21px] top-4 h-3 w-3 rounded-full border-2 border-white bg-blue-600 shadow-2xs" />
                     <div className="flex flex-wrap items-start justify-between gap-2 text-sm">
                       <div>
-                        <p className="font-bold text-slate-900">{s.merchant || "Servis berkala"}</p>
-                        <p className="text-xs text-slate-500">
+                        <p className="text-[11px] font-semibold text-blue-700">
                           {s.serviced_on}
                           {s.odometer_km !== null ? ` · ${s.odometer_km.toLocaleString("ms-MY")} km` : ""}
+                        </p>
+                        <p className="mt-0.5 font-bold text-slate-900">
+                          {s.merchant || "Servis berkala"}
                         </p>
                       </div>
                       <div className="text-right">
@@ -380,7 +386,7 @@ export function AssetCardDeck({
 
                     {unpaid && (
                       <details className="mt-3 border-t border-slate-100 pt-2.5">
-                        <summary className="text-xs font-semibold text-blue-700">
+                        <summary className="cursor-pointer text-xs font-semibold text-blue-700">
                           Rekod bayaran penuh invois ini
                         </summary>
                         <form action={payServiceAction} className="mt-2.5 max-w-md space-y-2.5 text-xs">
@@ -409,6 +415,6 @@ export function AssetCardDeck({
           )}
         </div>
       </article>
-    </div>
+    </section>
   );
 }

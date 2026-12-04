@@ -142,5 +142,30 @@ Grouped App Shell and More with active navigation, breadcrumb, existing inbox an
   - Replaced 100% of remaining native `<select>` and `<input type="date">` elements across `app/` (`0` native selects, `0` native date inputs).
   - Applied all 30 migrations (`20261202132434`..`20261203090000`) to both `zaimu-preview` (`gzdabhybuelnbphrgumf`) and Production `zaimu` (`ebtnnltsufoddiovtnya`), verified `26/26` public tables RLS-enabled, seeded realistic Malaysian family dummy data in Production's active workspace (`c0eb9234-6cf0-471e-a260-6c6d505424c3`) while keeping parent household (`a16b67c8...`) at `0` transactions, verified `npm run build`, `npm run typecheck`, and `147/147` tests PASS, fast-forward merged to `main`, and deployed to `myzaimu.vercel.app`.
 
+## V2.1 & V2.2 Production Releases — 4 December 2026 MYT (`main` @ `533cd8c`)
+- **V2.1 (`6e423ac`..`d6e347e`, D-021):** Official Zaimu emblem/logo & PNG PWA icons (`192/512/maskable/apple-touch-icon/badge-72`), `sw.js` `//` guard + unique per-payment push tags (RM + description approved), audit-safe `admin_reset_sandbox_data` + `admin_lock_dummy_reset` (`20261204010000`, 31/31 migrations), `React.cache()` on `uatContext()`, mobile-first overhaul (`+ Rekod` center bottom nav, Attention-first mobile dashboard, 2×2 mobile KPIs, `/dashboard/bills` clean route, 100% BM cleanup), instant 0ms `ForecastPanel`, and zero-reload `useActionState` forms.
+- **V2.2 (`533cd8c`, D-022):** Friendlier terminology (`Transaksi` → `Perbelanjaan`, `Belian & Harga` → `Rancangan Perbelanjaan`), curated Malaysian reference catalog (`lib/malaysia-catalog.ts`: Lotus's/Mydin/Watsons + family history, zero live scraping) with live as-you-type SVG trend price-delta comparisons (zero classic red/green emoji dots), migration `20261204020000_v22_categories_and_custom_cat.sql` (32/32 migrations) adding 13 canonical categories + custom category creation, 3 quick-pick funding buttons, zero-jump `TxFilterBar` (`scroll: false`), and smart `AssetCreateForm` hiding vehicle fields for electronics/appliances & warranty.
 
-
+## V2.3 — UI/UX Visual Revamp (5 Modul) — Implemented & Verified (D-023)
+- **Status:** Implemented across all 5 modules, verified via `npm run build`, `npm run typecheck`, and `147/147` automated tests PASS. Batched into 1 single push & Production deployment (`myzaimu.vercel.app`).
+- **Design Guardrails:** Preserve existing sidebar (desktop) and bottom bar (mobile); pure white-to-cool-blue canvas (`#ffffff` → `#f8fbff`), deep navy `#1e3a5f` + Zaimu Blue `#2563eb`; minimalist inline SVG icons only (no classic red/green emoji dots); eliminate stacked admin-form dead space via visual KPI anchors, slide-down action drawers, 2-col `lg:` grids, actor badges (`Ahli A` vs `Ahli B`), subtle hover elevation, and illustrated empty states.
+- **Scope (5 Modules):**
+  1. **Perbelanjaan (`/dashboard/transactions`):**
+     - 3 visual KPI anchor cards + header action buttons (`Rekod Belanja` / `Pindah / Simpan`) opening slide-down drawers.
+     - Period Picker (`‹ Disember 2026 ›`, default **Bulan Ini**, plus **Tahunan** & **Semua Masa**).
+     - `↻ Ulang Pantas Bulan Ini` 1-click recurring template strip + per-row `↻ Ulang rekod` button.
+     - Actor badges (`Talhah` / `Shahira`) on every transaction row + member filter pill.
+     - Date-grouped feed with hover tint/lift, horizontal pill filters + search, `Tong Kitar Semula` tab, and illustrated empty state.
+  2. **Hutang & Pinjaman (`/dashboard/debts`):**
+     - Hero Debt Payoff visual anchor card (total remaining balance, overall payoff % bar, monthly commitment, verified count) + header `+ Tambah Hutang` slide-down drawer.
+     - `lg:grid-cols-2` visual debt progress cards with owner filter pills, `Bayar Ansuran`, and inline **`Sahkan Penyata`** panel with live variance calculation (`Sepadan dengan penyata` vs `Beza RM xx.xx — semak faedah / bayaran tertinggal` + quick link to `Bayar Ansuran`).
+  3. **Laporan & Sumbangan (`/dashboard/reports`):**
+     - Single-row Period (`Bulanan` / `Tahunan`) + Export (`PDF A4`, `Excel`, `ZIP`) toolbar + 3 summary KPI cards.
+     - `lg:grid-cols-12` visual analytics: interactive pure-SVG horizontal category bar chart with trend arrows & insights (7 cols) + pure-SVG partner contribution donut chart & legend (5 cols).
+  4. **Rancangan Perbelanjaan (`/dashboard/shopping`):**
+     - 3 summary KPIs (active estimate, bought progress bar, savings vs reference) + header `+ Senarai Baharu` drawer + list switcher pills.
+     - `lg:grid-cols-12` split: interactive shopping checklist with live as-you-type Malaysian catalog price-delta box & actor badges (8 cols) + sticky `Sejarah Harga Keluarga` reference side panel (4 cols).
+  5. **Aset & Servis (`/dashboard/assets`):**
+     - 3 status KPIs (registered assets, active warranties, upcoming attention) + header `+ Daftar Aset` smart slide-down drawer (dynamic vehicle vs electronics/warranty fields).
+     - `lg:grid-cols-12` master-detail workspace: clickable asset cards with warranty/roadtax countdown (5 cols) + asset detail pane with vertical service timeline and inline `+ Rekod Servis` form (7 cols).
+- **Deferred to V3:** Shared Notes (BR-063), Smart Receipt OCR (BR-064), Automated Google Drive Backup OAuth/Scheduler (D-008).

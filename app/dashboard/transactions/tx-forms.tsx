@@ -137,25 +137,45 @@ export function AddCategoryMiniForm() {
   );
 }
 
+export type TxPrefill = {
+  description: string;
+  amount: string;
+  kind: string;
+  nonce: number;
+};
+
 export function TransactionInlineForm({
   row,
   today,
   externalSen = 0,
   categories = [],
   initialCategoryId = "",
+  prefill = null,
 }: {
   row?: HistoryPageRow;
   today: string;
   externalSen?: number;
   categories?: readonly CategoryOption[];
   initialCategoryId?: string;
+  prefill?: TxPrefill | null;
 }) {
   const [txId, setTxId] = useState(() => row?.id ?? newUuid());
-  const [kind, setKind] = useState<string>(row?.kind ?? "expense");
+  const [kind, setKind] = useState<string>(row?.kind ?? prefill?.kind ?? "expense");
   const [categoryId, setCategoryId] = useState<string>(initialCategoryId || categories[0]?.id || "");
-  const [description, setDescription] = useState(row?.description ?? "");
-  const [amount, setAmount] = useState(row ? (row.amount / 100).toFixed(2) : "");
+  const [description, setDescription] = useState(row?.description ?? prefill?.description ?? "");
+  const [amount, setAmount] = useState(
+    row ? (row.amount / 100).toFixed(2) : (prefill?.amount ?? ""),
+  );
   const [date, setDate] = useState(row?.occurred_on ?? today);
+
+  useEffect(() => {
+    if (!prefill || row) return;
+    setKind(prefill.kind === "income" ? "income" : "expense");
+    setDescription(prefill.description);
+    setAmount(prefill.amount);
+    setDate(today);
+    setTxId(newUuid());
+  }, [prefill, row, today]);
 
   const initialMode: FundingMode = row
     ? externalSen > 0 || (row.personal > 0 && row.personal < row.amount)
