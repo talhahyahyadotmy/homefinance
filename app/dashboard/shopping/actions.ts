@@ -113,6 +113,17 @@ async function runShoppingCore(form: FormData): Promise<ActionState> {
       return fail("invalid", "Semak nama kedai, tarikh belian dan amaun dana peribadi.");
     }
     payload = { request, date: d, merchant: merchant.trim(), personal_sen: personal, revision };
+  } else if (action === "delete_item" || action === "delete_list") {
+    const target = action === "delete_item" ? form.get("item") : list;
+    if (!uuid(target)) return fail("invalid", "Rekod belian tidak sah.");
+    const { error: delError } = await db.rpc("shopping_delete_uat", {
+      p_household: sandbox.id,
+      p_kind: action === "delete_item" ? "item" : "list",
+      p_id: target,
+    });
+    if (delError) return mapRpcError(delError);
+    revalidateShopping();
+    return okSaved(action === "delete_item" ? "Item dibuang daripada senarai." : "Senarai belian dibuang.");
   } else {
     return fail("invalid", "Operasi belian tidak dikenali.");
   }

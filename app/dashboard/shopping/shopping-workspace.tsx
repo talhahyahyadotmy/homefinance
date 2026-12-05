@@ -60,6 +60,86 @@ function resolveBadge(
   return { name: found.name, variant: found.isPrimary ? "primary" : "partner" };
 }
 
+function RemoveXButton({
+  label,
+  confirmText,
+  onConfirm,
+  disabled,
+}: {
+  label: string;
+  confirmText: string;
+  onConfirm: () => void;
+  disabled?: boolean;
+}) {
+  const [asking, setAsking] = useState(false);
+  if (asking) {
+    return (
+      <span className="inline-flex items-center gap-1">
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() => {
+            setAsking(false);
+            onConfirm();
+          }}
+          className="whitespace-nowrap rounded-lg bg-rose-600 px-2 py-1 text-[11px] font-semibold text-white hover:bg-rose-700"
+        >
+          {confirmText}
+        </button>
+        <button
+          type="button"
+          onClick={() => setAsking(false)}
+          className="whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-600"
+        >
+          Batal
+        </button>
+      </span>
+    );
+  }
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={() => setAsking(true)}
+      aria-label={label}
+      title={label}
+      className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
+    >
+      <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+        <path d="M4 4l8 8M12 4l-8 8" />
+      </svg>
+    </button>
+  );
+}
+
+function DeleteListX({ listId, listName }: { listId: string; listName: string }) {
+  const [state, formAction, isPending] = useActionState<ActionState | null, FormData>(
+    shoppingActionState,
+    null,
+  );
+  const lastRef = useRef<ActionState | null>(null);
+  useEffect(() => {
+    if (!state || state === lastRef.current) return;
+    lastRef.current = state;
+    emitActionToast(state.ok ? "success" : "error", state.ok ? "Senarai dibuang" : "Tidak dapat membuang senarai", state.message);
+  }, [state]);
+  return (
+    <RemoveXButton
+      label={`Buang senarai ${listName}`}
+      confirmText="Buang senarai"
+      disabled={isPending}
+      onConfirm={() => {
+        const fd = new FormData();
+        fd.set("operation", "delete_list");
+        fd.set("list", listId);
+        startTransition(() => {
+          formAction(fd);
+        });
+      }}
+    />
+  );
+}
+
 function ChecklistRow({
   listId,
   item,
@@ -217,6 +297,22 @@ function ChecklistRow({
               >
                 {editing ? "Tutup" : item.actual_sen === null ? "Isi RM" : "Edit"}
               </button>
+            )}
+            {!locked && (
+              <RemoveXButton
+                label={`Buang ${item.name} daripada senarai`}
+                confirmText="Buang"
+                disabled={isPending}
+                onConfirm={() => {
+                  const fd = new FormData();
+                  fd.set("operation", "delete_item");
+                  fd.set("list", listId);
+                  fd.set("item", item.id);
+                  startTransition(() => {
+                    formAction(fd);
+                  });
+                }}
+              />
             )}
           </div>
           <span
@@ -695,10 +791,13 @@ export function ShoppingWorkspace({
                     {activeList.merchant ? ` · ${activeList.merchant}` : ""}
                   </p>
                 </div>
-                <div className="text-right">
+                <div className="flex items-center gap-1.5 text-right">
                   <p className="zaimu-money text-sm font-extrabold text-slate-900">
                     {money(totalEstSen)}
                   </p>
+                  {!activeList.transaction_id && (
+                    <DeleteListX key={activeList.id} listId={activeList.id} listName={activeList.name} />
+                  )}
                 </div>
               </div>
 
