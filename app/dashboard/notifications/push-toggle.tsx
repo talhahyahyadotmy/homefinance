@@ -163,11 +163,11 @@ export function PushSubscriptionCard({
 
   return (
     <section className="zaimu-card-tint p-4 sm:p-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-sm font-bold text-slate-900 sm:text-base">
-              Notifikasi Telefon (Web Push · RM0)
+              Notifikasi Telefon
             </h2>
             <span
               className="zaimu-status"
@@ -177,7 +177,7 @@ export function PushSubscriptionCard({
                 ? "Aktif di peranti ini"
                 : vapidPublicKey
                   ? "Belum diaktifkan"
-                  : "Menunggu kunci VAPID"}
+                  : "Belum disediakan pada pelayan"}
             </span>
           </div>
           <p className="mt-1 text-xs leading-relaxed text-slate-600">
@@ -186,10 +186,10 @@ export function PushSubscriptionCard({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
           {!supported ? (
             <span className="text-xs font-medium text-slate-500">
-              Pelayar ini tidak menyokong Web Push (pada iPhone: kongsi → Add to Home Screen dahulu).
+              Pelayar ini tidak menyokong Web Push (pada iPhone: ketik Kongsi → Tambah ke Skrin Utama dahulu).
             </span>
           ) : subscribed ? (
             <>
@@ -197,7 +197,7 @@ export function PushSubscriptionCard({
                 type="button"
                 disabled={busy}
                 onClick={handleTest}
-                className="zaimu-action text-xs"
+                className="zaimu-action whitespace-nowrap text-xs"
               >
                 {busy ? "Menghantar..." : "Hantar uji cuba"}
               </button>
@@ -205,7 +205,7 @@ export function PushSubscriptionCard({
                 type="button"
                 disabled={busy}
                 onClick={handleDisable}
-                className="zaimu-secondary text-xs"
+                className="zaimu-secondary whitespace-nowrap text-xs"
               >
                 Nyahaktifkan
               </button>
@@ -215,7 +215,7 @@ export function PushSubscriptionCard({
               type="button"
               disabled={busy || !vapidPublicKey}
               onClick={handleEnable}
-              className="zaimu-action text-xs"
+              className="zaimu-action whitespace-nowrap text-xs"
             >
               {busy ? "Mengaktifkan..." : "Aktifkan notifikasi telefon"}
             </button>

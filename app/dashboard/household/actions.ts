@@ -77,7 +77,6 @@ export async function resetDummyData(form: FormData) {
   revalidatePath("/dashboard/reports");
   revalidatePath("/dashboard/reminders");
   revalidatePath("/dashboard/notifications");
-  revalidatePath("/dashboard/opening");
   revalidatePath("/dashboard/backup");
   finish("reset");
 }

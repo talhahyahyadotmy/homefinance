@@ -4,8 +4,6 @@ import { uatContext } from "../../../lib/uat-context";
 import {
   MONTHLY_RETENTION_COPIES,
   STORAGE_ALERT_PERCENT,
-  TARGET_RPO_HOURS,
-  TARGET_RTO_HOURS,
   evaluateStorageAlert,
 } from "../../../lib/backup-retention.mjs";
 import BackupClient from "./backup-client";
@@ -39,8 +37,8 @@ function formatBytes(bytes: number | null): string {
 }
 
 function triggerLabel(kind: BackupRunRow["trigger_kind"]): string {
-  if (kind === "monthly") return "Monthly";
-  if (kind === "manual_pre_change") return "Manual (pre-change)";
+  if (kind === "monthly") return "Bulanan";
+  if (kind === "manual_pre_change") return "Manual (sebelum perubahan)";
   return "Manual";
 }
 
@@ -89,27 +87,20 @@ export default async function Backup() {
 
   return (
     <main className="zaimu-module">
-      <ModuleHeader title="Backup & Recovery" />
+      <ModuleHeader title="Sandaran & Pemulihan" />
 
-      <section className="rounded-xl bg-amber-50 p-4 text-sm text-amber-950 space-y-2 border border-amber-200">
-        <p className="font-semibold">
-          UAT ONLY · Encrypted Snapshot v2 &amp; Retention Policy (Pending Live Drive Verification)
-        </p>
+      <section className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+        <p className="font-semibold">Simpan salinan data keluarga anda</p>
         <p>
-          Manual encrypted financial snapshot (18 tables + non-secret metadata). Auth credentials,
-          emails, OAuth secrets, and private allowlists are excluded. No direct database overwrite
-          restore or unattended live Google Drive job is active yet.
+          Muat turun salinan data kewangan yang disulitkan dengan kata laluan anda. Kata laluan, e-mel
+          dan rahsia log masuk tidak dimasukkan. Fungsi pulihkan automatik ke pangkalan data belum
+          tersedia; fail ini digunakan untuk simpanan dan semakan.
         </p>
-        <ul className="grid gap-1 text-xs sm:grid-cols-2 list-disc pl-4">
-          <li>Retention target: {MONTHLY_RETENTION_COPIES} verified monthly copies</li>
-          <li>Manual backup required before major changes</li>
-          <li>Previous backups always preserved on failed runs</li>
-          <li>Storage alert threshold: {STORAGE_ALERT_PERCENT}% quota utilization</li>
-          <li>No permanent purge without explicit Admin approval</li>
-          <li>
-            Recovery target: RPO {TARGET_RPO_HOURS}h / RTO {TARGET_RTO_HOURS}h (target pending live
-            Drive roundtrip verification)
-          </li>
+        <ul className="grid list-disc gap-1 pl-4 text-xs sm:grid-cols-2">
+          <li>Disyorkan simpan {MONTHLY_RETENTION_COPIES} salinan bulanan terkini</li>
+          <li>Buat salinan sebelum perubahan besar (contohnya reset data)</li>
+          <li>Salinan lama kekal jika satu larian gagal</li>
+          <li>Amaran apabila storan mencapai {STORAGE_ALERT_PERCENT}%</li>
         </ul>
       </section>
 
@@ -119,7 +110,7 @@ export default async function Backup() {
           className="rounded-xl bg-rose-50 border border-rose-300 p-4 text-sm text-rose-950 space-y-1"
         >
           <p className="font-semibold">
-            Backup run history unavailable — storage alert status cannot be verified
+            Sejarah sandaran tidak dapat dimuatkan — status storan tidak dapat disahkan
           </p>
           <p className="text-xs">
             Gagal memuatkan sejarah larian backup daripada database. Jangan anggap storan di bawah
@@ -132,14 +123,14 @@ export default async function Backup() {
           className="rounded-xl bg-rose-50 border border-rose-300 p-4 text-sm text-rose-950 space-y-1"
         >
           <p className="font-semibold">
-            Storage Alert ({STORAGE_ALERT_PERCENT}%+): Backup quota threshold reached
+            Amaran Storan ({STORAGE_ALERT_PERCENT}%+): kuota sandaran hampir penuh
           </p>
           <p className="text-xs">
-            Latest recorded backup run reported{" "}
-            {latestStoragePercent !== null ? `${latestStoragePercent.toFixed(1)}%` : "≥ 80%"} storage
-            usage ({formatBytes(latestRun?.storage_used_bytes ?? null)} /{" "}
-            {formatBytes(latestRun?.storage_quota_bytes ?? null)}). Review storage capacity before
-            approving any retention purge.
+            Larian sandaran terkini melaporkan{" "}
+            {latestStoragePercent !== null ? `${latestStoragePercent.toFixed(1)}%` : "≥ 80%"} penggunaan
+            storan ({formatBytes(latestRun?.storage_used_bytes ?? null)} /{" "}
+            {formatBytes(latestRun?.storage_quota_bytes ?? null)}). Semak kapasiti storan sebelum
+            memadam sandaran lama.
           </p>
         </section>
       ) : null}
@@ -150,9 +141,9 @@ export default async function Backup() {
 
           <section className="zaimu-card p-5 space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold">Recent Backup Runs (Latest 20)</h2>
+              <h2 className="text-sm font-semibold">Sejarah Sandaran (20 terkini)</h2>
               <span className="text-xs text-slate-600">
-                {runsLoadError ? "Unavailable" : `${runs.length} recorded`}
+                {runsLoadError ? "Tiada data" : `${runs.length} rekod`}
               </span>
             </div>
             {runsLoadError ? (
@@ -161,7 +152,7 @@ export default async function Backup() {
               </p>
             ) : runs.length === 0 ? (
               <p className="text-xs text-slate-600">
-                No backup runs recorded in this sandbox yet.
+                Belum ada sandaran direkodkan.
               </p>
             ) : (
               <div className="space-y-2">
@@ -179,7 +170,7 @@ export default async function Backup() {
                       );
                       usageText = `${st.percent.toFixed(1)}% (${formatBytes(run.storage_used_bytes)} / ${formatBytes(run.storage_quota_bytes)})`;
                     } catch {
-                      usageText = "Invalid quota";
+                      usageText = "Kuota tidak sah";
                     }
                   }
                   return (
@@ -266,7 +257,7 @@ export default async function Backup() {
           </section>
         </>
       ) : (
-        <p className="zaimu-empty">Admin dengan sandbox aktif sahaja.</p>
+        <p className="zaimu-empty">Untuk Admin sahaja.</p>
       )}
     </main>
   );

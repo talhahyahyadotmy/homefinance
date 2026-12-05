@@ -293,22 +293,3 @@ test("SQL migration enforces BR-039 flags, BR-043 append-only RLS, admin-only re
   assert.match(testSql, /insufficient_privilege/);
   assert.match(testSql, /has_function_privilege\('anon'/);
 });
-
-test("opening server actions and page enforce dynamic rendering, admin pre-check, revalidation, and BR-062 policy", () => {
-  const actions = read("app/dashboard/opening/actions.ts");
-  assert.match(actions, /^"use server";/m);
-  assert.match(actions, /export async function toggleCompleteness\(/);
-  assert.match(actions, /export async function registerLegacyArchive\(/);
-  assert.match(actions, /member\.role !== "admin"/);
-  assert.match(actions, /isValidSha256\(/);
-  assert.match(actions, /revalidatePath\(OPENING_PATH\)|revalidatePath\("\/dashboard\/opening"\)/);
-
-  const page = read("app/dashboard/opening/page.tsx");
-  assert.match(page, /export const dynamic = "force-dynamic"/);
-  assert.match(page, /export const revalidate = 0/);
-  assert.match(page, /uatContext\(/);
-  assert.match(page, /uat_opening_readiness_summary/);
-  assert.match(page, /parseOpeningReadiness\(/);
-  assert.match(page, /1 Januari 2027|2027-01-01/);
-  assert.match(page, /BR-062/);
-});

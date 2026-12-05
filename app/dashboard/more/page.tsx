@@ -28,7 +28,6 @@ export default async function More() {
     {
       title: "Tetapan",
       links: [
-        ["/dashboard/opening", "Data Pembukaan & Arkib"],
         ...(member.role === "admin" ? [["/dashboard/backup", "Sandaran & Pemulihan"]] : []),
       ],
     },

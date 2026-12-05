@@ -45,7 +45,7 @@ export default function BackupClient() {
         a.click();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
         setStatus(
-          "Encrypted v2 .zaimu-backup.json disediakan untuk dimuat turun (AES-256-GCM, PBKDF2 600k). Simpan passphrase secara berasingan."
+          "Fail sandaran disediakan untuk dimuat turun. Simpan kata laluan secara berasingan."
         );
       } else {
         const f = file.current?.files?.[0];
@@ -57,13 +57,13 @@ export default function BackupClient() {
         setVerification({ ...integrity, createdAt });
         setStatus(
           integrity.ok
-            ? "Read-only restore dry-run LULUS: dekripsi, semakan jadual, household_id, dan integriti rujukan (FK) berjaya. Tiada rekod database diubah."
-            : "Read-only restore dry-run GAGAL: fail berjaya didekripsi tetapi semakan integriti menemui ralat. Tiada rekod database diubah."
+            ? "Semakan LULUS: fail sah dan lengkap. Tiada data diubah."
+            : "Semakan GAGAL: fail dibuka tetapi ada ralat integriti. Tiada data diubah."
         );
       }
     } catch {
       setStatus(
-        "Operasi gagal. Semak passphrase (16–256 aksara), format fail, akses Admin dan sambungan."
+        "Operasi gagal. Semak kata laluan (16–256 aksara), format fail, akses Admin dan sambungan."
       );
     } finally {
       setBusy(false);
@@ -77,7 +77,7 @@ export default function BackupClient() {
     <section className="zaimu-card p-5 space-y-5">
       <div className="space-y-2">
         <label className="block text-sm font-semibold">
-          Passphrase backup (16–256 aksara)
+          Kata laluan sandaran (16–256 aksara)
           <input
             type="password"
             autoComplete="new-password"
@@ -88,8 +88,7 @@ export default function BackupClient() {
           />
         </label>
         <p className="text-xs text-slate-600">
-          Passphrase hanya digunakan secara lokal pada pelayar ini (PBKDF2-SHA256 600,000 lelaran +
-          AES-256-GCM) dan tidak pernah dihantar ke server.
+          Kata laluan hanya digunakan pada pelayar ini dan tidak dihantar ke pelayan. Simpan di tempat selamat; tanpanya fail tidak boleh dibuka.
         </p>
         <button
           type="button"
@@ -97,7 +96,7 @@ export default function BackupClient() {
           onClick={() => run("export")}
           className="zaimu-action disabled:opacity-50"
         >
-          Download encrypted v2 backup (.zaimu-backup.json)
+          Muat turun sandaran
         </button>
       </div>
 
@@ -106,15 +105,14 @@ export default function BackupClient() {
       <div className="space-y-3">
         <div>
           <h2 className="text-sm font-semibold">
-            Verify encrypted backup file (read-only restore dry-run)
+            Semak fail sandaran
           </h2>
           <p className="text-xs text-slate-600">
-            Dekripsi secara lokal dalam pelayar dan semak struktur v1/v2, jumlah baris, konsistensi{" "}
-            <code>household_id</code>, serta integriti rujukan (FK) tanpa mengubah database.
+            Fail dibuka pada pelayar anda untuk memastikan ia sah dan lengkap. Tiada data dalam aplikasi diubah.
           </p>
         </div>
         <label className="block text-sm">
-          Pilih fail encrypted (.zaimu-backup.json / .json)
+          Pilih fail sandaran (.zaimu-backup.json)
           <input
             ref={file}
             type="file"
@@ -128,12 +126,12 @@ export default function BackupClient() {
           onClick={() => run("verify")}
           className="zaimu-secondary disabled:opacity-50"
         >
-          Verify encrypted backup (dry-run)
+          Semak fail sandaran
         </button>
       </div>
 
       <p role="status" className="text-sm font-medium">
-        {busy ? "Processing locally…" : status}
+        {busy ? "Sedang diproses…" : status}
       </p>
 
       {verification ? (
@@ -146,14 +144,14 @@ export default function BackupClient() {
                   : "font-semibold text-rose-700"
               }
             >
-              Integrity &amp; FK check: {verification.ok ? "PASS" : "FAIL"} (read-only)
+              Semakan integriti: {verification.ok ? "LULUS" : "GAGAL"}
             </span>
             <span className="text-slate-600">
-              Format: {verification.format ?? "unknown"} · Total rows: {verification.totalRows}
+              Format: {verification.format ?? "tidak diketahui"} · Jumlah baris: {verification.totalRows}
             </span>
           </div>
           {verification.createdAt ? (
-            <p className="text-slate-600">Snapshot created_at: {verification.createdAt}</p>
+            <p className="text-slate-600">Dicipta pada: {verification.createdAt}</p>
           ) : null}
           {verification.errors.length > 0 ? (
             <ul className="list-disc pl-4 space-y-1 text-rose-700">

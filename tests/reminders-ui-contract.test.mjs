@@ -165,7 +165,7 @@ test("more/page.tsx exposes Reminders and Opening to both members while keeping 
   const src = read("app/dashboard/more/page.tsx");
 
   assert.match(src, /"\/dashboard\/reminders"/);
-  assert.match(src, /"\/dashboard\/opening"/);
+  assert.doesNotMatch(src, /"\/dashboard\/opening"/);
   assert.match(src, /member\.role\s*===\s*"admin"\s*\?\s*\[\["\/dashboard\/backup"/);
 });
 
@@ -174,7 +174,7 @@ test("app-shell.tsx includes Backup, Reminders, and Opening breadcrumbs while pr
 
   assert.match(src, /\["\/dashboard\/backup",\s*"Sandaran & Pemulihan"\]/);
   assert.match(src, /\["\/dashboard\/reminders",\s*"Peringatan Harian"\]/);
-  assert.match(src, /\["\/dashboard\/opening",\s*"Data & Arkib"\]/);
+  assert.doesNotMatch(src, /\/dashboard\/opening/);
 
   // 5 mobile tabs intact (Utama, Bil, + Rekod, Kalendar, Lagi)
   assert.match(src, /const mobileTabs\s*=\s*\[/);

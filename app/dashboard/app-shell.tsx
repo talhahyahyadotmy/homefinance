@@ -29,7 +29,6 @@ const groups = [
   {
     label: "Tetapan",
     items: [
-      { href: "/dashboard/opening", label: "Data & Arkib", mobileLabel: "Arkib", icon: "M21 8v13H3V8 M1 3h22v5H1z M10 12h4" },
       { href: "/dashboard/more", label: "Lain-lain", mobileLabel: "Lagi", icon: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z" },
     ],
   },
@@ -131,7 +130,6 @@ export default function DashboardLayout({
   const extraLabels: [string, string][] = [
     ["/dashboard/backup", "Sandaran & Pemulihan"],
     ["/dashboard/reminders", "Peringatan Harian"],
-    ["/dashboard/opening", "Data & Arkib"],
     ["/dashboard/notifications", "Notifikasi"],
     ["/dashboard/household", "Keluarga & Jemputan"],
     ["/dashboard/uat", "Bil & Komitmen"],
