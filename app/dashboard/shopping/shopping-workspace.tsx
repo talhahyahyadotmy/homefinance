@@ -124,8 +124,9 @@ function ChecklistRow({
       unit: item.unit,
       lineTotalSen: effectiveSen,
       history,
+      excludeItemId: item.id,
     });
-  }, [item.name, item.quantity, item.unit, effectiveSen, history]);
+  }, [item.id, item.name, item.quantity, item.unit, effectiveSen, history]);
 
   const primaryCmp = insight?.comparisons[0] ?? null;
 
@@ -461,6 +462,7 @@ export function ShoppingWorkspace({
         unit: it.unit,
         lineTotalSen: lineSen,
         history: historyRefs,
+        excludeItemId: it.id,
       });
       const firstCmp = ins?.comparisons[0];
       if (!firstCmp) continue;

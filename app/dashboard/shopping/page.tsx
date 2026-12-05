@@ -48,6 +48,7 @@ export default async function Shopping({
   const failed = lists?.error || prices?.error || (lists && lists.count !== lists.data?.length);
 
   const historyRefs: PriceHistoryRef[] = (prices?.data ?? []).map((p) => ({
+    item_id: p.id ? String(p.id) : undefined,
     name: String(p.name ?? ""),
     merchant: String(p.merchant ?? ""),
     occurred_on: String(p.occurred_on ?? ""),

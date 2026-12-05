@@ -121,6 +121,8 @@ export const MALAYSIA_CATALOG: readonly CatalogItem[] = [
 ];
 
 export type PriceHistoryRef = {
+  /** Source shopping item id; lets a purchased item skip comparing against its own history row. */
+  item_id?: string;
   name: string;
   merchant: string;
   occurred_on: string;
@@ -155,8 +157,8 @@ export function parseMyrDraftToSen(raw: string): number | null {
 
 /**
  * Live as-you-type price comparison against:
- * 1) Built-in Malaysian market reference catalog (Lotus's / Mydin / Watsons)
- * 2) Family's own latest recorded price history ([merchant])
+ * 1) Family's own latest recorded price history ([merchant]) - primary when available
+ * 2) Built-in Malaysian market reference catalog (Lotus's / Mydin / Watsons) - fallback
  */
 export function computeLivePriceInsights(opts: {
   itemName: string;
@@ -164,12 +166,17 @@ export function computeLivePriceInsights(opts: {
   unit: string;
   lineTotalSen: number;
   history: readonly PriceHistoryRef[];
+  /** Exclude this item's own history row (already-purchased items). */
+  excludeItemId?: string;
 }): {
   unitPriceSen: number;
   normalizedUnit: "kg" | "l" | "unit";
   comparisons: PriceComparisonLine[];
 } | null {
-  const { itemName, quantity, unit, lineTotalSen, history } = opts;
+  const { itemName, quantity, unit, lineTotalSen, excludeItemId } = opts;
+  const history = excludeItemId
+    ? opts.history.filter((h) => h.item_id !== excludeItemId)
+    : opts.history;
   if (!Number.isFinite(quantity) || quantity <= 0 || lineTotalSen <= 0) return null;
   const norm = normalizeToBase(quantity, unit);
   if (norm.qty <= 0) return null;
@@ -194,20 +201,7 @@ export function computeLivePriceInsights(opts: {
     };
   }
 
-  // 1) Curated Malaysian reference catalog match (exact or substring)
-  const catMatch =
-    MALAYSIA_CATALOG.find(
-      (c) =>
-        c.normalizedUnit === norm.base &&
-        (c.name.toLowerCase() === needle ||
-          needle.includes(c.name.toLowerCase()) ||
-          c.name.toLowerCase().includes(needle)),
-    ) ?? null;
-  if (catMatch && needle.length >= 3) {
-    comparisons.push(buildLine(catMatch.refUnitSen, `Rujukan ${catMatch.source}`));
-  }
-
-  // 2) Family's own latest price history match
+  // 1) Family's own latest price history match (takes priority: comparisons[0] is the primary reference)
   const histMatch =
     history.find(
       (h) =>
@@ -218,6 +212,19 @@ export function computeLivePriceInsights(opts: {
     ) ?? null;
   if (histMatch && needle.length >= 3 && histMatch.unit_price_sen > 0) {
     comparisons.push(buildLine(histMatch.unit_price_sen, histMatch.merchant || "Belian lepas"));
+  }
+
+  // 2) Curated Malaysian reference catalog match (exact or substring)
+  const catMatch =
+    MALAYSIA_CATALOG.find(
+      (c) =>
+        c.normalizedUnit === norm.base &&
+        (c.name.toLowerCase() === needle ||
+          needle.includes(c.name.toLowerCase()) ||
+          c.name.toLowerCase().includes(needle)),
+    ) ?? null;
+  if (catMatch && needle.length >= 3) {
+    comparisons.push(buildLine(catMatch.refUnitSen, `Rujukan ${catMatch.source}`));
   }
 
   return { unitPriceSen, normalizedUnit: norm.base, comparisons };
