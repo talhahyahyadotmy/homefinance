@@ -16,6 +16,26 @@ function money(v: number | null): string {
   return new Intl.NumberFormat("ms-MY", { style: "currency", currency: "MYR" }).format(v / 100);
 }
 
+const UTCDAY_LABELS = ["Aha", "Isn", "Sel", "Rab", "Kha", "Jum", "Sab"];
+
+function buildWeekStrip(asOf: string) {
+  const base = new Date(`${asOf}T00:00:00Z`);
+  if (Number.isNaN(base.getTime())) return [];
+  const items: Array<{ iso: string; dayNum: number; wk: string; isToday: boolean }> = [];
+  for (let i = 0; i < 7; i += 1) {
+    const cur = new Date(base.getTime());
+    cur.setUTCDate(base.getUTCDate() + i);
+    const iso = cur.toISOString().slice(0, 10);
+    items.push({
+      iso,
+      dayNum: cur.getUTCDate(),
+      wk: UTCDAY_LABELS[cur.getUTCDay()] ?? "",
+      isToday: i === 0,
+    });
+  }
+  return items;
+}
+
 function eventVisual(row: CalendarRow) {
   if (row.date_status === "past_date" || row.date_status === "unpaid_invoice") {
     return {
@@ -23,8 +43,13 @@ function eventVisual(row: CalendarRow) {
       dot: "bg-rose-500",
       badgeBg: "bg-rose-50 text-rose-700",
       tag: row.event_type === "bill" ? "Bil tertunggak" : "Perlu tindakan",
-      actionLabel: row.event_type === "bill" ? "Bayar bil →" : "Semak →",
-      actionHref: row.event_type === "bill" ? "/dashboard/uat" : "/dashboard/assets",
+      actionLabel: row.event_type === "bill" ? "Bayar bil ›" : "Semak ›",
+      actionHref:
+        row.event_type === "bill"
+          ? row.date_status === "past_date"
+            ? "/dashboard/bills?tab=overdue"
+            : "/dashboard/bills"
+          : "/dashboard/assets",
     };
   }
   if (row.event_type === "shopping") {
@@ -33,7 +58,7 @@ function eventVisual(row: CalendarRow) {
       dot: "bg-emerald-500",
       badgeBg: "bg-emerald-50 text-emerald-700",
       tag: "Senarai belian",
-      actionLabel: "Buka belian →",
+      actionLabel: "Buka belian ›",
       actionHref: "/dashboard/shopping",
     };
   }
@@ -43,7 +68,7 @@ function eventVisual(row: CalendarRow) {
       dot: "bg-amber-500",
       badgeBg: "bg-amber-50 text-amber-800",
       tag: row.date_status === "noncash_reminder" ? "Peringatan" : "Servis aset",
-      actionLabel: "Lihat aset →",
+      actionLabel: "Lihat aset ›",
       actionHref: "/dashboard/assets",
     };
   }
@@ -53,7 +78,7 @@ function eventVisual(row: CalendarRow) {
       dot: "bg-sky-500",
       badgeBg: "bg-sky-50 text-sky-700",
       tag: "Unjuran bil",
-      actionLabel: "Lihat komitmen →",
+      actionLabel: "Lihat komitmen ›",
       actionHref: "/dashboard/reminders",
     };
   }
@@ -62,8 +87,8 @@ function eventVisual(row: CalendarRow) {
     dot: "bg-blue-600",
     badgeBg: "bg-blue-50 text-blue-700",
     tag: "Bil bulan ini",
-    actionLabel: "Bayar bil →",
-    actionHref: "/dashboard/uat",
+    actionLabel: "Bayar bil ›",
+    actionHref: "/dashboard/bills",
   };
 }
 
@@ -93,6 +118,7 @@ export function CalendarBoard({
   const [viewYear, setViewYear] = useState(initY || 2026);
   const [viewMonth, setViewMonth] = useState((initM || 12) - 1);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const [mobileMode, setMobileMode] = useState<"week" | "month">("week");
 
   const byDate = useMemo(() => {
     const map = new Map<string, CalendarRow[]>();
@@ -105,6 +131,7 @@ export function CalendarBoard({
   }, [rows]);
 
   const cells = useMemo(() => buildMonthGrid(viewYear, viewMonth), [viewYear, viewMonth]);
+  const weekDays = useMemo(() => buildWeekStrip(asOf), [asOf]);
 
   const visibleRows = useMemo(() => {
     if (!selectedDate) return rows;
@@ -118,9 +145,269 @@ export function CalendarBoard({
   }
 
   return (
-    <div className="grid gap-4 xl:grid-cols-12">
-      {/* Left: Modern SaaS Ops Monthly Calendar Grid */}
-      <section className="zaimu-card p-4 sm:p-5 xl:col-span-7">
+    <>
+      {/* MOBILE CALENDAR VIEW (1:1 V2.5 Preview: Minggu/Bulan + Week Strip + Visible Agenda) */}
+      <div className="space-y-3.5 sm:hidden">
+        <div className="flex items-center justify-between gap-2">
+          <div className="inline-flex rounded-xl border border-slate-200 bg-white p-0.5 text-[11px] font-semibold">
+            <button
+              type="button"
+              onClick={() => setMobileMode("week")}
+              className={`rounded-lg px-2.5 py-1 transition ${
+                mobileMode === "week"
+                  ? "bg-blue-50 font-bold text-blue-700"
+                  : "text-slate-600"
+              }`}
+            >
+              Minggu
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobileMode("month")}
+              className={`rounded-lg px-2.5 py-1 transition ${
+                mobileMode === "month"
+                  ? "bg-blue-50 font-bold text-blue-700"
+                  : "text-slate-600"
+              }`}
+            >
+              Bulan
+            </button>
+          </div>
+
+          <div className="flex items-center gap-2 text-xs">
+            <span className="font-bold text-slate-900">
+              {MONTHS_MY[viewMonth]} {viewYear}
+            </span>
+            {selectedDate && (
+              <button
+                type="button"
+                onClick={() => setSelectedDate(null)}
+                className="font-semibold text-blue-700"
+              >
+                Semua
+              </button>
+            )}
+          </div>
+        </div>
+
+        {mobileMode === "week" ? (
+          <section
+            aria-label="Jalur minggu kalendar"
+            className="rounded-2xl border border-slate-200 bg-white p-3 space-y-2 shadow-xs"
+          >
+            <div className="flex items-center justify-between text-xs">
+              <span className="text-[11px] font-semibold text-slate-500">
+                7 hari bermula hari ini
+              </span>
+              {selectedDate && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedDate(null)}
+                  className="text-[11px] font-semibold text-blue-700"
+                >
+                  Tunjuk semua hari
+                </button>
+              )}
+            </div>
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+              {weekDays.map((it) => {
+                const cnt = (byDate.get(it.iso) ?? []).length;
+                const active = selectedDate === it.iso;
+                return (
+                  <button
+                    key={it.iso}
+                    type="button"
+                    onClick={() => setSelectedDate(active ? null : it.iso)}
+                    className={`flex min-w-[46px] flex-1 flex-col items-center gap-1 rounded-xl border py-2 text-center transition ${
+                      active
+                        ? "border-[#1e3a5f] bg-[#1e3a5f] text-white"
+                        : it.isToday
+                          ? "border-blue-300 bg-blue-50/50 text-slate-900"
+                          : "border-slate-100 bg-slate-50/70 text-slate-700"
+                    }`}
+                  >
+                    <span
+                      className={`text-[10px] font-semibold ${
+                        active ? "text-blue-200" : "text-slate-400"
+                      }`}
+                    >
+                      {it.wk}
+                    </span>
+                    <span className="text-xs font-extrabold">{it.dayNum}</span>
+                    <span
+                      className={`inline-flex h-4 min-w-[16px] items-center justify-center rounded-full px-1 text-[9px] font-bold ${
+                        cnt > 0
+                          ? active
+                            ? "bg-white/20 text-white"
+                            : "bg-blue-100 text-blue-800"
+                          : "opacity-0"
+                      }`}
+                    >
+                      {cnt || "0"}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        ) : (
+          <section
+            aria-label="Grid mini bulan"
+            className="rounded-2xl border border-slate-200 bg-white p-3 space-y-2 shadow-xs"
+          >
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => shiftMonth(-1)}
+                  aria-label="Bulan sebelumnya"
+                  className="rounded-lg border border-slate-200 px-2 py-1 text-slate-600"
+                >
+                  ‹
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setViewYear(initY || 2026);
+                    setViewMonth((initM || 12) - 1);
+                    setSelectedDate(null);
+                  }}
+                  className="rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-semibold text-slate-700"
+                >
+                  Hari ini
+                </button>
+                <button
+                  type="button"
+                  onClick={() => shiftMonth(1)}
+                  aria-label="Bulan seterusnya"
+                  className="rounded-lg border border-slate-200 px-2 py-1 text-slate-600"
+                >
+                  ›
+                </button>
+              </div>
+              {selectedDate && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedDate(null)}
+                  className="text-[11px] font-semibold text-blue-700"
+                >
+                  Semua hari
+                </button>
+              )}
+            </div>
+            <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-bold uppercase text-slate-400">
+              {WEEKDAYS.map((w) => (
+                <div key={w}>{w}</div>
+              ))}
+            </div>
+            <div className="grid grid-cols-7 gap-1">
+              {cells.map((cell, idx) => {
+                if (!cell.iso || cell.day === null) {
+                  return <div key={`m-empty-${idx}`} className="h-9 rounded-lg bg-slate-50/40" />;
+                }
+                const cnt = (byDate.get(cell.iso) ?? []).length;
+                const active = selectedDate === cell.iso;
+                const isToday = cell.iso === asOf;
+                return (
+                  <button
+                    key={cell.iso}
+                    type="button"
+                    onClick={() => setSelectedDate(active ? null : cell.iso)}
+                    className={`relative flex h-9 flex-col items-center justify-center rounded-lg border text-[11px] font-bold transition ${
+                      active
+                        ? "border-[#1e3a5f] bg-[#1e3a5f] text-white"
+                        : cnt > 0
+                          ? "border-blue-200 bg-blue-50/60 text-blue-900"
+                          : isToday
+                            ? "border-blue-300 text-blue-700"
+                            : "border-slate-100 text-slate-600"
+                    }`}
+                  >
+                    <span>{cell.day}</span>
+                    {cnt > 0 && (
+                      <span
+                        className={`text-[8px] font-extrabold leading-none ${
+                          active ? "text-blue-200" : "text-blue-700"
+                        }`}
+                      >
+                        {cnt}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
+        {/* Mobile Agenda & Tindakan (Immediately Visible Above The Fold) */}
+        <section aria-label="Agenda dan tindakan mudah alih" className="space-y-2">
+          <div className="flex items-center justify-between px-0.5">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+              {selectedDate ? `Agenda ${selectedDate}` : "Agenda & Tindakan"}
+            </h2>
+            <span className="text-[11px] font-semibold text-slate-500">
+              {visibleRows.length} perkara
+            </span>
+          </div>
+
+          {visibleRows.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-4 text-center text-xs text-slate-500">
+              Tiada acara pada tarikh ini.
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {visibleRows.map((row) => {
+                const vis = eventVisual(row);
+                const [, mStr, dStr] = row.due_on.split("-");
+                const monthShort = SHORT_MONTHS[Math.max(0, Number(mStr) - 1)] ?? mStr;
+                return (
+                  <div
+                    key={row.event_id}
+                    className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-xs"
+                  >
+                    <div
+                      className={`flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-xl text-center ${vis.badgeBg}`}
+                    >
+                      <span className="text-[9px] font-bold uppercase">{monthShort}</span>
+                      <span className="text-sm font-extrabold leading-tight">{dStr}</span>
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-1">
+                        <span
+                          className={`rounded-full border px-2 py-0.5 text-[9px] font-bold ${vis.pill}`}
+                        >
+                          {vis.tag}
+                        </span>
+                        <span className="zaimu-money text-xs font-extrabold text-slate-900">
+                          {row.date_status === "noncash_reminder"
+                            ? "Peringatan"
+                            : money(row.amount)}
+                        </span>
+                      </div>
+                      <p className="mt-1 truncate text-xs font-bold text-slate-900">
+                        {row.title}
+                      </p>
+                      <Link
+                        href={vis.actionHref}
+                        prefetch={false}
+                        className="mt-1 inline-block text-[11px] font-bold text-blue-700 hover:underline"
+                      >
+                        {vis.actionLabel}
+                      </Link>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      </div>
+
+      {/* DESKTOP & TABLET CALENDAR GRID + AGENDA */}
+      <div className="hidden sm:grid gap-4 xl:grid-cols-12">
+        {/* Left: Modern SaaS Ops Monthly Calendar Grid */}
+        <section className="zaimu-card p-4 sm:p-5 xl:col-span-7">
         <div className="flex flex-wrap items-center justify-between gap-2 pb-3.5 border-b border-slate-100">
           <div>
             <h2 className="text-base font-bold tracking-tight text-slate-900">
@@ -330,5 +617,6 @@ export function CalendarBoard({
         </div>
       </section>
     </div>
+    </>
   );
 }

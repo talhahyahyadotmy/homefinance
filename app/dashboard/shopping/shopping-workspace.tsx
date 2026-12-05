@@ -294,6 +294,9 @@ export function ShoppingWorkspace({
 
   const activeList = lists.find((l) => l.id === selectedListId) ?? lists[0] ?? null;
 
+  const quickInputRef = useRef<HTMLInputElement>(null);
+  const [mobileSubTab, setMobileSubTab] = useState<"checklist" | "history">("checklist");
+
   // Quick Add Bar state
   const [quickItemId, setQuickItemId] = useState(() => newUuid());
   const [quickName, setQuickName] = useState("");
@@ -302,6 +305,29 @@ export function ShoppingWorkspace({
   const [quickUnit, setQuickUnit] = useState("unit");
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [showCheckout, setShowCheckout] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const focusQuickAdd = () => {
+      setMobileSubTab("checklist");
+      setTimeout(() => {
+        quickInputRef.current?.focus();
+        quickInputRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      }, 60);
+    };
+    if (window.location.hash === "#tambah") {
+      focusQuickAdd();
+    }
+    const onHash = () => {
+      if (window.location.hash === "#tambah") focusQuickAdd();
+    };
+    window.addEventListener("zaimu:focus-shop-add", focusQuickAdd);
+    window.addEventListener("hashchange", onHash);
+    return () => {
+      window.removeEventListener("zaimu:focus-shop-add", focusQuickAdd);
+      window.removeEventListener("hashchange", onHash);
+    };
+  }, []);
 
   const [addState, addFormAction, isAddPending] = useActionState<ActionState | null, FormData>(
     shoppingActionState,
@@ -445,9 +471,43 @@ export function ShoppingWorkspace({
   const parsedQuickQty = Number(quickQty);
 
   return (
-    <div className="space-y-5">
-      {/* 3 Shopping Summary KPIs */}
-      <section className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+    <div className="space-y-4 sm:space-y-5">
+      {/* Mobile Compact 2-Col Shopping KPIs */}
+      <section className="grid grid-cols-2 gap-2.5 sm:hidden" aria-label="Ringkasan belian mudah alih">
+        <div className="zaimu-card p-3.5">
+          <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+            Anggaran Aktif
+          </p>
+          <p className="zaimu-money mt-1 text-lg font-extrabold text-slate-900">
+            {money(totalEstSen)}
+          </p>
+        </div>
+        <div className="zaimu-card p-3.5">
+          <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+            Status Belian
+          </p>
+          <p className="zaimu-money mt-1 text-lg font-extrabold text-slate-900">
+            {doneCnt}/{listItems.length} item
+          </p>
+          <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+            <div
+              className="h-full rounded-full bg-blue-600 transition-all duration-300"
+              style={{ width: `${pctDone}%` }}
+            />
+          </div>
+        </div>
+        {totalSaveSen !== 0 && (
+          <div className="col-span-2 flex items-center justify-between gap-2 rounded-2xl border border-emerald-200/80 bg-emerald-50/60 px-3.5 py-2.5 text-xs">
+            <span className="font-semibold text-emerald-900">Penjimatan vs Rujukan MY</span>
+            <span className="zaimu-money font-extrabold text-emerald-700">
+              {totalSaveSen > 0 ? `Jimat ${money(totalSaveSen)}` : `+${money(Math.abs(totalSaveSen))}`}
+            </span>
+          </div>
+        )}
+      </section>
+
+      {/* Desktop 3 Shopping Summary KPIs */}
+      <section className="hidden sm:grid sm:grid-cols-3 gap-3">
         <div className="zaimu-card flex items-center justify-between gap-3 p-4">
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
@@ -530,8 +590,12 @@ export function ShoppingWorkspace({
         </div>
       ) : (
         <>
-          {/* List Switcher Pills */}
-          <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Pilih senarai belian">
+          {/* List Switcher Pills (Single-row horizontal scroll on mobile) */}
+          <div
+            className="flex flex-nowrap items-center gap-2 overflow-x-auto no-scrollbar pb-0.5 [&_button]:shrink-0 sm:flex-wrap"
+            role="tablist"
+            aria-label="Pilih senarai belian"
+          >
             {lists.map((l) => {
               const selected = l.id === activeList.id;
               return (
@@ -562,9 +626,47 @@ export function ShoppingWorkspace({
             })}
           </div>
 
+          {/* Mobile Segmented Sub-Tab: Senarai Semak | Sejarah Harga */}
+          <div
+            className="grid grid-cols-2 gap-1 rounded-xl border border-slate-200 bg-white p-1 text-xs font-semibold lg:hidden"
+            role="tablist"
+            aria-label="Paparan rancangan mudah alih"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mobileSubTab === "checklist"}
+              onClick={() => setMobileSubTab("checklist")}
+              className={`rounded-lg py-1.5 text-center transition ${
+                mobileSubTab === "checklist"
+                  ? "bg-[#1e3a5f] text-white shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              Senarai Semak ({listItems.length})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mobileSubTab === "history"}
+              onClick={() => setMobileSubTab("history")}
+              className={`rounded-lg py-1.5 text-center transition ${
+                mobileSubTab === "history"
+                  ? "bg-[#1e3a5f] text-white shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              Sejarah Harga ({bestFamilyPrices.length + fallbackCatalogRefs.length})
+            </button>
+          </div>
+
           {/* 12-Col Split: Checklist (8) + Price History (4) */}
           <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-            <div className="zaimu-card space-y-4 p-4 sm:p-5 lg:col-span-8">
+            <div
+              className={`zaimu-card space-y-4 p-4 sm:p-5 lg:col-span-8 ${
+                mobileSubTab === "checklist" ? "block" : "hidden lg:block"
+              }`}
+            >
               {/* Active List Meta Bar */}
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
                 <div className="min-w-0">
@@ -612,6 +714,7 @@ export function ShoppingWorkspace({
 
                     <div className="relative sm:col-span-5">
                       <input
+                        ref={quickInputRef}
                         name="name"
                         value={quickName}
                         autoComplete="off"
@@ -791,7 +894,11 @@ export function ShoppingWorkspace({
             </div>
 
             {/* Right 4-Col Sticky Side Panel: Sejarah Harga Keluarga */}
-            <aside className="zaimu-card h-fit space-y-3 p-4 sm:p-5 lg:col-span-4 lg:sticky lg:top-20">
+            <aside
+              className={`zaimu-card h-fit space-y-3 p-4 sm:p-5 lg:col-span-4 lg:sticky lg:top-20 ${
+                mobileSubTab === "history" ? "block" : "hidden lg:block"
+              }`}
+            >
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-sm font-bold text-slate-900">Sejarah Harga Keluarga</h2>
                 <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700">

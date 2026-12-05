@@ -103,11 +103,15 @@ export function DebtCardActions({
           </span>
         )}
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div
+          className={`grid w-full gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:gap-1.5 ${
+            remainingSen !== null && remainingSen > 0 ? "grid-cols-2" : "grid-cols-1"
+          }`}
+        >
           <button
             type="button"
             onClick={() => setPanel((p) => (p === "reconcile" ? "none" : "reconcile"))}
-            className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition ${
+            className={`w-full rounded-lg border px-2.5 py-2 sm:py-1.5 sm:w-auto text-center text-xs font-semibold transition ${
               panel === "reconcile"
                 ? "border-blue-300 bg-blue-50 text-blue-800"
                 : "border-slate-200 bg-white text-slate-700 hover:border-blue-300 hover:bg-blue-50/60 hover:text-blue-800"
@@ -120,7 +124,7 @@ export function DebtCardActions({
             <button
               type="button"
               onClick={() => setPanel((p) => (p === "pay" ? "none" : "pay"))}
-              className="rounded-lg bg-[#1e3a5f] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-blue-600"
+              className="w-full rounded-lg bg-[#1e3a5f] px-3 py-2 sm:py-1.5 sm:w-auto text-center text-xs font-semibold text-white transition hover:bg-blue-600"
             >
               {direction === "payable" ? "Bayar Ansuran" : "Rekod Kutipan"}
             </button>

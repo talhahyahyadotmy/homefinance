@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { Suspense, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
 import { FormValidationGuard } from "./form-guard";
 import { NotificationLiveWatcher } from "./notification-live";
 import { ActionToastWatcher } from "./action-toast";
@@ -30,7 +30,7 @@ const groups = [
     label: "Tetapan",
     items: [
       { href: "/dashboard/opening", label: "Data & Arkib", mobileLabel: "Arkib", icon: "M21 8v13H3V8 M1 3h22v5H1z M10 12h4" },
-      { href: "/dashboard/more", label: "Lain-lain", mobileLabel: "Lagi", icon: "M5 12h.01 M12 12h.01 M19 12h.01" },
+      { href: "/dashboard/more", label: "Lain-lain", mobileLabel: "Lagi", icon: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z" },
     ],
   },
 ];
@@ -41,12 +41,12 @@ const mobileTabs = [
   { href: "/dashboard/bills", label: "Bil", icon: "M5 3h14v18l-3-2-4 2-4-2-3 2z M8 8h8 M8 12h8", primary: false },
   { href: "/dashboard/transactions#rekod", label: "Rekod", icon: "M12 5v14 M5 12h14", primary: true },
   { href: "/dashboard/calendar", label: "Kalendar", icon: "M3 5h18v16H3z M7 3v4 M17 3v4 M3 10h18", primary: false },
-  { href: "/dashboard/more", label: "Lagi", icon: "M5 12h.01 M12 12h.01 M19 12h.01", primary: false },
+  { href: "/dashboard/more", label: "Lagi", icon: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z", primary: false },
 ] as const;
 
 type NavItem = (typeof items)[number];
 
-function Glyph({ path, size = 19 }: { path: string; size?: number }) {
+function Glyph({ path, size = 19, strokeWidth = 1.9 }: { path: string; size?: number; strokeWidth?: number }) {
   return (
     <svg
       viewBox="0 0 24 24"
@@ -54,7 +54,7 @@ function Glyph({ path, size = 19 }: { path: string; size?: number }) {
       height={size}
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.8"
+      strokeWidth={strokeWidth}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
@@ -97,7 +97,22 @@ export default function DashboardLayout({
   unreadCount?: number;
 }) {
   const pathname = usePathname();
+  const router = useRouter();
   const [liveUnread, setLiveUnread] = useState(unreadCount);
+  const [chooserOpen, setChooserOpen] = useState(false);
+
+  useEffect(() => {
+    setChooserOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!chooserOpen) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") setChooserOpen(false);
+    }
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [chooserOpen]);
 
   const active = (href: string) => {
     const clean = href.split("#")[0];
@@ -126,9 +141,25 @@ export default function DashboardLayout({
   const pageLabel = current?.label ?? extra?.[1] ?? "Utama";
   const moreActive =
     pathname !== "/dashboard" &&
-    !mobileTabs.some((t) => !t.primary && t.href !== "/dashboard/more" && active(t.href)) &&
-    !active("/dashboard/transactions");
+    !mobileTabs.some((t) => !t.primary && t.href !== "/dashboard/more" && active(t.href));
   const badgeText = liveUnread > 9 ? "9+" : String(liveUnread);
+
+  function handleChooseAction(dest: "tx" | "shopping") {
+    setChooserOpen(false);
+    if (dest === "tx") {
+      if (pathname === "/dashboard/transactions") {
+        window.dispatchEvent(new CustomEvent("zaimu:open-tx-record"));
+      } else {
+        router.push("/dashboard/transactions#rekod");
+      }
+    } else {
+      if (pathname === "/dashboard/shopping") {
+        window.dispatchEvent(new CustomEvent("zaimu:focus-shop-add"));
+      } else {
+        router.push("/dashboard/shopping#tambah");
+      }
+    }
+  }
 
   return (
     <div className="zaimu-shell">
@@ -283,37 +314,134 @@ export default function DashboardLayout({
         </div>
       </div>
 
-      {/* Mobile-first 5-tab bottom navigation with highlighted center + Rekod button */}
+      {/* Mobile + Rekod Chooser Bottom Sheet */}
+      {chooserOpen && (
+        <div
+          className="fixed inset-0 z-50 lg:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="zaimu-chooser-title"
+        >
+          <button
+            type="button"
+            aria-label="Tutup pilihan"
+            onClick={() => setChooserOpen(false)}
+            className="absolute inset-0 bg-slate-900/45 backdrop-blur-[1px]"
+          />
+          <div className="absolute inset-x-0 bottom-0 rounded-t-3xl border-t border-slate-200 bg-white px-4 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] pt-3 shadow-2xl">
+            <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-slate-300" />
+            <div className="space-y-3">
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-wider text-blue-700">
+                  Tindakan Pantas
+                </p>
+                <h2 id="zaimu-chooser-title" className="text-sm font-extrabold text-slate-900">
+                  Apa yang ingin anda rekod?
+                </h2>
+                <p className="text-[11px] text-slate-500">
+                  Pilih aliran sebelum terus dibawa ke borang berkaitan.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => handleChooseAction("tx")}
+                  className="flex items-center gap-3 rounded-2xl border border-blue-200 bg-gradient-to-r from-[#f0f6ff] to-white p-3.5 text-left transition hover:border-blue-400"
+                >
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#1e3a5f] text-white">
+                    <Glyph path="M12 1v22M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" size={18} strokeWidth={2} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-xs font-extrabold text-slate-900">
+                      Rekod Perbelanjaan
+                    </span>
+                    <span className="block text-[11px] text-slate-500">
+                      Duit sudah dibayar, bil atau pendapatan harian
+                    </span>
+                  </span>
+                  <span aria-hidden="true" className="text-base font-bold text-blue-700">
+                    ›
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleChooseAction("shopping")}
+                  className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3.5 text-left transition hover:border-blue-300 hover:bg-slate-50"
+                >
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700">
+                    <Glyph path="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z M3 6h18" size={18} strokeWidth={2} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-xs font-extrabold text-slate-900">
+                      Rancangan Perbelanjaan
+                    </span>
+                    <span className="block text-[11px] text-slate-500">
+                      Tambah barang &amp; semak harga rujukan di kedai
+                    </span>
+                  </span>
+                  <span aria-hidden="true" className="text-base font-bold text-slate-400">
+                    ›
+                  </span>
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setChooserOpen(false)}
+                className="w-full rounded-xl border border-slate-200 py-2.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+              >
+                Batal
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Icon-Only 5-Tab Mobile Bottom Navigation (Dashboard | Bil | (+) | Kalendar | Lagi) */}
       <nav aria-label="Mobile navigation" className="zaimu-bottom-nav">
         {mobileTabs.map((tab) => {
           const isSelected = active(tab.href);
           const isMore = tab.href === "/dashboard/more";
+          const lit = isSelected || (isMore && moreActive);
+
           if (tab.primary) {
             return (
-              <Link
+              <button
                 key={tab.href}
-                href={tab.href}
-                aria-label="Rekod transaksi baharu"
-                aria-current={isSelected ? "page" : undefined}
+                type="button"
+                onClick={() => setChooserOpen((v) => !v)}
+                aria-label="Tambah Rekod atau Rancangan"
+                aria-expanded={chooserOpen}
+                title="Tambah (+)"
                 className="zaimu-nav-fab"
               >
                 <span className="zaimu-nav-fab-circle" aria-hidden="true">
-                  <Glyph path={tab.icon} size={20} />
+                  <Glyph path={chooserOpen ? "M6 6l12 12 M18 6l-12 12" : tab.icon} size={22} strokeWidth={2.3} />
                 </span>
-                <span>{tab.label}</span>
-              </Link>
+              </button>
             );
           }
+
           return (
             <Link
               key={tab.href}
               href={tab.href}
-              aria-current={isSelected ? "page" : undefined}
-              data-active={isSelected || (isMore && moreActive)}
+              prefetch={false}
+              aria-label={tab.label}
+              title={tab.label}
+              aria-current={lit ? "page" : undefined}
+              data-active={lit}
               className="zaimu-nav-link"
             >
-              <Glyph path={tab.icon} size={19} />
-              <span>{tab.label}</span>
+              <span
+                className={`inline-flex h-9 w-11 items-center justify-center rounded-xl transition ${
+                  lit ? "bg-blue-50 text-blue-700" : "text-slate-400 hover:text-slate-600"
+                }`}
+              >
+                <Glyph path={tab.icon} size={21} strokeWidth={2} />
+              </span>
             </Link>
           );
         })}

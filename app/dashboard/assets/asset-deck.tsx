@@ -203,8 +203,12 @@ export function AssetCardDeck({
 
   return (
     <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-      {/* Left 5 cols: Asset Selector Cards (KEEPS deep-navy gradient + Islamic motif on active selection) */}
-      <div className="space-y-3 lg:col-span-5" role="tablist" aria-label="Senarai aset keluarga">
+      {/* Left 5 cols: Asset Selector Cards (horizontal snap carousel on mobile; KEEPS deep-navy gradient + Islamic motif) */}
+      <div
+        className="flex gap-2.5 overflow-x-auto snap-x snap-mandatory no-scrollbar pb-1 lg:block lg:space-y-3 lg:overflow-visible lg:col-span-5"
+        role="tablist"
+        aria-label="Senarai aset keluarga"
+      >
         {assets.map((asset) => {
           const selected = asset.id === active.id;
           const meta = TYPE_META[asset.asset_type] ?? TYPE_META.other;
@@ -243,9 +247,9 @@ export function AssetCardDeck({
                   setReqKey(crypto.randomUUID());
                 }
               }}
-              className={`relative w-full overflow-hidden rounded-2xl border p-4 text-left transition-all duration-200 ${
+              className={`relative w-64 shrink-0 snap-start lg:w-full overflow-hidden rounded-2xl border p-3.5 sm:p-4 text-left transition-all duration-200 ${
                 selected
-                  ? "border-[#1e3a5f] bg-gradient-to-br from-[#1e3a5f] via-[#204473] to-[#1d4ed8] text-white shadow-lg -translate-y-0.5"
+                  ? "border-[#1e3a5f] bg-gradient-to-br from-[#1e3a5f] via-[#204473] to-[#1d4ed8] text-white shadow-md lg:shadow-lg lg:-translate-y-0.5"
                   : "border-slate-200/80 bg-white text-slate-900 hover:border-blue-300 hover:bg-slate-50/70 hover:shadow-sm"
               }`}
             >

@@ -53,13 +53,45 @@ export default async function Calendar({
 
   return (
     <main className="zaimu-module">
-      <ModuleHeader
-        title="Kalendar & Unjuran Kewangan"
-        subtitle="Pantau tarikh bayaran terdekat, rancang tunai, dan terus ambil tindakan"
-      />
+      <div className="hidden sm:block">
+        <ModuleHeader
+          title="Kalendar & Unjuran Kewangan"
+          subtitle="Pantau tarikh bayaran terdekat, rancang tunai, dan terus ambil tindakan"
+        />
+      </div>
 
-      {/* Actionable Orientation Bar + Horizon Switcher */}
-      <section className="zaimu-card-tint flex flex-wrap items-center justify-between gap-3 p-4">
+      {/* Mobile Compact Header + Horizon Switcher */}
+      <div className="flex flex-wrap items-center justify-between gap-2 sm:hidden">
+        <div>
+          <p className="text-[10px] font-bold uppercase tracking-wider text-blue-700">
+            Unjuran Tunai
+          </p>
+          <h1 className="text-base font-extrabold tracking-tight text-slate-900">
+            Kalendar Kewangan
+          </h1>
+        </div>
+        <nav aria-label="Tempoh unjuran mudah alih" className="inline-flex rounded-xl border border-slate-200 bg-white p-0.5 text-[11px] font-semibold">
+          {CALENDAR_HORIZONS.map((d) => (
+            <Link
+              key={d}
+              href={buildCalendarHref(d, 0)}
+              prefetch={false}
+              aria-current={d === q.days ? "page" : undefined}
+              className={
+                "rounded-lg px-2.5 py-1 transition " +
+                (d === q.days
+                  ? "bg-[#1e3a5f] text-white shadow-xs"
+                  : "text-slate-600 hover:bg-blue-50")
+              }
+            >
+              {d}h
+            </Link>
+          ))}
+        </nav>
+      </div>
+
+      {/* Desktop Actionable Orientation Bar + Horizon Switcher */}
+      <section className="hidden sm:flex zaimu-card-tint flex-wrap items-center justify-between gap-3 p-4">
         <div className="min-w-0 flex-1">
           <p className="text-xs font-bold uppercase tracking-wider text-blue-800">
             Panduan pantas · Rancang aliran tunai
@@ -96,8 +128,47 @@ export default async function Calendar({
         </p>
       ) : (
         <>
-          {/* Compact 4-KPI Forecast Strip */}
-          <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {/* Mobile Deep-Navy Forecast Hero */}
+          <section
+            aria-label="Ringkasan unjuran mudah alih"
+            className="sm:hidden rounded-2xl border border-blue-200/70 bg-gradient-to-br from-[#1e3a5f] via-[#204473] to-[#1d4ed8] p-3.5 text-white shadow-sm"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-blue-200">
+                  Perlu Bayar ({pageData.days} Hari)
+                </p>
+                <p className="zaimu-money mt-0.5 text-2xl font-extrabold tracking-tight">
+                  {money(pageData.summary.known)}
+                </p>
+              </div>
+              {pageData.summary.priorDateKnown > 0 ? (
+                <Link
+                  href="/dashboard/bills?tab=overdue"
+                  prefetch={false}
+                  className="inline-flex items-center gap-1 rounded-full bg-rose-500/90 px-2.5 py-0.5 text-[10px] font-bold text-white"
+                >
+                  <svg viewBox="0 0 16 16" width={11} height={11} fill="none" stroke="currentColor" strokeWidth={2.2} aria-hidden="true">
+                    <circle cx="8" cy="8" r="6" />
+                    <path d="M8 5v3.5M8 11h.01" />
+                  </svg>
+                  {money(pageData.summary.priorDateKnown)} lewat
+                </Link>
+              ) : (
+                <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-semibold text-blue-100">
+                  {pageData.matchedCount} acara
+                </span>
+              )}
+            </div>
+            <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-white/15 pt-2 text-[11px] text-blue-100">
+              <span>Disahkan <strong className="zaimu-money text-white">{money(pageData.summary.confirmed)}</strong></span>
+              <span aria-hidden="true">·</span>
+              <span>Angg. <strong className="zaimu-money text-white">{money(pageData.summary.estimated)}</strong></span>
+            </div>
+          </section>
+
+          {/* Desktop 4-KPI Forecast Strip */}
+          <section className="hidden sm:grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <div className="zaimu-card p-4">
               <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                 Keperluan tunai ({pageData.days} hari)

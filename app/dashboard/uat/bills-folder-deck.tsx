@@ -1,11 +1,13 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { BillStatus } from "../../../lib/bills-page.mjs";
-import { ConfirmBillInlineForm, PayBillInlineForm } from "./bill-action-forms";
+import { IslamicCornerOrnament } from "../islamic-motifs";
+import { ConfirmBillInlineForm, EditCommitmentMetaForm, PayBillInlineForm } from "./bill-action-forms";
 
 export type FolderBillRow = {
   id: string;
+  commitment_id: string;
   name: string;
   priority: number;
   due_on: string;
@@ -16,6 +18,9 @@ export type FolderBillRow = {
   amount: number;
   paid: number;
   outstanding: number;
+  provider?: string | null;
+  account_ref?: string | null;
+  notes?: string | null;
 };
 
 const statusLabels: Record<BillStatus, string> = {
@@ -25,11 +30,11 @@ const statusLabels: Record<BillStatus, string> = {
   unpaid: "Belum bayar",
 };
 
-const folderAccent: Record<BillStatus, { tab: string; bar: string; pill: string }> = {
-  unpaid: { tab: "bg-rose-50 text-rose-700 border-rose-200", bar: "bg-rose-500", pill: "unpaid" },
-  partial: { tab: "bg-amber-50 text-amber-800 border-amber-200", bar: "bg-amber-500", pill: "partial" },
-  estimate: { tab: "bg-sky-50 text-sky-800 border-sky-200", bar: "bg-sky-500", pill: "estimate" },
-  paid: { tab: "bg-emerald-50 text-emerald-700 border-emerald-200", bar: "bg-emerald-500", pill: "paid" },
+const folderAccent: Record<BillStatus, { pill: string; bar: string }> = {
+  unpaid: { pill: "border-rose-200 bg-rose-50 text-rose-700", bar: "bg-rose-500" },
+  partial: { pill: "border-amber-200 bg-amber-50 text-amber-800", bar: "bg-amber-500" },
+  estimate: { pill: "border-sky-200 bg-sky-50 text-sky-800", bar: "bg-sky-500" },
+  paid: { pill: "border-emerald-200 bg-emerald-50 text-emerald-700", bar: "bg-emerald-500" },
 };
 
 function money(n: number): string {
@@ -49,6 +54,16 @@ function formatDue(iso: string): string {
   }).format(d);
 }
 
+function formatPeriod(iso: string): string {
+  const d = new Date(`${iso}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return iso;
+  return new Intl.DateTimeFormat("ms-MY", {
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(d);
+}
+
 export type FolderTab = "all" | "overdue" | "pending" | "estimate" | "paid";
 
 export function BillsFolderDeck({
@@ -57,32 +72,24 @@ export function BillsFolderDeck({
   todayIso,
   totalGenerated,
   initialTab = "all",
-  confirmBillAction,
-  recordPaymentAction,
+  selfName = "Duit Sendiri",
 }: {
   rows: FolderBillRow[];
   ready: boolean;
   todayIso: string;
   totalGenerated: number;
   initialTab?: FolderTab;
-  confirmBillAction: (formData: FormData) => void | Promise<void>;
-  recordPaymentAction: (formData: FormData) => void | Promise<void>;
+  selfName?: string;
+  confirmBillAction?: (formData: FormData) => void | Promise<void>;
+  recordPaymentAction?: (formData: FormData) => void | Promise<void>;
 }) {
   const [tab, setTab] = useState<FolderTab>(initialTab);
-  const [activeId, setActiveId] = useState<string>(() => {
-    if (initialTab === "overdue") {
-      const firstOverdue = rows.find((r) => r.status !== "paid" && r.due_on < todayIso);
-      if (firstOverdue) return firstOverdue.id;
-    }
-    if (initialTab === "paid") {
-      const firstPaid = rows.find((r) => r.status === "paid");
-      if (firstPaid) return firstPaid.id;
-    }
-    const firstPending = rows.find((r) => r.status !== "paid");
-    return firstPending?.id ?? rows[0]?.id ?? "";
-  });
-  const [payDraft, setPayDraft] = useState<Record<string, string>>({});
-  const [reqIds, setReqIds] = useState<Record<string, string>>({});
+  const [activeId, setActiveId] = useState<string>("");
+  const [editingMeta, setEditingMeta] = useState(false);
+
+  useEffect(() => {
+    setEditingMeta(false);
+  }, [activeId]);
 
   const counts = useMemo(() => {
     let overdue = 0;
@@ -110,10 +117,41 @@ export function BillsFolderDeck({
     return rows.filter((r) => r.status === "paid");
   }, [rows, tab, todayIso]);
 
+  const activeRow = useMemo(() => {
+    if (!activeId) return null;
+    return filtered.find((r) => r.id === activeId) ?? rows.find((r) => r.id === activeId) ?? null;
+  }, [activeId, filtered, rows]);
+
+  const activeFilteredIdx = useMemo(
+    () => (activeRow ? filtered.findIndex((r) => r.id === activeRow.id) : -1),
+    [activeRow, filtered],
+  );
+  const hasPrevBill = activeFilteredIdx > 0;
+  const hasNextBill = activeFilteredIdx >= 0 && activeFilteredIdx < filtered.length - 1;
+
+  useEffect(() => {
+    if (!activeId) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setActiveId("");
+        return;
+      }
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (e.key === "ArrowLeft" && activeFilteredIdx > 0) {
+        setActiveId(filtered[activeFilteredIdx - 1].id);
+      } else if (e.key === "ArrowRight" && activeFilteredIdx >= 0 && activeFilteredIdx < filtered.length - 1) {
+        setActiveId(filtered[activeFilteredIdx + 1].id);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [activeId, activeFilteredIdx, filtered]);
+
   const summaryText = useMemo(() => {
     const total = Math.max(totalGenerated, rows.length);
     if (tab === "all") {
-      return `Memaparkan ${filtered.length} daripada ${total} bil keseluruhan`;
+      return `Memaparkan ${filtered.length} daripada ${total} bil keseluruhan — klik mana-mana kad bil untuk urus di helaian terapung.`;
     }
     if (tab === "overdue") {
       return `${filtered.length} bil tertunggak daripada ${total} bil keseluruhan · Jumlah baki ${money(counts.overdueSen)}`;
@@ -126,26 +164,20 @@ export function BillsFolderDeck({
     return `${filtered.length} bil ${labelMap[tab]} daripada ${total} bil keseluruhan`;
   }, [tab, filtered.length, totalGenerated, rows.length, counts.overdueSen]);
 
-  function getRequestId(rowId: string): string {
-    if (reqIds[rowId]) return reqIds[rowId];
-    const generated =
-      typeof crypto !== "undefined" && "randomUUID" in crypto
-        ? crypto.randomUUID()
-        : `00000000-0000-4000-8000-${rowId.replace(/-/g, "").slice(0, 12).padEnd(12, "0")}`;
-    return generated;
-  }
-
-  function handleSelectFolder(id: string) {
-    setActiveId((prev) => (prev === id ? "" : id));
-    if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
-      setReqIds((prev) => ({ ...prev, [id]: crypto.randomUUID() }));
-    }
-  }
+  const activePct =
+    activeRow && activeRow.amount > 0
+      ? Math.min(100, Math.round((activeRow.paid / activeRow.amount) * 100))
+      : 0;
+  const activeIsOverdue = Boolean(activeRow && activeRow.status !== "paid" && activeRow.due_on < todayIso);
 
   return (
-    <div className="space-y-3.5">
-      {/* Folder Cabinet Quick Tabs */}
-      <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Folder status bil">
+    <div className="space-y-4">
+      {/* Quick Folder Tab Strip (Single-row scroll on mobile) */}
+      <div
+        className="flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 [&_button]:shrink-0 sm:flex-wrap"
+        role="tablist"
+        aria-label="Folder status bil"
+      >
         {(
           [
             ["all", "Semua fail", counts.all],
@@ -164,23 +196,8 @@ export function BillsFolderDeck({
               type="button"
               role="tab"
               aria-selected={selected}
-              onClick={() => {
-                setTab(key);
-                const nextList =
-                  key === "all"
-                    ? rows
-                    : key === "overdue"
-                      ? rows.filter((r) => r.status !== "paid" && r.due_on < todayIso)
-                      : key === "pending"
-                        ? rows.filter((r) => r.status === "unpaid" || r.status === "partial")
-                        : key === "estimate"
-                          ? rows.filter((r) => r.status === "estimate")
-                          : rows.filter((r) => r.status === "paid");
-                if (nextList.length > 0 && !nextList.some((x) => x.id === activeId)) {
-                  setActiveId(nextList[0].id);
-                }
-              }}
-              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+              onClick={() => setTab(key)}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
                 selected
                   ? key === "overdue"
                     ? "border-rose-700 bg-rose-700 text-white shadow-xs"
@@ -201,8 +218,8 @@ export function BillsFolderDeck({
         })}
       </div>
 
-      {/* Live recalculated counter matching the active folder tab */}
-      <p role="status" className="text-xs font-medium text-slate-600">
+      {/* Live recalculated status caption */}
+      <p role="status" className="text-xs font-medium text-slate-500">
         {summaryText}
       </p>
 
@@ -215,121 +232,355 @@ export function BillsFolderDeck({
           </p>
         </div>
       ) : (
-        /* Stacked Transition Folder File Deck */
-        <div className="zaimu-folder-stack">
-          {filtered.map((row, idx) => {
-            const open = row.id === activeId;
+        /* GAYA B: 2-Column Responsive Folder Cabinet Grid */
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          {filtered.map((row) => {
+            const selected = activeRow?.id === row.id;
+            const isOverdue = row.status !== "paid" && row.due_on < todayIso;
             const accent = folderAccent[row.status];
             const pct = row.amount > 0 ? Math.min(100, Math.round((row.paid / row.amount) * 100)) : 0;
+            const tabLabel = isOverdue ? "Tunggakan" : statusLabels[row.status];
 
             return (
-              <article
-                key={row.id}
-                data-open={open}
-                style={{ zIndex: open ? 20 : idx + 1 }}
-                className="zaimu-folder-file"
-              >
-                {/* Folder Top Tab Trigger */}
+              <article key={row.id} className="relative">
+                {/* Folder Top Tab Notch */}
+                <div
+                  className={`ml-4 inline-flex items-center gap-1.5 rounded-t-xl border border-b-0 px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider transition ${
+                    selected
+                      ? "border-[#1e3a5f] bg-[#1e3a5f] text-blue-100"
+                      : isOverdue
+                        ? "border-rose-200 bg-rose-50/80 text-rose-700"
+                        : "border-slate-200/90 bg-slate-100 text-slate-500"
+                  }`}
+                >
+                  <span>P{row.priority}</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{tabLabel}</span>
+                  {row.expected_debit && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span>Auto</span>
+                    </>
+                  )}
+                </div>
+
+                {/* Folder Card Body */}
                 <button
                   type="button"
-                  aria-expanded={open}
-                  onClick={() => handleSelectFolder(row.id)}
-                  className="zaimu-folder-trigger"
+                  aria-expanded={selected}
+                  onClick={() => setActiveId((prev) => (prev === row.id ? "" : row.id))}
+                  className={`relative w-full overflow-hidden rounded-2xl rounded-tl-none border p-4 text-left transition-all duration-200 ${
+                    selected
+                      ? "border-[#1e3a5f] bg-gradient-to-br from-[#1e3a5f] via-[#204473] to-[#1d4ed8] text-white shadow-lg -translate-y-0.5"
+                      : "border-slate-200/90 bg-white text-slate-900 shadow-xs hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md"
+                  }`}
                 >
-                  <div className="flex min-w-0 flex-1 items-center gap-3">
-                    <span
-                      aria-hidden="true"
-                      className={`h-9 w-1.5 shrink-0 rounded-full ${accent.bar}`}
-                    />
-                    <div className="min-w-0 flex-1 text-left">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-600">
-                          P{row.priority}
-                        </span>
-                        <span className="zaimu-status" data-kind={accent.pill}>
-                          {statusLabels[row.status]}
-                        </span>
-                        {row.expected_debit && (
-                          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600">
-                            Auto-debit
+                  {selected && (
+                    <IslamicCornerOrnament className="pointer-events-none absolute -top-12 -right-12 h-36 w-36 opacity-75" />
+                  )}
+
+                  <div className="relative z-10 space-y-3">
+                    <div className="flex items-start justify-between gap-2.5">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span
+                            className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${
+                              selected ? "border-white/25 bg-white/15 text-white" : accent.pill
+                            }`}
+                          >
+                            {isOverdue ? "Tunggakan" : statusLabels[row.status]}
                           </span>
+                          <span
+                            className={`text-[11px] font-medium ${
+                              selected ? "text-blue-200" : "text-slate-500"
+                            }`}
+                          >
+                            Matang {formatDue(row.due_on)}
+                          </span>
+                        </div>
+
+                        <h3 className="mt-1.5 truncate text-[15px] font-extrabold tracking-tight">
+                          {row.name}
+                        </h3>
+                        {row.provider && (
+                          <p
+                            className={`truncate text-xs font-medium ${
+                              selected ? "text-blue-200/90" : "text-slate-500"
+                            }`}
+                          >
+                            {row.provider}
+                          </p>
                         )}
                       </div>
-                      <h3 className="mt-1 truncate text-sm font-bold text-slate-900 sm:text-[15px]">
-                        {row.name}
-                      </h3>
-                      <p className="mt-0.5 text-[11px] text-slate-500">
-                        Matang {formatDue(row.due_on)}
-                        {row.paid > 0 ? ` · Dibayar ${money(row.paid)} (${pct}%)` : ""}
-                      </p>
-                    </div>
-                  </div>
 
-                  <div className="flex shrink-0 items-center gap-3 text-right">
-                    <div>
-                      <p className="zaimu-money text-sm font-extrabold text-slate-900 sm:text-base">
-                        {row.outstanding > 0 ? money(row.outstanding) : money(row.amount)}
-                      </p>
-                      <p className="zaimu-money text-[11px] text-slate-500">
-                        {row.outstanding > 0 ? `baki drpd ${money(row.amount)}` : "Selesai dibayar"}
-                      </p>
-                    </div>
-                    <span
-                      aria-hidden="true"
-                      className={`inline-flex h-7 w-7 items-center justify-center rounded-full bg-slate-100 text-slate-500 transition-transform duration-200 ${
-                        open ? "rotate-180 bg-blue-100 text-blue-700" : ""
-                      }`}
-                    >
-                      <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M5.5 7.5L10 12l4.5-4.5" />
-                      </svg>
-                    </span>
-                  </div>
-                </button>
-
-                {/* Expanded Folder Sheet */}
-                {open && (
-                  <div className="zaimu-folder-body">
-                    {/* Slim Progress Bar */}
-                    <div className="mb-4">
-                      <div className="flex items-center justify-between text-[11px] text-slate-500">
-                        <span>Kemajuan pembayaran</span>
-                        <span className="font-semibold text-slate-700">
-                          {money(row.paid)} / {money(row.amount)} ({pct}%)
-                        </span>
+                      <div className="shrink-0 text-right">
+                        <p className="zaimu-money text-base font-extrabold tracking-tight sm:text-lg">
+                          {row.outstanding > 0 ? money(row.outstanding) : money(row.amount)}
+                        </p>
+                        <p
+                          className={`zaimu-money text-[10px] font-medium ${
+                            selected ? "text-blue-200" : "text-slate-400"
+                          }`}
+                        >
+                          {row.outstanding > 0 ? `drpd ${money(row.amount)}` : "Selesai dibayar"}
+                        </p>
                       </div>
-                      <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                    </div>
+
+                    {row.paid > 0 && row.amount > 0 && (
+                      <div
+                        className={`h-1.5 w-full overflow-hidden rounded-full ${
+                          selected ? "bg-white/20" : "bg-slate-100"
+                        }`}
+                      >
                         <div
-                          className={`h-full rounded-full transition-all duration-300 ${accent.bar}`}
+                          className={`h-full rounded-full transition-all duration-300 ${
+                            selected ? "bg-gradient-to-r from-sky-300 to-emerald-300" : accent.bar
+                          }`}
                           style={{ width: `${pct}%` }}
                         />
                       </div>
-                    </div>
-
-                    {row.is_estimate ? (
-                      <ConfirmBillInlineForm
-                        instanceId={row.id}
-                        initialAmount={(row.amount / 100).toFixed(2)}
-                      />
-                    ) : row.outstanding > 0 && ready ? (
-                      <PayBillInlineForm
-                        instanceId={row.id}
-                        outstandingLabel={(row.outstanding / 100).toFixed(2)}
-                      />
-                    ) : row.outstanding > 0 ? (
-                      <p className="text-xs text-slate-600">
-                        Tekan &ldquo;Segerak data&rdquo; di bahagian atas untuk menyediakan sumber dana.
-                      </p>
-                    ) : (
-                      <p className="rounded-xl border border-emerald-100 bg-emerald-50/70 px-3.5 py-2.5 text-xs font-medium text-emerald-800">
-                        Bil ini telah diselesaikan sepenuhnya. Rekod transaksi tersimpan dalam Sejarah Pembayaran di bawah.
-                      </p>
                     )}
+
+                    <div
+                      className={`flex items-center justify-between border-t pt-2.5 text-[11px] font-semibold ${
+                        selected ? "border-white/15 text-blue-100" : "border-slate-100 text-slate-500"
+                      }`}
+                    >
+                      <span>{row.expected_debit ? "Auto-debit dijangka" : `Tempoh ${formatPeriod(row.period_start)}`}</span>
+                      <span className={selected ? "text-white font-bold" : "text-blue-700 font-bold"}>
+                        {selected ? "Sedang dibuka" : "Urus bil ›"}
+                      </span>
+                    </div>
                   </div>
-                )}
+                </button>
               </article>
             );
           })}
+        </div>
+      )}
+
+      {/* MODERN DETACHED FLOATING SHEET (ZERO SCROLL UP) */}
+      {activeRow && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/35 backdrop-blur-sm transition-opacity"
+          onClick={() => setActiveId("")}
+          role="presentation"
+        >
+          <aside
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Urus bil ${activeRow.name}`}
+            onClick={(e) => e.stopPropagation()}
+            className="fixed inset-x-2 bottom-2 z-50 flex max-h-[86dvh] flex-col overflow-hidden rounded-[28px] border border-white/60 bg-white/98 shadow-[0_24px_64px_-12px_rgba(15,23,42,0.28)] ring-1 ring-slate-900/10 sm:inset-x-auto sm:top-4 sm:right-4 sm:bottom-4 sm:w-[440px] sm:max-h-none md:w-[468px]"
+          >
+            {/* Mobile drag handle indicator */}
+            <div className="flex justify-center bg-[#1e3a5f] pt-2 sm:hidden" aria-hidden="true">
+              <span className="h-1 w-10 rounded-full bg-white/30" />
+            </div>
+
+            {/* Deep-Navy Floating Hero Header */}
+            <div className="relative overflow-hidden bg-gradient-to-br from-[#1e3a5f] via-[#204473] to-[#1d4ed8] px-5 pt-4 pb-5 text-white">
+              <IslamicCornerOrnament className="pointer-events-none absolute -top-12 -right-12 h-40 w-40 opacity-50" />
+
+              <div className="relative z-10 space-y-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-white">
+                    <span>P{activeRow.priority}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{activeIsOverdue ? "Tunggakan" : statusLabels[activeRow.status]}</span>
+                  </span>
+
+                  <div className="flex items-center gap-1.5">
+                    {filtered.length > 1 && (
+                      <>
+                        <button
+                          type="button"
+                          disabled={!hasPrevBill}
+                          onClick={() => hasPrevBill && setActiveId(filtered[activeFilteredIdx - 1].id)}
+                          aria-label="Bil sebelumnya"
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-white/15 text-white transition hover:bg-white/25 disabled:opacity-35"
+                        >
+                          ‹
+                        </button>
+                        <button
+                          type="button"
+                          disabled={!hasNextBill}
+                          onClick={() => hasNextBill && setActiveId(filtered[activeFilteredIdx + 1].id)}
+                          aria-label="Bil seterusnya"
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-white/15 text-white transition hover:bg-white/25 disabled:opacity-35"
+                        >
+                          ›
+                        </button>
+                      </>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setActiveId("")}
+                      aria-label="Tutup helaian bil"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-white/15 text-white transition hover:bg-white/25"
+                    >
+                      <svg
+                        viewBox="0 0 24 24"
+                        width={16}
+                        height={16}
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth={2.4}
+                        strokeLinecap="round"
+                        aria-hidden="true"
+                      >
+                        <path d="M18 6 6 18M6 6l12 12" />
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <h2 className="text-lg font-extrabold tracking-tight text-white">
+                    {activeRow.name}
+                  </h2>
+                  <p className="mt-0.5 text-[11px] text-blue-200">
+                    {activeRow.provider ? `${activeRow.provider} · ` : ""}Matang {formatDue(activeRow.due_on)}
+                  </p>
+                </div>
+
+                <div className="space-y-2 border-t border-white/15 pt-3">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-xs font-medium text-blue-100">
+                      {activeRow.outstanding > 0 ? "Baki perlu bayar" : "Jumlah diselesaikan"}
+                    </span>
+                    <span className="zaimu-money text-2xl font-extrabold tracking-tight text-white">
+                      {activeRow.outstanding > 0 ? money(activeRow.outstanding) : money(activeRow.amount)}
+                    </span>
+                  </div>
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between text-[10px] text-blue-200">
+                      <span>Kemajuan pembayaran</span>
+                      <span className="zaimu-money font-semibold text-white">
+                        {money(activeRow.paid)} / {money(activeRow.amount)} ({activePct}%)
+                      </span>
+                    </div>
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/20">
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-sky-300 to-emerald-300 transition-all duration-300"
+                        style={{ width: `${activePct}%` }}
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Scrollable Body */}
+            <div className="flex-1 overflow-y-auto bg-gradient-to-b from-slate-50/60 to-white p-5 space-y-4">
+              {/* 2x2 Crisp Metadata Chips */}
+              <div className="grid grid-cols-2 gap-2.5 text-xs">
+                <div className="rounded-2xl border border-slate-200/70 bg-white p-3">
+                  <span className="block text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                    Tarikh Matang
+                  </span>
+                  <strong className="mt-0.5 block font-bold text-slate-900">
+                    {formatDue(activeRow.due_on)}
+                  </strong>
+                </div>
+                <div className="rounded-2xl border border-slate-200/70 bg-white p-3">
+                  <span className="block text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                    {activeRow.account_ref ? "No. Rujukan" : "Tempoh Bil"}
+                  </span>
+                  <strong className="zaimu-money mt-0.5 block truncate font-bold text-slate-900">
+                    {activeRow.account_ref || formatPeriod(activeRow.period_start)}
+                  </strong>
+                </div>
+                <div className="rounded-2xl border border-slate-200/70 bg-white p-3">
+                  <span className="block text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                    Keutamaan
+                  </span>
+                  <strong className="mt-0.5 block font-bold text-slate-900">
+                    P{activeRow.priority} · {activeIsOverdue ? "Tunggakan" : statusLabels[activeRow.status]}
+                  </strong>
+                </div>
+                <div className="rounded-2xl border border-slate-200/70 bg-white p-3">
+                  <span className="block text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                    Kaedah
+                  </span>
+                  <strong className="mt-0.5 block font-bold text-slate-900">
+                    {activeRow.expected_debit ? "Auto-debit" : "Manual / FPX"}
+                  </strong>
+                </div>
+              </div>
+
+              {activeRow.notes && (
+                <p className="rounded-2xl border border-blue-100 bg-blue-50/60 px-3.5 py-2.5 text-xs leading-relaxed text-blue-950">
+                  {activeRow.notes}
+                </p>
+              )}
+
+              {/* Action Form */}
+              <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs">
+                {activeRow.is_estimate ? (
+                  <ConfirmBillInlineForm
+                    key={`confirm-${activeRow.id}`}
+                    instanceId={activeRow.id}
+                    initialAmount={(activeRow.amount / 100).toFixed(2)}
+                  />
+                ) : activeRow.outstanding > 0 && ready ? (
+                  <PayBillInlineForm
+                    key={`pay-${activeRow.id}`}
+                    instanceId={activeRow.id}
+                    outstandingLabel={(activeRow.outstanding / 100).toFixed(2)}
+                    outstandingSen={activeRow.outstanding}
+                    selfName={selfName}
+                  />
+                ) : activeRow.outstanding > 0 ? (
+                  <p className="text-xs leading-relaxed text-slate-600">
+                    Tekan <strong>&ldquo;Segerak data&rdquo;</strong> di bahagian atas halaman dahulu untuk menyediakan sumber dana keluarga.
+                  </p>
+                ) : (
+                  <div className="flex items-start gap-2.5 rounded-2xl border border-emerald-200/80 bg-emerald-50/75 p-3.5 text-xs text-emerald-900">
+                    <svg
+                      viewBox="0 0 24 24"
+                      width={18}
+                      height={18}
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth={2.2}
+                      className="mt-0.5 shrink-0 text-emerald-700"
+                      aria-hidden="true"
+                    >
+                      <path d="M20 6 9 17l-5-5" />
+                    </svg>
+                    <p className="font-medium leading-relaxed">
+                      Bil ini telah diselesaikan sepenuhnya. Rekod bayaran tersimpan di <strong>Sejarah Pembayaran</strong> di bawah.
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              {/* Optional Commitment Metadata Editor Toggle */}
+              <div className="space-y-2.5 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setEditingMeta((v) => !v)}
+                  className="text-[11px] font-semibold text-slate-500 transition hover:text-blue-700"
+                >
+                  {editingMeta
+                    ? "Tutup kemaskini info fail"
+                    : "Kemaskini info fail (Pembekal / No. Rujukan / Nota)"}
+                </button>
+                {editingMeta && (
+                  <EditCommitmentMetaForm
+                    key={activeRow.commitment_id}
+                    commitmentId={activeRow.commitment_id}
+                    initialProvider={activeRow.provider}
+                    initialAccountRef={activeRow.account_ref}
+                    initialNotes={activeRow.notes}
+                    onSaved={() => setEditingMeta(false)}
+                  />
+                )}
+              </div>
+            </div>
+          </aside>
         </div>
       )}
     </div>

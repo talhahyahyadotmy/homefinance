@@ -107,9 +107,20 @@ export function TxWorkspace({
   const [search, setSearch] = useState("");
 
   useEffect(() => {
-    if (typeof window !== "undefined" && window.location.hash === "#rekod") {
+    if (typeof window === "undefined") return;
+    if (window.location.hash === "#rekod") {
       setDrawer("record");
     }
+    const onOpenRecord = () => setDrawer("record");
+    const onHash = () => {
+      if (window.location.hash === "#rekod") setDrawer("record");
+    };
+    window.addEventListener("zaimu:open-tx-record", onOpenRecord);
+    window.addEventListener("hashchange", onHash);
+    return () => {
+      window.removeEventListener("zaimu:open-tx-record", onOpenRecord);
+      window.removeEventListener("hashchange", onHash);
+    };
   }, []);
 
   const actorById = useMemo(() => {
@@ -379,8 +390,52 @@ export function TxWorkspace({
         </section>
       )}
 
-      {/* 3 Visual Anchor Summary Cards */}
-      <section className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      {/* Mobile Compact 2-Col KPI Strip */}
+      <section className="grid grid-cols-2 gap-2.5 sm:hidden" aria-label="Ringkasan perbelanjaan mudah alih">
+        <div className="zaimu-card p-3.5">
+          <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+            Keluar ({periodSummaryLabel})
+          </p>
+          <p className="zaimu-money mt-1 text-lg font-extrabold tracking-tight text-slate-900">
+            {money(kpiOutSen)}
+          </p>
+        </div>
+        <div className="zaimu-card p-3.5">
+          <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+            Masuk &amp; Simpan
+          </p>
+          <p className="zaimu-money mt-1 text-lg font-extrabold tracking-tight text-emerald-700">
+            {money(kpiInSaveSen)}
+          </p>
+        </div>
+        <div className="col-span-2 flex items-center justify-between gap-2 rounded-2xl border border-blue-200/70 bg-gradient-to-br from-[#f0f6ff] to-[#e6f0ff] px-3.5 py-2.5">
+          <div className="min-w-0">
+            <p className="text-[10px] font-semibold uppercase tracking-wide text-blue-900/70">
+              Aktiviti Pasangan
+            </p>
+            <p className="truncate text-xs font-bold text-blue-950">
+              {actorCounts.length > 0
+                ? actorCounts.map((a) => `${a.name} (${a.count})`).join(" · ")
+                : `${filteredRows.length} rekod`}
+            </p>
+          </div>
+          <div className="flex -space-x-1.5 shrink-0">
+            {actorCounts.slice(0, 2).map((a) => (
+              <span
+                key={a.userId}
+                className={`inline-flex h-7 w-7 items-center justify-center rounded-full border-2 border-white text-[11px] font-bold text-white shadow-xs ${
+                  a.isPrimary ? "bg-[#1e3a5f]" : "bg-sky-600"
+                }`}
+              >
+                {a.initial}
+              </span>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Desktop 3 Visual Anchor Summary Cards */}
+      <section className="hidden sm:grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div className="zaimu-card p-4 flex items-center justify-between gap-3">
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">

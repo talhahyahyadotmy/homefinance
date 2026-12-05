@@ -3,9 +3,15 @@
 import { useActionState, useEffect, useRef, useState } from "react";
 import type { ActionState } from "../../../lib/action-state";
 import { emitActionToast } from "../action-toast";
+import { IslamicCornerOrnament } from "../islamic-motifs";
 import { ModernDatePicker } from "../modern-date-picker";
 import { ModernSelect } from "../custom-select";
-import { confirmBillState, createCommitmentState, recordPaymentState } from "./actions";
+import {
+  confirmBillState,
+  createCommitmentState,
+  recordPaymentState,
+  updateCommitmentMetaState,
+} from "./actions";
 
 function newUuid(): string {
   return typeof crypto !== "undefined" && "randomUUID" in crypto
@@ -16,9 +22,11 @@ function newUuid(): string {
 export function ConfirmBillInlineForm({
   instanceId,
   initialAmount,
+  onSuccess,
 }: {
   instanceId: string;
   initialAmount: string;
+  onSuccess?: () => void;
 }) {
   const [amount, setAmount] = useState(initialAmount);
   const [state, formAction, isPending] = useActionState<ActionState | null, FormData>(
@@ -35,26 +43,39 @@ export function ConfirmBillInlineForm({
       state.ok ? "Amaun disahkan" : "Semak amaun bil",
       state.message,
     );
-  }, [state]);
+    if (state.ok) {
+      onSuccess?.();
+    }
+  }, [state, onSuccess]);
 
   return (
-    <form action={formAction} className="max-w-lg space-y-3 text-xs">
+    <form action={formAction} className="space-y-3.5 text-xs">
       <input type="hidden" name="instance" value={instanceId} />
-      <p className="rounded-xl border border-sky-100 bg-sky-50/70 px-3 py-2 text-sky-900">
+      <p className="rounded-2xl border border-sky-200/80 bg-sky-50/75 px-3.5 py-2.5 leading-relaxed text-sky-950">
         Bil ini masih berstatus <strong>Anggaran</strong>. Sahkan amaun bil sebenar dahulu sebelum merekodkan bayaran.
       </p>
-      <label className="block space-y-1 font-medium text-slate-700">
-        Amaun bil sebenar (RM)
-        <input
-          name="amount"
-          inputMode="decimal"
-          required
-          value={amount}
-          onChange={(e) => setAmount(e.target.value)}
-          className="w-full"
-        />
-      </label>
-      <button type="submit" disabled={isPending} className="zaimu-action">
+      <div className="space-y-1.5">
+        <label htmlFor={`confirm-amt-${instanceId}`} className="block font-semibold text-slate-700">
+          Amaun bil sebenar
+        </label>
+        <div className="flex items-center rounded-2xl border border-slate-200 bg-white px-3.5 py-2 shadow-2xs transition focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/15">
+          <span className="mr-2.5 text-xs font-bold text-slate-400">RM</span>
+          <input
+            id={`confirm-amt-${instanceId}`}
+            name="amount"
+            inputMode="decimal"
+            required
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            className="zaimu-money w-full border-0 bg-transparent p-0 text-base font-bold text-slate-900 outline-none focus:ring-0"
+          />
+        </div>
+      </div>
+      <button
+        type="submit"
+        disabled={isPending}
+        className="w-full rounded-2xl bg-gradient-to-r from-[#1e3a5f] to-[#1d4ed8] py-2.5 text-xs font-bold text-white shadow-sm transition hover:brightness-110 disabled:opacity-60"
+      >
         {isPending ? "Menyimpan..." : "Sahkan amaun bil"}
       </button>
     </form>
@@ -64,9 +85,15 @@ export function ConfirmBillInlineForm({
 export function PayBillInlineForm({
   instanceId,
   outstandingLabel,
+  outstandingSen,
+  selfName = "Duit Sendiri",
+  onSuccess,
 }: {
   instanceId: string;
   outstandingLabel: string;
+  outstandingSen?: number;
+  selfName?: string;
+  onSuccess?: () => void;
 }) {
   const [requestId, setRequestId] = useState(() => newUuid());
   const [amount, setAmount] = useState("");
@@ -91,45 +118,75 @@ export function PayBillInlineForm({
       setPersonal("0");
       setFundingMode("joint");
       setRequestId(newUuid());
+      onSuccess?.();
     }
-  }, [state]);
+  }, [state, onSuccess]);
+
+  const baseSen =
+    typeof outstandingSen === "number" && Number.isFinite(outstandingSen)
+      ? outstandingSen
+      : Math.round((Number.parseFloat(outstandingLabel) || 0) * 100);
+  const halfLabel = baseSen > 0 ? (Math.round(baseSen / 2) / 100).toFixed(2) : "";
 
   const submittedPersonal =
     fundingMode === "personal" ? amount.trim() || "0" : fundingMode === "joint" ? "0" : personal;
 
   return (
-    <form action={formAction} className="max-w-lg space-y-3 text-xs">
+    <form action={formAction} className="space-y-4 text-xs">
       <input type="hidden" name="instance" value={instanceId} />
       <input type="hidden" name="request" value={requestId} />
-      <label className="block space-y-1 font-medium text-slate-700">
-        <span className="flex items-center justify-between gap-2">
-          <span>Amaun bayaran (RM)</span>
-          <button
-            type="button"
-            onClick={() => setAmount(outstandingLabel)}
-            className="text-[11px] font-semibold text-blue-700 hover:underline"
-          >
-            Isi baki penuh (RM {outstandingLabel})
-          </button>
-        </span>
-        <input
-          name="amount"
-          inputMode="decimal"
-          required
-          placeholder={outstandingLabel}
-          value={amount}
-          onChange={(e) => setAmount(e.target.value)}
-          className="w-full"
-        />
-      </label>
 
-      <div className="space-y-2 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3">
-        <span className="block font-semibold text-slate-700">Bayar guna duit mana?</span>
-        <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3" role="radiogroup" aria-label="Sumber dana bayaran bil">
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <label htmlFor={`pay-amt-${instanceId}`} className="font-semibold text-slate-700">
+            Amaun bayaran
+          </label>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setAmount(outstandingLabel)}
+              className="rounded-full border border-blue-200 bg-blue-50/80 px-2.5 py-1 text-[11px] font-semibold text-blue-700 transition hover:bg-blue-100"
+            >
+              Bayar Penuh (RM {outstandingLabel})
+            </button>
+            {halfLabel && (
+              <button
+                type="button"
+                onClick={() => setAmount(halfLabel)}
+                className="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600 transition hover:border-blue-300 hover:text-blue-700"
+              >
+                Separuh (50%)
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="flex items-center rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 shadow-2xs transition focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/15">
+          <span className="mr-2.5 text-xs font-bold text-slate-400">RM</span>
+          <input
+            id={`pay-amt-${instanceId}`}
+            name="amount"
+            inputMode="decimal"
+            required
+            placeholder={outstandingLabel}
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            className="zaimu-money w-full border-0 bg-transparent p-0 text-base font-extrabold text-slate-900 placeholder:text-slate-300 outline-none focus:ring-0"
+          />
+        </div>
+      </div>
+
+      <div className="space-y-2 rounded-2xl border border-slate-200/80 bg-slate-50/80 p-3">
+        <span className="block font-semibold text-slate-700">Bayar guna sumber dana mana?</span>
+        <div
+          className="grid grid-cols-1 gap-1.5 sm:grid-cols-3"
+          role="radiogroup"
+          aria-label="Sumber dana bayaran bil"
+        >
           {(
             [
-              ["personal", "Duit Sendiri (100%)"],
-              ["joint", "Akaun Bersama (100%)"],
+              ["personal", `${selfName} (100%)`],
+              ["joint", "Akaun Bersama"],
               ["split", "Kongsi / Pecah"],
             ] as const
           ).map(([mode, label]) => {
@@ -141,7 +198,7 @@ export function PayBillInlineForm({
                 role="radio"
                 aria-checked={active}
                 onClick={() => setFundingMode(mode)}
-                className={`rounded-lg border px-2.5 py-2 text-[11px] font-semibold transition ${
+                className={`rounded-xl border px-2.5 py-2 text-[11px] font-semibold transition ${
                   active
                     ? "border-[#1e3a5f] bg-[#1e3a5f] text-white shadow-xs"
                     : "border-slate-200 bg-white text-slate-700 hover:border-blue-300 hover:bg-blue-50/50"
@@ -154,39 +211,59 @@ export function PayBillInlineForm({
         </div>
 
         {fundingMode === "split" ? (
-          <label className="block space-y-1 pt-1 font-medium text-slate-700">
-            Duit sendiri (RM) — baki automatik dari Akaun Bersama
-            <input
-              name="personal"
-              inputMode="decimal"
-              required
-              value={personal}
-              onChange={(e) => setPersonal(e.target.value)}
-              className="w-full"
-            />
-          </label>
+          <div className="space-y-1 pt-1">
+            <label htmlFor={`pay-personal-${instanceId}`} className="block font-medium text-slate-700">
+              Bahagian {selfName} (RM) — baki automatik daripada Akaun Bersama
+            </label>
+            <div className="flex items-center rounded-xl border border-slate-200 bg-white px-3 py-1.5 focus-within:border-blue-500">
+              <span className="mr-2 text-[11px] font-bold text-slate-400">RM</span>
+              <input
+                id={`pay-personal-${instanceId}`}
+                name="personal"
+                inputMode="decimal"
+                required
+                value={personal}
+                onChange={(e) => setPersonal(e.target.value)}
+                className="zaimu-money w-full border-0 bg-transparent p-0 text-sm font-bold text-slate-900 outline-none focus:ring-0"
+              />
+            </div>
+          </div>
         ) : (
           <input type="hidden" name="personal" value={submittedPersonal} />
         )}
       </div>
 
-      <p className="text-[11px] text-slate-500">
-        Pembayar: akaun aktif semasa · Tarikh: hari ini (MYT). Pasangan anda akan dimaklumkan secara automatik.
+      <p className="text-[11px] leading-relaxed text-slate-500">
+        Tarikh direkodkan: hari ini (MYT). Pasangan anda akan menerima makluman aktiviti keluarga secara automatik.
       </p>
-      <button type="submit" disabled={isPending} className="zaimu-action">
+
+      <button
+        type="submit"
+        disabled={isPending}
+        className="w-full rounded-2xl bg-gradient-to-r from-[#1e3a5f] to-[#1d4ed8] py-3 text-xs font-bold text-white shadow-md shadow-blue-900/15 transition hover:brightness-110 disabled:opacity-60"
+      >
         {isPending ? "Menyimpan..." : "Rekod bayaran bil"}
       </button>
     </form>
   );
 }
 
-export function CreateCommitmentInlineForm({ today }: { today: string }) {
+export function CreateCommitmentInlineForm({
+  today,
+  onCreated,
+}: {
+  today: string;
+  onCreated?: () => void;
+}) {
   const [requestId, setRequestId] = useState(() => newUuid());
   const [name, setName] = useState("");
   const [amount, setAmount] = useState("");
   const [due, setDue] = useState(today);
   const [frequency, setFrequency] = useState("monthly");
   const [priority, setPriority] = useState("3");
+  const [provider, setProvider] = useState("");
+  const [accountRef, setAccountRef] = useState("");
+  const [notes, setNotes] = useState("");
   const [variable, setVariable] = useState(false);
   const [debit, setDebit] = useState(false);
 
@@ -210,39 +287,48 @@ export function CreateCommitmentInlineForm({ today }: { today: string }) {
       setDue(today);
       setFrequency("monthly");
       setPriority("3");
+      setProvider("");
+      setAccountRef("");
+      setNotes("");
       setVariable(false);
       setDebit(false);
       setRequestId(newUuid());
+      onCreated?.();
     }
-  }, [state, today]);
+  }, [state, today, onCreated]);
 
   return (
-    <form action={formAction} className="mt-3 max-w-lg space-y-3">
+    <form action={formAction} className="space-y-3.5 text-xs">
       <input type="hidden" name="request" value={requestId} />
-      <label className="block text-sm">
-        Nama bil / komitmen
+      <label className="block space-y-1 font-semibold text-slate-700">
+        <span>Nama bil / komitmen</span>
         <input
           name="name"
           value={name}
           onChange={(e) => setName(e.target.value)}
           required
           maxLength={120}
-          className="mt-1 block w-full rounded-lg border border-slate-300 bg-white p-2"
+          placeholder="cth: Bil Elektrik TNB, Takaful Keluarga"
+          className="block w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none"
         />
       </label>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <label className="block text-sm">
-          Amaun RM
-          <input
-            name="amount"
-            inputMode="decimal"
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-            required
-            className="mt-1 block w-full rounded-lg border border-slate-300 bg-white p-2"
-          />
+        <label className="block space-y-1 font-semibold text-slate-700">
+          <span>Amaun (RM)</span>
+          <div className="flex items-center rounded-xl border border-slate-200 bg-white px-3 py-2 focus-within:border-blue-500">
+            <span className="mr-2 text-xs font-bold text-slate-400">RM</span>
+            <input
+              name="amount"
+              inputMode="decimal"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              required
+              placeholder="0.00"
+              className="zaimu-money w-full border-0 bg-transparent p-0 text-sm font-bold text-slate-900 outline-none focus:ring-0"
+            />
+          </div>
         </label>
-        <div className="space-y-1 text-sm">
+        <div className="space-y-1 font-semibold text-slate-700">
           <span>Tarikh matang</span>
           <ModernDatePicker
             name="due"
@@ -254,7 +340,7 @@ export function CreateCommitmentInlineForm({ today }: { today: string }) {
         </div>
       </div>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <div className="space-y-1 text-sm">
+        <div className="space-y-1 font-semibold text-slate-700">
           <span>Kekerapan</span>
           <ModernSelect
             name="frequency"
@@ -267,7 +353,7 @@ export function CreateCommitmentInlineForm({ today }: { today: string }) {
             ]}
           />
         </div>
-        <div className="space-y-1 text-sm">
+        <div className="space-y-1 font-semibold text-slate-700">
           <span>Keutamaan</span>
           <ModernSelect
             name="priority"
@@ -283,27 +369,242 @@ export function CreateCommitmentInlineForm({ today }: { today: string }) {
           />
         </div>
       </div>
-      <label className="flex items-center gap-2 text-sm">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <label className="block space-y-1 font-semibold text-slate-700">
+          <span>Pembekal / Bank (pilihan)</span>
+          <input
+            name="provider"
+            value={provider}
+            onChange={(e) => setProvider(e.target.value)}
+            maxLength={120}
+            placeholder="cth: Tenaga Nasional Berhad"
+            className="block w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none"
+          />
+        </label>
+        <label className="block space-y-1 font-semibold text-slate-700">
+          <span>No. Rujukan Akaun (pilihan)</span>
+          <input
+            name="account_ref"
+            value={accountRef}
+            onChange={(e) => setAccountRef(e.target.value)}
+            maxLength={80}
+            placeholder="cth: TNB-2201948120"
+            className="zaimu-money block w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none"
+          />
+        </label>
+      </div>
+      <label className="block space-y-1 font-semibold text-slate-700">
+        <span>Nota ringkas (pilihan)</span>
         <input
-          type="checkbox"
-          name="variable"
-          checked={variable}
-          onChange={(e) => setVariable(e.target.checked)}
-        />{" "}
-        Bil anggaran (variable)
+          name="notes"
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+          maxLength={300}
+          placeholder="cth: Potongan automatik setiap 8 haribulan dari Akaun Bersama"
+          className="block w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none"
+        />
       </label>
-      <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
-          name="debit"
-          checked={debit}
-          onChange={(e) => setDebit(e.target.checked)}
-        />{" "}
-        Auto-debit dijangka
-      </label>
-      <button type="submit" disabled={isPending} className="zaimu-action">
-        {isPending ? "Menyimpan..." : "Simpan komitmen"}
+      <div className="grid grid-cols-1 gap-2 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3 sm:grid-cols-2">
+        <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-700">
+          <input
+            type="checkbox"
+            name="variable"
+            checked={variable}
+            onChange={(e) => setVariable(e.target.checked)}
+            className="h-4 w-4 rounded border-slate-300 text-[#1e3a5f]"
+          />
+          Bil anggaran (variable)
+        </label>
+        <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-700">
+          <input
+            type="checkbox"
+            name="debit"
+            checked={debit}
+            onChange={(e) => setDebit(e.target.checked)}
+            className="h-4 w-4 rounded border-slate-300 text-[#1e3a5f]"
+          />
+          Auto-debit dijangka
+        </label>
+      </div>
+      <button
+        type="submit"
+        disabled={isPending}
+        className="w-full rounded-2xl bg-gradient-to-r from-[#1e3a5f] to-[#1d4ed8] py-3 text-xs font-bold text-white shadow-md shadow-blue-900/15 transition hover:brightness-110 disabled:opacity-60"
+      >
+        {isPending ? "Menyimpan..." : "Simpan komitmen baharu"}
       </button>
     </form>
+  );
+}
+
+export function EditCommitmentMetaForm({
+  commitmentId,
+  initialProvider,
+  initialAccountRef,
+  initialNotes,
+  onSaved,
+}: {
+  commitmentId: string;
+  initialProvider?: string | null;
+  initialAccountRef?: string | null;
+  initialNotes?: string | null;
+  onSaved?: () => void;
+}) {
+  const [provider, setProvider] = useState(initialProvider ?? "");
+  const [accountRef, setAccountRef] = useState(initialAccountRef ?? "");
+  const [notes, setNotes] = useState(initialNotes ?? "");
+  const [state, formAction, isPending] = useActionState<ActionState | null, FormData>(
+    updateCommitmentMetaState,
+    null,
+  );
+  const lastRef = useRef<ActionState | null>(null);
+
+  useEffect(() => {
+    if (!state || state === lastRef.current) return;
+    lastRef.current = state;
+    emitActionToast(
+      state.ok ? "success" : "error",
+      state.ok ? "Maklumat dikemaskini" : "Semak maklumat fail",
+      state.message,
+    );
+    if (state.ok) {
+      onSaved?.();
+    }
+  }, [state, onSaved]);
+
+  return (
+    <form action={formAction} className="space-y-3 rounded-2xl border border-slate-200/80 bg-slate-50/75 p-3.5 text-xs">
+      <input type="hidden" name="commitment" value={commitmentId} />
+      <label className="block space-y-1 font-semibold text-slate-700">
+        <span>Pembekal / Bank</span>
+        <input
+          name="provider"
+          value={provider}
+          onChange={(e) => setProvider(e.target.value)}
+          maxLength={120}
+          placeholder="cth: Prudential BSN Takaful"
+          className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-blue-500 focus:outline-none"
+        />
+      </label>
+      <label className="block space-y-1 font-semibold text-slate-700">
+        <span>No. Rujukan Akaun</span>
+        <input
+          name="account_ref"
+          value={accountRef}
+          onChange={(e) => setAccountRef(e.target.value)}
+          maxLength={80}
+          placeholder="cth: PRU-9910421"
+          className="zaimu-money w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-blue-500 focus:outline-none"
+        />
+      </label>
+      <label className="block space-y-1 font-semibold text-slate-700">
+        <span>Nota Fail</span>
+        <input
+          name="notes"
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+          maxLength={300}
+          placeholder="cth: Kad perubatan keluarga · Akaun Bersama"
+          className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-blue-500 focus:outline-none"
+        />
+      </label>
+      <button
+        type="submit"
+        disabled={isPending}
+        className="w-full rounded-xl bg-[#1e3a5f] py-2 text-xs font-bold text-white transition hover:bg-blue-700 disabled:opacity-60"
+      >
+        {isPending ? "Menyimpan..." : "Simpan info fail"}
+      </button>
+    </form>
+  );
+}
+
+export function NewCommitmentModalButton({ today }: { today: string }) {
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open]);
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="inline-flex items-center gap-1.5 rounded-xl bg-[#1e3a5f] px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-blue-700"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          width={15}
+          height={15}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={2.4}
+          strokeLinecap="round"
+          aria-hidden="true"
+        >
+          <path d="M12 5v14 M5 12h14" />
+        </svg>
+        <span>Komitmen Baharu</span>
+      </button>
+
+      {open && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/35 p-2 backdrop-blur-sm sm:items-center sm:p-4"
+          onClick={() => setOpen(false)}
+          role="presentation"
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Tambah komitmen bil baharu"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-lg overflow-hidden rounded-[28px] border border-white/60 bg-white shadow-2xl ring-1 ring-slate-900/10"
+          >
+            <div className="relative overflow-hidden bg-gradient-to-br from-[#1e3a5f] via-[#204473] to-[#1d4ed8] px-5 py-4 text-white">
+              <IslamicCornerOrnament className="pointer-events-none absolute -top-10 -right-10 h-32 w-32 opacity-40" />
+              <div className="relative z-10 flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-blue-200">
+                    Bil &amp; Komitmen Keluarga
+                  </p>
+                  <h2 className="mt-0.5 text-base font-extrabold tracking-tight">
+                    Komitmen Bulanan Baharu
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setOpen(false)}
+                  aria-label="Tutup modal komitmen baharu"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-white/15 text-white transition hover:bg-white/25"
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    width={16}
+                    height={16}
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={2.4}
+                    strokeLinecap="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M18 6 6 18M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <div className="max-h-[80dvh] overflow-y-auto p-5">
+              <CreateCommitmentInlineForm today={today} onCreated={() => setOpen(false)} />
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 }

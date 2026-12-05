@@ -150,7 +150,11 @@ export function DebtsWorkspace({
       {/* Owner Filter Pills */}
       {rows.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Tapis pemilik hutang">
+          <div
+            className="flex w-full flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 [&_button]:shrink-0 sm:w-auto sm:flex-wrap"
+            role="tablist"
+            aria-label="Tapis pemilik hutang"
+          >
             <button
               type="button"
               role="tab"

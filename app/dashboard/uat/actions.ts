@@ -47,11 +47,22 @@ export async function recordPayment(form:FormData){
   finish(error?"error":"paid");
 }
 
+function cleanOpt(v: FormDataEntryValue | null, max: number): string | null | "__INVALID__" {
+  if (typeof v !== "string") return null;
+  const trimmed = v.trim();
+  if (!trimmed) return null;
+  if (trimmed.length > max) return "__INVALID__";
+  return trimmed;
+}
+
 export async function createCommitment(form:FormData){
  const {db,sandbox}=await uatContext();
  const request=form.get("request"), name=form.get("name"), amount=sen(form.get("amount")), due=form.get("due"), frequency=form.get("frequency"), priority=Number(form.get("priority"));
- if(!sandbox||!uuid(request)||typeof name!=="string"||!name.trim()||name.length>120||amount===null||amount<=0||typeof due!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(due)||typeof frequency!=="string"||!["monthly","one_off"].includes(frequency)||!Number.isInteger(priority)||priority<1||priority>4)finish("invalid");
- const {error}=await db.rpc("create_uat_commitment",{p_household:sandbox.id,p_request:request,p_name:name,p_amount_sen:amount,p_due:due,p_frequency:frequency,p_variable:form.get("variable")==="on",p_debit:form.get("debit")==="on",p_priority:priority});
+ const provider = cleanOpt(form.get("provider"), 120);
+ const accountRef = cleanOpt(form.get("account_ref"), 80);
+ const notes = cleanOpt(form.get("notes"), 300);
+ if(!sandbox||!uuid(request)||typeof name!=="string"||!name.trim()||name.length>120||amount===null||amount<=0||typeof due!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(due)||typeof frequency!=="string"||!["monthly","one_off"].includes(frequency)||!Number.isInteger(priority)||priority<1||priority>4||provider==="__INVALID__"||accountRef==="__INVALID__"||notes==="__INVALID__")finish("invalid");
+ const {error}=await db.rpc("create_uat_commitment",{p_household:sandbox.id,p_request:request,p_name:name,p_amount_sen:amount,p_due:due,p_frequency:frequency,p_variable:form.get("variable")==="on",p_debit:form.get("debit")==="on",p_priority:priority,p_provider:provider,p_account_ref:accountRef,p_notes:notes});
  finish(error?"error":"created");
 }
 export async function managePayment(form:FormData){
@@ -195,6 +206,9 @@ export async function createCommitmentState(
     const due = form.get("due");
     const frequency = form.get("frequency");
     const priority = Number(form.get("priority"));
+    const provider = cleanOpt(form.get("provider"), 120);
+    const accountRef = cleanOpt(form.get("account_ref"), 80);
+    const notes = cleanOpt(form.get("notes"), 300);
     if (
       !sandbox ||
       !uuid(request) ||
@@ -209,9 +223,12 @@ export async function createCommitmentState(
       !["monthly", "one_off"].includes(frequency) ||
       !Number.isInteger(priority) ||
       priority < 1 ||
-      priority > 4
+      priority > 4 ||
+      provider === "__INVALID__" ||
+      accountRef === "__INVALID__" ||
+      notes === "__INVALID__"
     ) {
-      return fail("invalid", "Semak nama bil, amaun, tarikh matang dan keutamaan.");
+      return fail("invalid", "Semak nama bil, amaun, tarikh matang, keutamaan dan panjang nota/rujukan.");
     }
     const { error } = await db.rpc("create_uat_commitment", {
       p_household: sandbox.id,
@@ -223,6 +240,9 @@ export async function createCommitmentState(
       p_variable: form.get("variable") === "on",
       p_debit: form.get("debit") === "on",
       p_priority: priority,
+      p_provider: provider,
+      p_account_ref: accountRef,
+      p_notes: notes,
     });
     if (error) return mapRpcError(error);
     revalidateBillsAll();
@@ -230,5 +250,40 @@ export async function createCommitmentState(
   } catch (err) {
     unstable_rethrow(err);
     return fail("unknown", "Gagal mencipta komitmen. Cuba semula.");
+  }
+}
+
+export async function updateCommitmentMetaState(
+  _prev: ActionState | null,
+  form: FormData,
+): Promise<ActionState> {
+  try {
+    const { db, sandbox } = await uatContext();
+    const commitmentId = form.get("commitment");
+    const provider = cleanOpt(form.get("provider"), 120);
+    const accountRef = cleanOpt(form.get("account_ref"), 80);
+    const notes = cleanOpt(form.get("notes"), 300);
+    if (
+      !sandbox ||
+      !uuid(commitmentId) ||
+      provider === "__INVALID__" ||
+      accountRef === "__INVALID__" ||
+      notes === "__INVALID__"
+    ) {
+      return fail("invalid", "Semak panjang teks pembekal, nombor rujukan, atau nota.");
+    }
+    const { error } = await db.rpc("update_uat_commitment_meta", {
+      p_household: sandbox.id,
+      p_commitment: commitmentId,
+      p_provider: provider,
+      p_account_ref: accountRef,
+      p_notes: notes,
+    });
+    if (error) return mapRpcError(error);
+    revalidateBillsAll();
+    return okSaved("Maklumat fail bil dikemaskini.");
+  } catch (err) {
+    unstable_rethrow(err);
+    return fail("unknown", "Gagal mengemaskini maklumat bil. Cuba semula.");
   }
 }

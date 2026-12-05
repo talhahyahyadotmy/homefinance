@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { ForecastPanel, type HorizonForecast } from "./forecast-panel";
+import { IslamicCornerOrnament } from "./islamic-motifs";
+import { DashboardAttentionMobile } from "./dashboard-attention-mobile";
 import { uatContext } from "../../lib/uat-context";
+import { fetchHouseholdActors } from "../../lib/household-actors";
 import { parseOverview } from "../../lib/dashboard-overview.mjs";
 import { sen } from "../../lib/dashboard-present.mjs";
 
@@ -121,9 +124,10 @@ export default async function Dashboard({
     day: "2-digit",
   }).format(new Date());
 
-  const [parent, result] = await Promise.all([
+  const [parent, result, actors] = await Promise.all([
     db.rpc("own_dashboard_summary"),
     sandbox ? db.rpc("uat_dashboard_overview_v2", { p_household: sandbox.id }) : null,
+    fetchHouseholdActors(db, user.id),
   ]);
 
   const identity =
@@ -163,12 +167,28 @@ export default async function Dashboard({
 
   const period = asOf.slice(0, 7);
   const monthLabel = formatMonthLabel(period);
+  const shortMonth = monthLabel.split(" ")[0] || period;
   const firstName = (identity?.display_name ?? "Ahli Zaimu").trim().split(/\s+/)[0] || "Ahli Zaimu";
 
+  const selfActor = actors.find((a) => a.isPrimary);
+  const partnerActor = actors.find((a) => !a.isPrimary);
+  const selfName = (selfActor?.name ?? firstName).trim().split(/\s+/)[0] || firstName;
+  const partnerName = partnerActor?.name?.trim().split(/\s+/)[0] || null;
+  const getContributionLabel = (key: string): string => {
+    if (key === "you") return `${selfName} (Sendiri)`;
+    if (key === "partner") return partnerName ?? "Pasangan";
+    if (key === "joint") return "Akaun Bersama";
+    if (key === "external") return "Dana Luar";
+    if (key === "unallocated") return "Belum Diagih";
+    return key;
+  };
+  const progressPct = Math.min(100, Math.max(0, k?.progress ?? 0));
+  const activeContributions = c ? c.groups.filter((item) => item.amount > 0) : [];
+
   return (
-    <main className="mx-auto max-w-7xl space-y-5 px-4 py-5 sm:px-6 lg:px-8 lg:py-7">
-      {/* Compact Editorial Greeting Header */}
-      <header className="flex flex-wrap items-end justify-between gap-3">
+    <main className="mx-auto max-w-7xl space-y-4 px-3.5 py-3.5 sm:space-y-5 sm:px-6 sm:py-5 lg:px-8 lg:py-7">
+      {/* Desktop Editorial Greeting Header */}
+      <header className="hidden lg:flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-blue-700">
             Urus kehidupan, bersama ✦
@@ -187,7 +207,7 @@ export default async function Dashboard({
           </p>
         </div>
 
-        <div className="hidden sm:flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Link href="/dashboard/transactions#rekod" prefetch={false} className="zaimu-action text-sm">
             <Icon path="M12 5v14 M5 12h14" size={16} />
             <span>Rekod transaksi</span>
@@ -209,12 +229,243 @@ export default async function Dashboard({
           </Link>
         </section>
       ) : (
-        <div className="flex flex-col gap-5">
-          {/* 4 Editorial KPI Cards: compact 2x2 on mobile, 4-column on lg/desktop */}
-          <section
-            aria-label="Ringkasan kewangan utama"
-            className="order-2 lg:order-1 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4"
-          >
+        <>
+          {/* MOBILE DASHBOARD (1:1 V2.5 Preview — clean, zero Unjuran padat) */}
+          <div className="space-y-3.5 lg:hidden">
+            {/* Compact 1-Row Greeting */}
+            <div className="flex items-center justify-between gap-2 px-0.5">
+              <h1 className="truncate text-base font-extrabold tracking-tight text-slate-900">
+                Apa khabar, {firstName}
+              </h1>
+              <span className="shrink-0 rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-[10px] font-semibold text-slate-600">
+                {formatHumanDate(asOf)}
+              </span>
+            </div>
+
+            {/* Deep-Navy Hero Summary Anchor Card */}
+            <section
+              aria-label="Ringkasan komitmen bulan ini"
+              className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#1e3a5f] via-[#204473] to-[#1d4ed8] p-4 text-white shadow-md"
+            >
+              <IslamicCornerOrnament className="pointer-events-none absolute -top-8 -right-8 h-32 w-32 opacity-30" />
+
+              <div className="relative z-10 space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-blue-200">
+                      Perlu Dibayar Bulan Ini
+                    </p>
+                    <p className="zaimu-money mt-0.5 text-2xl font-extrabold tracking-tight">
+                      {money(k?.required)}
+                    </p>
+                  </div>
+                  <Link
+                    href="/dashboard/bills"
+                    prefetch={false}
+                    className="rounded-lg bg-white/15 px-2.5 py-1 text-[10px] font-semibold text-white transition hover:bg-white/25"
+                  >
+                    Urus Bil ›
+                  </Link>
+                </div>
+
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between text-[11px] text-blue-100">
+                    <span>
+                      Bil diselesaikan ({k?.progress != null ? `${k.progress}%` : "—"})
+                    </span>
+                    <span className="zaimu-money font-bold">{money(k?.paid)}</span>
+                  </div>
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/20">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-sky-300 to-emerald-300 transition-all"
+                      style={{ width: `${progressPct}%` }}
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 pt-0.5 text-[11px]">
+                  <Link
+                    href="/dashboard/transactions"
+                    prefetch={false}
+                    className="rounded-xl border border-white/15 bg-white/10 px-2.5 py-2 text-left transition hover:bg-white/20"
+                  >
+                    <span className="block text-[10px] text-blue-200">
+                      Aliran Keluar {shortMonth}
+                    </span>
+                    <strong className="zaimu-money text-xs">{money(c?.sum)}</strong>
+                  </Link>
+                  <Link
+                    href={k && k.arrears > 0 ? "/dashboard/bills?tab=overdue" : "/dashboard/bills"}
+                    prefetch={false}
+                    className="rounded-xl border border-white/15 bg-white/10 px-2.5 py-2 text-left transition hover:bg-white/20"
+                  >
+                    <span
+                      className={`block text-[10px] ${
+                        k && k.arrears > 0 ? "text-rose-200" : "text-blue-200"
+                      }`}
+                    >
+                      Tunggakan Lampau
+                    </span>
+                    <strong
+                      className={`zaimu-money text-xs ${
+                        k && k.arrears > 0 ? "text-rose-100" : "text-white"
+                      }`}
+                    >
+                      {k == null
+                        ? "—"
+                        : k.arrears > 0
+                          ? money(k.arrears)
+                          : "RM 0.00 · Tiada"}
+                    </strong>
+                  </Link>
+                </div>
+              </div>
+            </section>
+
+            {/* Top 3 Perlu Perhatian Terdekat (Expandable) */}
+            {attention ? (
+              <DashboardAttentionMobile
+                rows={attention.rows}
+                count={attention.count}
+                asOf={asOf}
+              />
+            ) : (
+              <Unavailable>Senarai perhatian tidak tersedia buat masa ini.</Unavailable>
+            )}
+
+            {/* 4 Pintasan Pantas Sebaris */}
+            <nav aria-label="Pintasan pantas" className="grid grid-cols-4 gap-2">
+              <Link
+                href="/dashboard/transactions"
+                prefetch={false}
+                className="flex flex-col items-center gap-1.5 rounded-2xl border border-slate-200/80 bg-white p-2.5 text-center shadow-xs transition hover:border-blue-300"
+              >
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-50 text-blue-700">
+                  <Icon path="M4 7h16 M4 12h16 M4 17h10" size={16} />
+                </span>
+                <span className="text-[10px] font-bold text-slate-700">Belanja</span>
+              </Link>
+              <Link
+                href="/dashboard/debts"
+                prefetch={false}
+                className="flex flex-col items-center gap-1.5 rounded-2xl border border-slate-200/80 bg-white p-2.5 text-center shadow-xs transition hover:border-blue-300"
+              >
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-50 text-blue-700">
+                  <Icon path="M2 7h20v10H2z M2 11h20" size={16} />
+                </span>
+                <span className="text-[10px] font-bold text-slate-700">Hutang</span>
+              </Link>
+              <Link
+                href="/dashboard/assets"
+                prefetch={false}
+                className="flex flex-col items-center gap-1.5 rounded-2xl border border-slate-200/80 bg-white p-2.5 text-center shadow-xs transition hover:border-blue-300"
+              >
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-50 text-blue-700">
+                  <Icon path="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" size={16} />
+                </span>
+                <span className="text-[10px] font-bold text-slate-700">Aset</span>
+              </Link>
+              <Link
+                href={`/dashboard/reports?period=${period}`}
+                prefetch={false}
+                className="flex flex-col items-center gap-1.5 rounded-2xl border border-slate-200/80 bg-white p-2.5 text-center shadow-xs transition hover:border-blue-300"
+              >
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-50 text-blue-700">
+                  <Icon path="M4 20V10 M10 20V4 M16 20V14" size={16} />
+                </span>
+                <span className="text-[10px] font-bold text-slate-700">Laporan</span>
+              </Link>
+            </nav>
+
+            {/* Sumbangan Keluarga (Real Names + Clean Bar) */}
+            <section
+              aria-label="Sumbangan keluarga"
+              className="rounded-2xl border border-slate-200/80 bg-white p-3.5 space-y-2.5 shadow-xs"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-xs font-extrabold text-slate-900">
+                    Sumbangan keluarga · {shortMonth}
+                  </h2>
+                  <p className="text-[10px] text-slate-500">
+                    Dana bersama dipaparkan berasingan
+                  </p>
+                </div>
+                <Link
+                  href={`/dashboard/reports?period=${period}`}
+                  prefetch={false}
+                  className="text-[11px] font-bold text-blue-700 hover:underline"
+                >
+                  Laporan ›
+                </Link>
+              </div>
+
+              {c ? (
+                activeContributions.length === 0 ? (
+                  <p className="text-xs text-slate-500">
+                    Belum ada aliran keluar direkodkan untuk {shortMonth}.
+                  </p>
+                ) : (
+                  <>
+                    <div
+                      aria-hidden="true"
+                      className="flex h-2.5 w-full overflow-hidden rounded-full bg-slate-100"
+                    >
+                      {activeContributions.map((item) => {
+                        const pct = c.sum > 0 ? Math.max(2, (item.amount / c.sum) * 100) : 0;
+                        const meta = contributionMeta[item.key] ?? contributionMeta.unallocated;
+                        return (
+                          <span
+                            key={item.key}
+                            style={{ width: `${pct}%`, backgroundColor: meta.color }}
+                          />
+                        );
+                      })}
+                    </div>
+
+                    <dl className="space-y-1.5 text-[11px]">
+                      {activeContributions.map((item) => {
+                        const meta = contributionMeta[item.key] ?? {
+                          label: item.key,
+                          color: "#94a3b8",
+                          dot: "bg-slate-400",
+                        };
+                        const pct =
+                          c.sum > 0 ? ((item.amount / c.sum) * 100).toFixed(1) : "0.0";
+                        return (
+                          <div key={item.key} className="flex items-center justify-between gap-2">
+                            <dt className="flex min-w-0 items-center gap-1.5 font-medium text-slate-700">
+                              <span
+                                aria-hidden="true"
+                                className={`h-2 w-2 shrink-0 rounded-full ${meta.dot}`}
+                              />
+                              <span className="truncate">{getContributionLabel(item.key)}</span>
+                            </dt>
+                            <dd className="zaimu-money shrink-0 font-bold text-slate-900">
+                              {money(item.amount)}{" "}
+                              <span className="text-[10px] font-normal text-slate-400">
+                                ({pct}%)
+                              </span>
+                            </dd>
+                          </div>
+                        );
+                      })}
+                    </dl>
+                  </>
+                )
+              ) : (
+                <Unavailable>Ringkasan sumbangan bulan ini tidak tersedia.</Unavailable>
+              )}
+            </section>
+          </div>
+
+          {/* DESKTOP DASHBOARD */}
+          <div className="hidden lg:flex lg:flex-col lg:gap-5">
+            {/* 4 Editorial KPI Cards: 4-column on lg/desktop */}
+            <section
+              aria-label="Ringkasan kewangan utama"
+              className="order-2 lg:order-1 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4"
+            >
             {/* KPI 1: Perlu dibayar */}
             <article className="zaimu-card flex flex-col justify-between p-3.5 sm:p-5">
               <div className="flex items-start justify-between gap-2">
@@ -505,11 +756,12 @@ export default async function Dashboard({
                           if (item.amount <= 0) return null;
                           const pct = Math.max(2, (item.amount / c.sum) * 100);
                           const meta = contributionMeta[item.key] ?? contributionMeta.unallocated;
+                          const label = getContributionLabel(item.key);
                           return (
                             <span
                               key={item.key}
                               style={{ width: `${pct}%`, backgroundColor: meta.color }}
-                              title={`${meta.label}: ${money(item.amount)}`}
+                              title={`${label}: ${money(item.amount)}`}
                             />
                           );
                         })}
@@ -523,6 +775,7 @@ export default async function Dashboard({
                           color: "#94a3b8",
                           dot: "bg-slate-400",
                         };
+                        const label = getContributionLabel(item.key);
                         const pct = c.sum > 0 ? Math.round((item.amount / c.sum) * 100) : 0;
                         return (
                           <div key={item.key} className="flex items-center justify-between gap-2 text-sm">
@@ -531,7 +784,7 @@ export default async function Dashboard({
                                 aria-hidden="true"
                                 className={`h-2.5 w-2.5 shrink-0 rounded-full ${meta.dot}`}
                               />
-                              <span className="truncate">{meta.label}</span>
+                              <span className="truncate">{label}</span>
                             </dt>
                             <dd className="flex shrink-0 items-baseline gap-2">
                               <span className="text-xs text-slate-400">{pct}%</span>
@@ -654,7 +907,8 @@ export default async function Dashboard({
               </div>
             )}
           </details>
-        </div>
+          </div>
+        </>
       )}
     </main>
   );

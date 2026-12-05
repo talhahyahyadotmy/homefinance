@@ -187,8 +187,6 @@ export default async function Reports({
     { key: "unallocated", label: "Belum Diagih", color: "#94a3b8" },
   ];
 
-  const ownerBucketLabel = (key: OwnerBucketKey) =>
-    OWNER_BUCKETS.find((b) => b.key === key)?.label ?? "Belum Diagih";
 
   const bucketTotals = new Map<OwnerBucketKey, number>(OWNER_BUCKETS.map((b) => [b.key, 0]));
   for (const c of report?.contributions ?? []) {
@@ -376,15 +374,15 @@ export default async function Reports({
       ) : (
         <>
           {/* 3 Report KPI Cards (1:1 Preview) */}
-          <section className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <div className="zaimu-card p-4">
-              <div className="flex items-center justify-between gap-2">
+          <section className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3">
+            <div className="zaimu-card p-3.5 sm:p-4">
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
                 <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                   Jumlah Perbelanjaan
                 </p>
                 {overallDeltaPct !== null && prevShortLabel && (
                   <span
-                    className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                    className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] sm:text-[11px] font-semibold ${
                       overallDeltaPct <= 0
                         ? "bg-emerald-50 text-emerald-700"
                         : "bg-amber-50 text-amber-700"
@@ -401,7 +399,7 @@ export default async function Reports({
                   </span>
                 )}
               </div>
-              <p className="zaimu-money mt-1.5 text-2xl font-extrabold tracking-tight text-slate-900">
+              <p className="zaimu-money mt-1.5 text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900">
                 {money(summary.cash_out_sen)}
               </p>
               <p className="mt-0.5 text-xs text-slate-500">
@@ -409,19 +407,19 @@ export default async function Reports({
               </p>
             </div>
 
-            <div className="zaimu-card p-4">
-              <div className="flex items-center justify-between gap-2">
+            <div className="zaimu-card p-3.5 sm:p-4">
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
                 <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                   Kadar Simpanan Bersih
                 </p>
-                <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700">
+                <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2 py-0.5 text-[10px] sm:text-[11px] font-semibold text-blue-700">
                   Sasaran 25%
                 </span>
               </div>
               {hasIncome ? (
                 <>
                   <p
-                    className={`zaimu-money mt-1.5 text-2xl font-extrabold tracking-tight ${
+                    className={`zaimu-money mt-1.5 text-xl sm:text-2xl font-extrabold tracking-tight ${
                       saveRatePct > 0 ? "text-emerald-700" : "text-amber-700"
                     }`}
                   >
@@ -433,7 +431,7 @@ export default async function Reports({
                 </>
               ) : summary.internal_movement_sen > 0 ? (
                 <>
-                  <p className="zaimu-money mt-1.5 text-2xl font-extrabold tracking-tight text-emerald-700">
+                  <p className="zaimu-money mt-1.5 text-xl sm:text-2xl font-extrabold tracking-tight text-emerald-700">
                     {money(summary.internal_movement_sen)}
                   </p>
                   <p className="mt-0.5 text-xs text-slate-500">
@@ -442,7 +440,7 @@ export default async function Reports({
                 </>
               ) : (
                 <>
-                  <p className="zaimu-money mt-1.5 text-2xl font-extrabold tracking-tight text-slate-700">
+                  <p className="zaimu-money mt-1.5 text-xl sm:text-2xl font-extrabold tracking-tight text-slate-700">
                     0.0%
                   </p>
                   <p className="mt-0.5 text-xs text-slate-500">
@@ -452,7 +450,7 @@ export default async function Reports({
               )}
             </div>
 
-            <div className="rounded-2xl border border-blue-200/70 bg-gradient-to-br from-[#f0f6ff] to-[#e6f0ff] p-4">
+            <div className="col-span-2 sm:col-span-1 rounded-2xl border border-blue-200/70 bg-gradient-to-br from-[#f0f6ff] to-[#e6f0ff] p-3.5 sm:p-4">
               <p className="text-[11px] font-semibold uppercase tracking-wide text-blue-900/70">
                 Kategori Tertinggi
               </p>
@@ -489,57 +487,6 @@ export default async function Reports({
             contributors={contributorItems}
             prevShortLabel={prevShortLabel}
           />
-
-          {/* Compact Detailed Ledger Breakdown */}
-          <details className="zaimu-card p-5">
-            <summary className="cursor-pointer text-sm font-bold text-slate-900">
-              Lihat perincian aliran tunai &amp; sumber dana mengikut kategori
-            </summary>
-
-            <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-              {(
-                [
-                  ["Perbelanjaan diketahui", summary.known_expense_sen],
-                  ["Prinsipal hutang dibayar", summary.principal_repaid_sen],
-                  ["Pendapatan", summary.income_sen],
-                  ["Pinjaman diterima", summary.borrowed_sen],
-                  ["Kutipan hutang", summary.collected_sen],
-                  ["Pindahan/simpanan dalaman", summary.internal_movement_sen],
-                ] as const
-              ).map(([label, value]) => (
-                <div key={label} className="rounded-xl border border-slate-100 bg-slate-50/70 p-3">
-                  <p className="text-[11px] text-slate-500">{label}</p>
-                  <p className="zaimu-money mt-1 text-sm font-bold text-slate-900">
-                    {money(value)}
-                  </p>
-                </div>
-              ))}
-            </div>
-
-            <div className="mt-5 border-t border-slate-100 pt-4">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                Pecahan Kategori &amp; Sumber Dana
-              </h3>
-              {report.contributions.length === 0 ? (
-                <p className="mt-2 text-xs text-slate-500">Tiada aliran keluar dalam tempoh ini.</p>
-              ) : (
-                <div className="mt-2 divide-y divide-slate-100">
-                  {report.contributions.map((c, i) => (
-                    <div
-                      key={`${c.category}-${c.owner_kind}-${c.owner_user_id ?? "none"}-${i}`}
-                      className="flex items-center justify-between gap-2 py-2 text-xs"
-                    >
-                      <span className="text-slate-700">
-                        <strong className="text-slate-900">{cleanCategoryLabel(c.category)}</strong> ·{" "}
-                        {ownerBucketLabel(ownerBucketKey(c, user.id))}
-                      </span>
-                      <b className="zaimu-money text-slate-900">{money(c.amount_sen)}</b>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </details>
         </>
       )}
     </main>
