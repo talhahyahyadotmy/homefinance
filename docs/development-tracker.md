@@ -168,4 +168,17 @@ Grouped App Shell and More with active navigation, breadcrumb, existing inbox an
   5. **Aset & Servis (`/dashboard/assets`):**
      - 3 status KPIs (registered assets, active warranties, upcoming attention) + header `+ Daftar Aset` smart slide-down drawer (dynamic vehicle vs electronics/warranty fields).
      - `lg:grid-cols-12` master-detail workspace: clickable asset cards with warranty/roadtax countdown (5 cols) + asset detail pane with vertical service timeline and inline `+ Rekod Servis` form (7 cols).
+- **Hotfix V2.3.1 (`128b1e1`):** Replaced accordion bars with `HeaderActionDrawer`, restored deep-navy gradient + `IslamicCornerOrnament` active asset card highlight, and paired inline `Sahkan Penyata` + `Bayar Ansuran` controls in `DebtCardActions`.
+
+## V2.4 — Pilihan 1 Schema & 1:1 Desktop Alignment — Deployed & Verified (D-024)
+- **Status:** Deployed cleanly in 1 push & Production deployment (`myzaimu.vercel.app`), `npm run build` + `npm run typecheck` + `147/147` tests PASS, `0` native selects/date inputs, `33/33` Supabase migrations applied & verified on both `zaimu-preview` (`gzdabhybuelnbphrgumf`) and Production (`ebtnnltsufoddiovtnya`) with `0` un-RLS'd public tables.
+- **Database (`20261204030000_v24_debt_asset_preview_fields.sql`):** Nullable/defaulted Pilihan 1 fields added to `debt_accounts` (`monthly_installment_sen`, `owner_scope`, `owner_user_id`, `debt_category`, `lender`, `due_day`), `assets` (`serial_no`, `plate_no`, `merchant`, `purchase_price_sen`, `'gadget'` type), and `shopping_items` (`created_by`), with backward-compatible default-arg RPCs.
+- **Shared Actor Resolution (`lib/household-actors.ts` + `ActorBadge`):** Uses `admin_list_household_access()` so real member names (`Talhah`, `Shahira`) appear cleanly on badges across all 5 modules.
+- **4-Module Desktop 1:1 Alignment:**
+  1. **Rancangan Perbelanjaan (`/dashboard/shopping`):** List switcher pills, green `Penjimatan vs Rujukan` KPI, top blue `Tambah Item Pantas` bar + strikethrough checklist + SVG % delta pills + actor badges, and `Sejarah Harga Keluarga` lowest-price reference cards.
+  2. **Hutang & Pinjaman (`/dashboard/debts`):** 4-col compact `CreateDebtForm`, 2×2 `SettleDebtForm` grid, Hero `Komitmen Bulanan` & `Disahkan Bulan Ini` cards, owner filter pills, and `ActorBadge` + monthly installment progress bars.
+  3. **Laporan & Sumbangan (`/dashboard/reports`):** Single-row `‹ [Dis YYYY | Tahunan YYYY] ›` switcher + `PDF A4 / Excel / ZIP` buttons, clean non-wrapping header, prev-period delta badges & category trend arrows, `Kadar Simpanan Bersih`, and `Sumbangan Pasangan` donut.
+  4. **Aset & Servis (`/dashboard/assets`):** Preserved deep-navy gradient + `IslamicCornerOrnament` selected asset highlight while matching 4-col compact `AssetCreateForm`, slim single-row `ServiceItems`, 2 summary info boxes, amber `Perlu Perhatian` banner, and actor-badged timeline.
+- **Mobile Preview (`V2.5` pending owner approval):** Interactive preview artifact `zaimu-v24-mobile-preview.html` delivered (0 extra deploys) covering `+ Rekod` chooser bottom sheet, redesigned Mobile Kalendar (`Minggu/Bulan` + sticky agenda), and mobile audit enhancements across all other pages.
 - **Deferred to V3:** Shared Notes (BR-063), Smart Receipt OCR (BR-064), Automated Google Drive Backup OAuth/Scheduler (D-008).
+

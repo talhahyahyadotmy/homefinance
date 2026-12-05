@@ -49,7 +49,7 @@ function useToastActionState(
  * Sleek modern fintech price-delta panel with crisp SVG trend arrows (no classic emoji dots).
  * Updates live as the user types — zero clicks required.
  */
-function LivePriceInsightPanel({
+export function LivePriceInsightPanel({
   itemName,
   quantity,
   unit,
@@ -71,7 +71,7 @@ function LivePriceInsightPanel({
   if (!insight) return null;
 
   return (
-    <div className="mt-2.5 rounded-xl border border-slate-200/80 bg-gradient-to-br from-slate-50/90 to-blue-50/40 p-3 text-xs">
+    <div className="mt-2 rounded-xl border border-slate-200/80 bg-white/90 p-2.5 text-xs">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="font-medium text-slate-500">Kiraan harga seunit</span>
         <span className="zaimu-money font-bold text-slate-900">
@@ -87,18 +87,18 @@ function LivePriceInsightPanel({
             const pillClass = isLower
               ? "border-emerald-200/80 bg-emerald-50/80 text-emerald-900"
               : isHigher
-                ? "border-rose-200/80 bg-rose-50/80 text-rose-900"
+                ? "border-amber-200/80 bg-amber-50/80 text-amber-900"
                 : "border-slate-200 bg-white text-slate-700";
             const iconBg = isLower
               ? "bg-emerald-600/12 text-emerald-700"
               : isHigher
-                ? "bg-rose-600/12 text-rose-700"
+                ? "bg-amber-600/12 text-amber-700"
                 : "bg-slate-200/70 text-slate-600";
 
             return (
               <div
                 key={cmp.sourceLabel}
-                className={`flex items-start gap-2 rounded-lg border px-2.5 py-2 ${pillClass}`}
+                className={`flex items-start gap-2 rounded-lg border px-2.5 py-1.5 ${pillClass}`}
               >
                 <span
                   aria-hidden="true"
@@ -121,13 +121,13 @@ function LivePriceInsightPanel({
                 <div className="min-w-0 flex-1 leading-snug">
                   {isLower ? (
                     <p>
-                      <strong>{cmp.pctDiff.toFixed(1)}% lebih rendah</strong> daripada{" "}
+                      <strong>Harga lebih rendah {cmp.pctDiff.toFixed(1)}%</strong> daripada{" "}
                       <strong>{cmp.sourceLabel}</strong> ({money(cmp.refUnitSen)}/{cmp.normalizedUnit}) ·{" "}
                       <span className="zaimu-money font-bold">Jimat {money(cmp.totalDiffSen)}</span>
                     </p>
                   ) : isHigher ? (
                     <p>
-                      <strong>{cmp.pctDiff.toFixed(1)}% lebih tinggi</strong> daripada{" "}
+                      <strong>Harga lebih tinggi {cmp.pctDiff.toFixed(1)}%</strong> daripada{" "}
                       <strong>{cmp.sourceLabel}</strong> ({money(cmp.refUnitSen)}/{cmp.normalizedUnit}) ·{" "}
                       <span className="zaimu-money font-bold">+{money(cmp.totalDiffSen)}</span>
                     </p>
@@ -157,22 +157,22 @@ export function CreateShoppingListForm({ today }: { today: string }) {
   });
 
   return (
-    <form action={formAction} className="mt-3 max-w-lg space-y-3">
+    <form action={formAction} className="flex flex-wrap items-end gap-3">
       <input type="hidden" name="operation" value="create_list" />
       <input type="hidden" name="list" value={listId} />
-      <label className="block text-sm">
-        Nama senarai
+      <label className="min-w-[200px] flex-1 space-y-1 text-xs font-medium text-slate-700">
+        <span>Nama Senarai / Kedai</span>
         <input
           name="name"
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder="Contoh: Barangan Dapur Mingguan / Watsons"
+          placeholder="cth: Belian Dapur Mydin USJ"
           required
           maxLength={120}
-          className={input}
+          className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
         />
       </label>
-      <div className="space-y-1 text-sm">
+      <div className="w-full space-y-1 text-xs font-medium text-slate-700 sm:w-48">
         <span>Tarikh dirancang</span>
         <ModernDatePicker
           name="date"
@@ -182,8 +182,12 @@ export function CreateShoppingListForm({ today }: { today: string }) {
           ariaLabel="Tarikh belian dirancang"
         />
       </div>
-      <button type="submit" disabled={isPending} className={btn}>
-        {isPending ? "Menyimpan..." : "Cipta senarai"}
+      <button
+        type="submit"
+        disabled={isPending}
+        className="inline-flex min-h-[40px] items-center rounded-xl bg-[#1e3a5f] px-4 py-2 text-xs font-semibold text-white shadow-2xs transition hover:bg-blue-600"
+      >
+        {isPending ? "Menyimpan..." : "Wujudkan Senarai"}
       </button>
     </form>
   );
@@ -467,48 +471,57 @@ export function CheckoutShoppingListForm({
   });
 
   return (
-    <form action={formAction} className="mt-3 max-w-lg space-y-3">
+    <form action={formAction} className="mt-3 space-y-3 text-xs">
       <input type="hidden" name="operation" value="checkout" />
       <input type="hidden" name="list" value={listId} />
       <input type="hidden" name="request" value={requestId} />
       <input type="hidden" name="revision" value={String(revision)} />
-      <label className="block text-sm">
-        Kedai / Pasar
-        <input
-          name="merchant"
-          value={merchant}
-          onChange={(e) => setMerchant(e.target.value)}
-          placeholder="Contoh: Lotus's / Mydin / Watsons / Pasar Tani"
-          required
-          maxLength={120}
-          className={input}
-        />
-      </label>
-      <div className="space-y-1 text-sm">
-        <span>Tarikh belian</span>
-        <ModernDatePicker
-          name="date"
-          defaultValue={buyDate}
-          max={today}
-          required
-          onValueChange={setBuyDate}
-          ariaLabel="Tarikh belian"
-        />
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <label className="block space-y-1 font-medium text-slate-700">
+          <span>Kedai / Pasar</span>
+          <input
+            name="merchant"
+            value={merchant}
+            onChange={(e) => setMerchant(e.target.value)}
+            placeholder="cth: Lotus's / Mydin / Watsons"
+            required
+            maxLength={120}
+            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
+          />
+        </label>
+        <div className="space-y-1 font-medium text-slate-700">
+          <span>Tarikh belian</span>
+          <ModernDatePicker
+            name="date"
+            defaultValue={buyDate}
+            max={today}
+            required
+            onValueChange={setBuyDate}
+            ariaLabel="Tarikh belian"
+          />
+        </div>
+        <label className="block space-y-1 font-medium text-slate-700">
+          <span>Dana peribadi (RM)</span>
+          <input
+            name="personal"
+            inputMode="decimal"
+            value={personal}
+            onChange={(e) => setPersonal(e.target.value)}
+            required
+            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs zaimu-money"
+          />
+        </label>
       </div>
-      <label className="block text-sm">
-        Dana peribadi RM (baki dari Akaun Bersama)
-        <input
-          name="personal"
-          inputMode="decimal"
-          value={personal}
-          onChange={(e) => setPersonal(e.target.value)}
-          required
-          className={input}
-        />
-      </label>
-      <button type="submit" disabled={isPending} className={btn}>
-        {isPending ? "Menyimpan..." : `Sahkan bayaran ${totalLabel}`}
-      </button>
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+        <p className="text-[11px] text-slate-500">Baki bayaran diambil automatik daripada Akaun Bersama.</p>
+        <button
+          type="submit"
+          disabled={isPending}
+          className="inline-flex min-h-[38px] items-center rounded-xl bg-[#1e3a5f] px-4 py-2 text-xs font-semibold text-white transition hover:bg-blue-600"
+        >
+          {isPending ? "Menyimpan..." : `Sahkan bayaran ${totalLabel}`}
+        </button>
+      </div>
     </form>
   );
 }

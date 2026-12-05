@@ -1,14 +1,15 @@
 "use client";
 
-import { useActionState, useEffect, useId, useRef, useState } from "react";
+import { useActionState, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { ActionState } from "../../../lib/action-state";
+import type { ActorProfile } from "../../../lib/household-actors";
 import { ModernSelect } from "../custom-select";
 import { ModernDatePicker } from "../modern-date-picker";
 import { emitActionToast } from "../action-toast";
 import { createDebtState, settleDebtState } from "./actions";
 
-const inputClass = "mt-1 block w-full rounded-xl border border-slate-300 bg-white p-2.5";
-const btnClass = "zaimu-action";
+const compactInput =
+  "w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900";
 
 function nextRequestId(): string {
   return crypto.randomUUID();
@@ -17,7 +18,7 @@ function nextRequestId(): string {
 function FieldError({ id, message }: { id: string; message?: string }) {
   if (!message) return null;
   return (
-    <p id={id} role="alert" className="mt-1 text-xs">
+    <p id={id} role="alert" className="mt-1 text-[11px] font-medium text-rose-700">
       {message}
     </p>
   );
@@ -41,17 +42,17 @@ function ActionBanner({ state }: { state: ActionState | null }) {
       <p
         role="status"
         aria-live="polite"
-        className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900"
+        className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-900"
       >
         {state.message}
       </p>
     );
   }
   return (
-    <div role="alert" className="space-y-1">
+    <div role="alert" className="space-y-1 text-xs">
       <p>{state.message}</p>
       {state.retryable && (
-        <p className="text-xs">
+        <p className="text-[11px]">
           Nilai borang dikekalkan. Tekan simpan semula untuk mencuba lagi dengan permintaan yang sama.
         </p>
       )}
@@ -62,9 +63,11 @@ function ActionBanner({ state }: { state: ActionState | null }) {
 export function CreateDebtForm({
   today,
   initialRequestId,
+  actors = [],
 }: {
   today: string;
   initialRequestId: string;
+  actors?: ActorProfile[];
 }) {
   const idPrefix = useId();
   const [state, formAction, isPending] = useActionState<ActionState | null, FormData>(
@@ -76,6 +79,10 @@ export function CreateDebtForm({
   const [name, setName] = useState("");
   const [direction, setDirection] = useState<"payable" | "receivable">("payable");
   const [principal, setPrincipal] = useState("");
+  const [monthly, setMonthly] = useState("");
+  const [owner, setOwner] = useState("joint");
+  const [category, setCategory] = useState("personal");
+  const [lender, setLender] = useState("");
   const [opening, setOpening] = useState(today);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const lastHandledStateRef = useRef<ActionState | null>(null);
@@ -87,6 +94,10 @@ export function CreateDebtForm({
       setName("");
       setDirection("payable");
       setPrincipal("");
+      setMonthly("");
+      setOwner("joint");
+      setCategory("personal");
+      setLender("");
       setOpening(today);
       setFieldErrors({});
       setRotateOnEdit(false);
@@ -115,93 +126,184 @@ export function CreateDebtForm({
     });
   }
 
+  const ownerOptions = useMemo(() => {
+    const names = actors.map((a) => a.name).join(" & ");
+    return [
+      { value: "joint", label: names ? `Bersama (${names})` : "Bersama (Suami & Isteri)" },
+      ...actors.map((a) => ({ value: `member:${a.userId}`, label: a.name })),
+    ];
+  }, [actors]);
+
   const nameErrId = `${idPrefix}-name-err`;
-  const directionErrId = `${idPrefix}-direction-err`;
   const principalErrId = `${idPrefix}-principal-err`;
+  const monthlyErrId = `${idPrefix}-monthly-err`;
+  const ownerErrId = `${idPrefix}-owner-err`;
   const openingErrId = `${idPrefix}-opening-err`;
   const requestErrId = `${idPrefix}-request-err`;
 
   return (
-    <form action={formAction} className="mt-4 space-y-3">
+    <form action={formAction} className="space-y-3 text-xs">
       <input type="hidden" name="request" value={requestId} />
       <ActionBanner state={state} />
       <FieldError id={requestErrId} message={fieldErrors.request} />
 
-      <label className="block text-sm">
-        Nama hutang
-        <input
-          name="name"
-          value={name}
-          onChange={(e) => {
-            setName(e.target.value);
-            onUserEdit(["name"]);
-          }}
-          required
-          maxLength={120}
-          aria-invalid={Boolean(fieldErrors.name)}
-          aria-describedby={fieldErrors.name ? nameErrId : undefined}
-          className={inputClass}
-        />
-        <FieldError id={nameErrId} message={fieldErrors.name} />
-      </label>
+      {/* Row 1: Matches 1:1 Preview 4-Column Horizontal Grid */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <label className="block space-y-1 font-medium text-slate-700">
+          <span>Nama Pinjaman</span>
+          <input
+            name="name"
+            value={name}
+            onChange={(e) => {
+              setName(e.target.value);
+              onUserEdit(["name"]);
+            }}
+            placeholder="cth: Pembiayaan Peribadi Bank Islam"
+            required
+            maxLength={120}
+            aria-invalid={Boolean(fieldErrors.name)}
+            aria-describedby={fieldErrors.name ? nameErrId : undefined}
+            className={compactInput}
+          />
+          <FieldError id={nameErrId} message={fieldErrors.name} />
+        </label>
 
-      <div className="space-y-1 text-sm">
-        <span>Jenis</span>
-        <ModernSelect
-          name="direction"
-          defaultValue={direction}
-          ariaLabel="Jenis hutang"
-          ariaInvalid={Boolean(fieldErrors.direction)}
-          ariaDescribedby={fieldErrors.direction ? directionErrId : undefined}
-          onValueChange={(val) => {
-            setDirection(val === "receivable" ? "receivable" : "payable");
-            onUserEdit(["direction"]);
-          }}
-          options={[
-            { value: "payable", label: "Perlu dibayar (Payable)" },
-            { value: "receivable", label: "Perlu diterima (Receivable)" },
-          ]}
-        />
-        <FieldError id={directionErrId} message={fieldErrors.direction} />
+        <label className="block space-y-1 font-medium text-slate-700">
+          <span>Baki Semasa (RM)</span>
+          <input
+            name="principal"
+            inputMode="decimal"
+            value={principal}
+            onChange={(e) => {
+              setPrincipal(e.target.value);
+              onUserEdit(["principal"]);
+            }}
+            placeholder="15000"
+            required
+            aria-invalid={Boolean(fieldErrors.principal)}
+            aria-describedby={fieldErrors.principal ? principalErrId : undefined}
+            className={`${compactInput} zaimu-money`}
+          />
+          <FieldError id={principalErrId} message={fieldErrors.principal} />
+        </label>
+
+        <label className="block space-y-1 font-medium text-slate-700">
+          <span>Ansuran Bulanan (RM)</span>
+          <input
+            name="monthly"
+            inputMode="decimal"
+            value={monthly}
+            onChange={(e) => {
+              setMonthly(e.target.value);
+              onUserEdit(["monthly"]);
+            }}
+            placeholder="350"
+            aria-invalid={Boolean(fieldErrors.monthly)}
+            aria-describedby={fieldErrors.monthly ? monthlyErrId : undefined}
+            className={`${compactInput} zaimu-money`}
+          />
+          <FieldError id={monthlyErrId} message={fieldErrors.monthly} />
+        </label>
+
+        <div className="space-y-1 font-medium text-slate-700">
+          <span>Pemilik Akaun</span>
+          <ModernSelect
+            name="owner"
+            defaultValue={owner}
+            ariaLabel="Pemilik akaun pinjaman"
+            ariaInvalid={Boolean(fieldErrors.owner)}
+            ariaDescribedby={fieldErrors.owner ? ownerErrId : undefined}
+            onValueChange={(val) => {
+              setOwner(val);
+              onUserEdit(["owner"]);
+            }}
+            options={ownerOptions}
+          />
+          <FieldError id={ownerErrId} message={fieldErrors.owner} />
+        </div>
       </div>
 
-      <label className="block text-sm">
-        Baki prinsipal pembukaan (RM)
-        <input
-          name="principal"
-          inputMode="decimal"
-          value={principal}
-          onChange={(e) => {
-            setPrincipal(e.target.value);
-            onUserEdit(["principal"]);
-          }}
-          required
-          aria-invalid={Boolean(fieldErrors.principal)}
-          aria-describedby={fieldErrors.principal ? principalErrId : undefined}
-          className={inputClass}
-        />
-        <FieldError id={principalErrId} message={fieldErrors.principal} />
-      </label>
+      {/* Row 2: Category, Bank/Institution, Payable vs Receivable, Opening Date */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="space-y-1 font-medium text-slate-700">
+          <span>Kategori</span>
+          <ModernSelect
+            name="category"
+            defaultValue={category}
+            ariaLabel="Kategori pinjaman"
+            onValueChange={(val) => {
+              setCategory(val);
+              onUserEdit(["category"]);
+            }}
+            options={[
+              { value: "home", label: "Rumah" },
+              { value: "vehicle", label: "Kenderaan" },
+              { value: "education", label: "Pendidikan" },
+              { value: "credit_card", label: "Kad Kredit" },
+              { value: "personal", label: "Peribadi" },
+              { value: "other", label: "Lain-lain" },
+            ]}
+          />
+        </div>
 
-      <div className="space-y-1 text-sm">
-        <span>Tarikh baki pembukaan</span>
-        <ModernDatePicker
-          name="opening"
-          defaultValue={opening}
-          max={today}
-          required
-          ariaLabel="Tarikh baki pembukaan hutang"
-          onValueChange={(iso) => {
-            setOpening(iso);
-            onUserEdit(["opening"]);
-          }}
-        />
-        <FieldError id={openingErrId} message={fieldErrors.opening} />
+        <label className="block space-y-1 font-medium text-slate-700">
+          <span>Bank / Institusi</span>
+          <input
+            name="lender"
+            value={lender}
+            onChange={(e) => {
+              setLender(e.target.value);
+              onUserEdit(["lender"]);
+            }}
+            placeholder="cth: Maybank Islamic / PTPTN"
+            maxLength={120}
+            className={compactInput}
+          />
+        </label>
+
+        <div className="space-y-1 font-medium text-slate-700">
+          <span>Jenis</span>
+          <ModernSelect
+            name="direction"
+            defaultValue={direction}
+            ariaLabel="Jenis hutang"
+            onValueChange={(val) => {
+              setDirection(val === "receivable" ? "receivable" : "payable");
+              onUserEdit(["direction"]);
+            }}
+            options={[
+              { value: "payable", label: "Perlu dibayar" },
+              { value: "receivable", label: "Perlu diterima" },
+            ]}
+          />
+        </div>
+
+        <div className="space-y-1 font-medium text-slate-700">
+          <span>Tarikh Baki</span>
+          <ModernDatePicker
+            name="opening"
+            defaultValue={opening}
+            max={today}
+            required
+            ariaLabel="Tarikh baki pembukaan hutang"
+            onValueChange={(iso) => {
+              setOpening(iso);
+              onUserEdit(["opening"]);
+            }}
+          />
+          <FieldError id={openingErrId} message={fieldErrors.opening} />
+        </div>
       </div>
 
-      <button type="submit" disabled={isPending} className={btnClass}>
-        {isPending ? "Menyimpan..." : "Simpan baki pembukaan"}
-      </button>
+      <div className="flex justify-end gap-2 pt-1">
+        <button
+          type="submit"
+          disabled={isPending}
+          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[#1e3a5f] px-4 py-2 text-xs font-semibold text-white transition hover:bg-blue-600"
+        >
+          {isPending ? "Menyimpan..." : "Simpan Pinjaman"}
+        </button>
+      </div>
     </form>
   );
 }
@@ -212,12 +314,14 @@ export function SettleDebtForm({
   openingOn,
   today,
   initialRequestId,
+  defaultPrincipal = "0",
 }: {
   debtId: string;
   direction: "payable" | "receivable";
   openingOn: string;
   today: string;
   initialRequestId: string;
+  defaultPrincipal?: string;
 }) {
   const idPrefix = useId();
   const [state, formAction, isPending] = useActionState<ActionState | null, FormData>(
@@ -226,7 +330,7 @@ export function SettleDebtForm({
   );
   const [requestId, setRequestId] = useState(initialRequestId);
   const [rotateOnEdit, setRotateOnEdit] = useState(false);
-  const [principal, setPrincipal] = useState("0");
+  const [principal, setPrincipal] = useState(defaultPrincipal);
   const [interest, setInterest] = useState("0");
   const [personal, setPersonal] = useState("0");
   const [date, setDate] = useState(today);
@@ -237,7 +341,7 @@ export function SettleDebtForm({
     if (!state || state === lastHandledStateRef.current) return;
     lastHandledStateRef.current = state;
     if (state.ok) {
-      setPrincipal("0");
+      setPrincipal(defaultPrincipal);
       setInterest("0");
       setPersonal("0");
       setDate(today);
@@ -253,7 +357,7 @@ export function SettleDebtForm({
         setRotateOnEdit(true);
       }
     }
-  }, [state, today]);
+  }, [state, today, defaultPrincipal]);
 
   function onUserEdit(clearedKeys: string[]) {
     if (rotateOnEdit) {
@@ -276,95 +380,113 @@ export function SettleDebtForm({
   const debtErrId = `${idPrefix}-debt-err`;
 
   return (
-    <form action={formAction} className="mt-3 space-y-3">
+    <form action={formAction} className="mt-2 space-y-2.5 text-xs">
       <input type="hidden" name="request" value={requestId} />
       <input type="hidden" name="debt" value={debtId} />
       <ActionBanner state={state} />
       <FieldError id={requestErrId} message={fieldErrors.request} />
       <FieldError id={debtErrId} message={fieldErrors.debt} />
 
-      <label className="block text-sm">
-        Prinsipal (RM)
-        <input
-          name="principal"
-          inputMode="decimal"
-          value={principal}
-          onChange={(e) => {
-            setPrincipal(e.target.value);
-            onUserEdit(["principal", "personal"]);
-          }}
-          required
-          aria-invalid={Boolean(fieldErrors.principal)}
-          aria-describedby={fieldErrors.principal ? principalErrId : undefined}
-          className={inputClass}
-        />
-        <FieldError id={principalErrId} message={fieldErrors.principal} />
-      </label>
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+        <label className="block space-y-1 font-medium text-slate-700">
+          <span>Prinsipal (RM)</span>
+          <input
+            name="principal"
+            inputMode="decimal"
+            value={principal}
+            onChange={(e) => {
+              setPrincipal(e.target.value);
+              onUserEdit(["principal", "personal"]);
+            }}
+            required
+            aria-invalid={Boolean(fieldErrors.principal)}
+            aria-describedby={fieldErrors.principal ? principalErrId : undefined}
+            className={`${compactInput} zaimu-money`}
+          />
+          <FieldError id={principalErrId} message={fieldErrors.principal} />
+        </label>
 
-      {direction === "payable" ? (
-        <>
-          <label className="block text-sm">
-            Faedah (RM)
-            <input
-              name="interest"
-              inputMode="decimal"
-              value={interest}
-              onChange={(e) => {
-                setInterest(e.target.value);
-                onUserEdit(["interest", "principal", "personal"]);
-              }}
-              required
-              aria-invalid={Boolean(fieldErrors.interest)}
-              aria-describedby={fieldErrors.interest ? interestErrId : undefined}
-              className={inputClass}
-            />
-            <FieldError id={interestErrId} message={fieldErrors.interest} />
-          </label>
-          <label className="block text-sm">
-            Dana peribadi (RM) — baki dari dana bersama
-            <input
-              name="personal"
-              inputMode="decimal"
-              value={personal}
-              onChange={(e) => {
-                setPersonal(e.target.value);
-                onUserEdit(["personal"]);
-              }}
-              required
-              aria-invalid={Boolean(fieldErrors.personal)}
-              aria-describedby={fieldErrors.personal ? personalErrId : undefined}
-              className={inputClass}
-            />
-            <FieldError id={personalErrId} message={fieldErrors.personal} />
-          </label>
-        </>
-      ) : (
-        <>
-          <input type="hidden" name="interest" value="0" />
-          <input type="hidden" name="personal" value="0" />
-        </>
-      )}
+        {direction === "payable" ? (
+          <>
+            <label className="block space-y-1 font-medium text-slate-700">
+              <span>Faedah / Keuntungan (RM)</span>
+              <input
+                name="interest"
+                inputMode="decimal"
+                value={interest}
+                onChange={(e) => {
+                  setInterest(e.target.value);
+                  onUserEdit(["interest", "principal", "personal"]);
+                }}
+                required
+                aria-invalid={Boolean(fieldErrors.interest)}
+                aria-describedby={fieldErrors.interest ? interestErrId : undefined}
+                className={`${compactInput} zaimu-money`}
+              />
+              <FieldError id={interestErrId} message={fieldErrors.interest} />
+            </label>
 
-      <div className="space-y-1 text-sm">
-        <span>Tarikh</span>
-        <ModernDatePicker
-          name="date"
-          defaultValue={date}
-          min={openingOn}
-          max={today}
-          required
-          ariaLabel="Tarikh bayaran hutang"
-          onValueChange={(iso) => {
-            setDate(iso);
-            onUserEdit(["date"]);
-          }}
-        />
-        <FieldError id={dateErrId} message={fieldErrors.date} />
+            <label className="block space-y-1 font-medium text-slate-700">
+              <span>Dana peribadi (RM)</span>
+              <input
+                name="personal"
+                inputMode="decimal"
+                value={personal}
+                onChange={(e) => {
+                  setPersonal(e.target.value);
+                  onUserEdit(["personal"]);
+                }}
+                required
+                aria-invalid={Boolean(fieldErrors.personal)}
+                aria-describedby={fieldErrors.personal ? personalErrId : undefined}
+                className={`${compactInput} zaimu-money`}
+              />
+              <FieldError id={personalErrId} message={fieldErrors.personal} />
+            </label>
+          </>
+        ) : (
+          <>
+            <input type="hidden" name="interest" value="0" />
+            <input type="hidden" name="personal" value="0" />
+          </>
+        )}
+
+        <div className="space-y-1 font-medium text-slate-700">
+          <span>Tarikh</span>
+          <ModernDatePicker
+            name="date"
+            defaultValue={date}
+            min={openingOn}
+            max={today}
+            required
+            ariaLabel="Tarikh bayaran hutang"
+            onValueChange={(iso) => {
+              setDate(iso);
+              onUserEdit(["date"]);
+            }}
+          />
+          <FieldError id={dateErrId} message={fieldErrors.date} />
+        </div>
       </div>
 
-      <button type="submit" disabled={isPending} className={btnClass}>
-        {isPending ? "Menyimpan..." : "Sahkan bayaran hutang"}
-      </button>
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+        <span className="text-[11px] text-slate-500">
+          {direction === "payable"
+            ? "Baki bayaran diambil dari Akaun Bersama."
+            : "Direkodkan sebagai kutipan masuk."}
+        </span>
+        <button
+          type="submit"
+          disabled={isPending}
+          className="inline-flex min-h-[36px] items-center rounded-xl bg-[#1e3a5f] px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-blue-600"
+        >
+          {isPending
+            ? "Menyimpan..."
+            : direction === "payable"
+              ? "Sahkan Bayaran"
+              : "Sahkan Kutipan"}
+        </button>
+      </div>
     </form>
   );
 }

@@ -7,6 +7,7 @@ import {
   type HistoryKind,
 } from "../../../lib/history-page.mjs";
 import { uatContext } from "../../../lib/uat-context";
+import { fetchHouseholdActors } from "../../../lib/household-actors";
 import { manageLinkedTransaction, manageTransaction } from "./actions";
 import type { CategoryOption } from "./tx-forms";
 import { TxWorkspace, type ActorProfile } from "./tx-workspace";
@@ -49,12 +50,6 @@ const SUPPORTED_LIFECYCLE_KINDS = new Set([
   "savings",
 ]);
 
-function shortName(raw: string | null | undefined, fallback: string): string {
-  const clean = (raw ?? "").trim();
-  if (!clean) return fallback;
-  return clean.split(/\s+/)[0] || fallback;
-}
-
 export default async function Transactions({
   searchParams,
 }: {
@@ -65,7 +60,7 @@ export default async function Transactions({
     deletedOffset?: string;
   }>;
 }) {
-  const { db, sandbox, member } = await uatContext();
+  const { db, sandbox, member, user } = await uatContext();
   const p = await searchParams;
   const today = new Intl.DateTimeFormat("sv-SE", {
     timeZone: "Asia/Kuala_Lumpur",
@@ -88,7 +83,7 @@ export default async function Transactions({
   });
   const selectedKind = activeQuery.kind;
 
-  const [activeResult, deletedResult, catResult, membersResult] = sandbox
+  const [activeResult, deletedResult, catResult, resolvedActors] = sandbox
     ? await Promise.all([
         db.rpc("uat_transactions_page", {
           p_household: sandbox.id,
@@ -111,13 +106,9 @@ export default async function Transactions({
           .is("archived_at", null)
           .neq("name", "UAT only")
           .order("name"),
-        db
-          .from("household_members")
-          .select("user_id,role")
-          .eq("household_id", sandbox.id)
-          .eq("status", "active"),
+        fetchHouseholdActors(db, user.id),
       ])
-    : [null, null, null, null];
+    : [null, null, null, []];
 
   const categories: CategoryOption[] = (catResult?.data ?? []).map((c) => ({
     id: String(c.id),
@@ -133,32 +124,7 @@ export default async function Transactions({
       ? parseHistoryPage(deletedResult.data, "deleted", deletedQuery.kind)
       : null;
 
-  // Build household actor profiles (Ahli A / Ahli B display names)
-  const memberRows = membersResult?.data ?? [];
-  const memberUserIds = memberRows.map((m) => String(m.user_id));
-  const profileMap = new Map<string, string>();
-  if (sandbox && memberUserIds.length > 0) {
-    const profRes = await db
-      .from("profiles")
-      .select("user_id,display_name")
-      .in("user_id", memberUserIds);
-    for (const pr of profRes.data ?? []) {
-      profileMap.set(String(pr.user_id), String(pr.display_name ?? ""));
-    }
-  }
-  const actors: ActorProfile[] = memberRows
-    .slice()
-    .sort((a, b) => (a.role === "admin" ? -1 : b.role === "admin" ? 1 : 0))
-    .map((m, idx) => {
-      const uid = String(m.user_id);
-      const name = shortName(profileMap.get(uid), idx === 0 ? "Ahli A" : "Ahli B");
-      return {
-        userId: uid,
-        name,
-        initial: name.charAt(0).toUpperCase(),
-        isPrimary: m.role === "admin",
-      };
-    });
+  const actors: ActorProfile[] = resolvedActors;
 
   let externalFailed = false;
   const externalMap: Record<string, number> = {};

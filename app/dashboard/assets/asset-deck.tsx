@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import type { ActorProfile } from "../../../lib/household-actors";
+import { ActorBadge } from "../actor-badge";
 import { IslamicCornerOrnament } from "../islamic-motifs";
 import { ModernDatePicker } from "../modern-date-picker";
 import ServiceItems from "./service-items";
@@ -13,6 +15,10 @@ export type AssetRecord = {
   road_tax_until: string | null;
   insurance_until: string | null;
   warranty_until: string | null;
+  serial_no?: string | null;
+  plate_no?: string | null;
+  merchant?: string | null;
+  purchase_price_sen?: number | string | null;
 };
 
 export type MaintenanceDueRecord = {
@@ -30,6 +36,7 @@ export type ServiceRecord = {
   merchant: string | null;
   invoice_total_sen: number | string;
   transaction_id: string | null;
+  created_by?: string | null;
 };
 
 export type ServiceItemRecord = {
@@ -41,10 +48,11 @@ export type ServiceItemRecord = {
 };
 
 const TYPE_META: Record<string, { label: string; icon: string }> = {
-  car: { label: "Kereta", icon: "M3 15l2-7h14l2 7v5h-3v-3H6v3H3z M7 14h2 M15 14h2" },
+  car: { label: "Kenderaan", icon: "M3 15l2-7h14l2 7v5h-3v-3H6v3H3z M7 14h2 M15 14h2" },
   motorcycle: { label: "Motosikal", icon: "M5 17a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M19 17a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M8 14h6l2-5h-3" },
-  air_conditioner: { label: "Penyaman Udara", icon: "M3 7h18v7H3z M6 17c0 1.5 1 2 1 3 M12 17c0 1.5 1 2 1 3 M18 17c0 1.5 1 2 1 3" },
-  appliance: { label: "Peralatan Rumah", icon: "M5 3h14v18H5z M9 7h6 M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" },
+  air_conditioner: { label: "Elektronik Rumah", icon: "M3 7h18v7H3z M6 17c0 1.5 1 2 1 3 M12 17c0 1.5 1 2 1 3 M18 17c0 1.5 1 2 1 3" },
+  appliance: { label: "Elektronik Rumah", icon: "M5 3h14v18H5z M9 7h6 M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" },
+  gadget: { label: "Gajet", icon: "M4 5h16v11H4z M2 19h20" },
   property: { label: "Hartanah", icon: "M3 10l9-7 9 7v10H3z M9 20v-7h6v7" },
   other: { label: "Aset Lain", icon: "M4 6h16v12H4z M8 10h8 M8 14h5" },
 };
@@ -59,12 +67,40 @@ function daysBetween(fromIso: string, toIso: string): number {
   return Math.round((b - a) / 86400000);
 }
 
-function expiryMeta(dateStr: string | null, today: string) {
-  if (!dateStr) return { text: "Tiada rekod", badge: "bg-slate-100 text-slate-600 border-slate-200" };
+function expiryMeta(dateStr: string | null, today: string, prefix = "Aktif") {
+  if (!dateStr) {
+    return {
+      text: "Tiada rekod tarikh",
+      badge: "bg-slate-100 text-slate-600 border-slate-200",
+    };
+  }
   const diff = daysBetween(today, dateStr);
-  if (diff < 0) return { text: `Tamat ${Math.abs(diff)} hari lalu`, badge: "bg-rose-50 text-rose-700 border-rose-200" };
-  if (diff <= 30) return { text: `${diff} hari lagi`, badge: "bg-amber-50 text-amber-800 border-amber-200" };
-  return { text: `Aktif (${diff} hari lagi)`, badge: "bg-emerald-50 text-emerald-700 border-emerald-200" };
+  if (diff < 0) {
+    return {
+      text: `Tamat ${Math.abs(diff)} hari lalu`,
+      badge: "bg-rose-50 text-rose-700 border-rose-200",
+    };
+  }
+  if (diff <= 30) {
+    return {
+      text: `Hampir tamat · ${diff} hari lagi`,
+      badge: "bg-amber-50 text-amber-800 border-amber-200",
+    };
+  }
+  return {
+    text: `${prefix} · ${diff} hari lagi`,
+    badge: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  };
+}
+
+function resolveActor(
+  actors: readonly ActorProfile[],
+  userId: string | null | undefined,
+): { name: string; variant: "primary" | "partner" } | null {
+  if (!userId) return null;
+  const found = actors.find((a) => a.userId === userId);
+  if (!found) return null;
+  return { name: found.name, variant: found.isPrimary ? "primary" : "partner" };
 }
 
 export function AssetCardDeck({
@@ -72,6 +108,7 @@ export function AssetCardDeck({
   dueList,
   services,
   items,
+  actors = [],
   today,
   recordServiceAction,
   payServiceAction,
@@ -80,6 +117,7 @@ export function AssetCardDeck({
   dueList: MaintenanceDueRecord[];
   services: ServiceRecord[];
   items: ServiceItemRecord[];
+  actors?: ActorProfile[];
   today: string;
   recordServiceAction: (formData: FormData) => void | Promise<void>;
   payServiceAction: (formData: FormData) => void | Promise<void>;
@@ -96,7 +134,7 @@ export function AssetCardDeck({
 
   if (!active) {
     return (
-      <div className="zaimu-card p-8 text-center space-y-2">
+      <div className="zaimu-card space-y-2 p-8 text-center">
         <div className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-blue-700">
           <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
             <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
@@ -118,21 +156,59 @@ export function AssetCardDeck({
   const activeMeta = TYPE_META[active.asset_type] ?? TYPE_META.other;
   const isVehicle = active.asset_type === "car" || active.asset_type === "motorcycle";
 
-  const renewalCards = isVehicle
-    ? ([
-        ["Cukai Jalan (Road Tax)", active.road_tax_until],
-        ["Insurans / Takaful", active.insurance_until],
-        ["Waranti Pengeluar", active.warranty_until],
-      ] as const)
-    : ([["Waranti Pengeluar", active.warranty_until]] as const);
+  const activePrice =
+    active.purchase_price_sen !== null &&
+    active.purchase_price_sen !== undefined &&
+    Number(active.purchase_price_sen) > 0
+      ? money(active.purchase_price_sen)
+      : null;
+
+  const purchaseSubtitle = active.merchant
+    ? `${active.merchant}${activePrice ? ` · ${activePrice}` : ""}`
+    : isVehicle
+      ? active.odometer_km !== null
+        ? `Odometer terkini: ${active.odometer_km.toLocaleString("ms-MY")} km`
+        : "Kenderaan berdaftar"
+      : activePrice
+        ? `Harga belian: ${activePrice}`
+        : "Inventori rumah & waranti keluarga";
+
+  const refSummary = isVehicle
+    ? [
+        active.plate_no || null,
+        active.odometer_km !== null ? `${active.odometer_km.toLocaleString("ms-MY")} km` : null,
+      ]
+        .filter(Boolean)
+        .join(" · ") || "Tiada rekod plat / km"
+    : active.serial_no
+      ? `No. Siri: ${active.serial_no}`
+      : active.merchant
+        ? `${active.merchant}${activePrice ? ` · ${activePrice}` : ""}`
+        : "Resit & waranti digital";
+
+  const statusHeading = isVehicle ? "Roadtax & Insurans" : "Status Waranti";
+  const vehicleDocSummary = (() => {
+    const parts: string[] = [];
+    if (active.road_tax_until) parts.push(`Roadtax: ${active.road_tax_until}`);
+    if (active.insurance_until) parts.push(`Insurans: ${active.insurance_until}`);
+    if (active.warranty_until) parts.push(`Waranti: ${active.warranty_until}`);
+    return parts.length > 0 ? parts.join(" · ") : "Belum direkodkan";
+  })();
+  const docPrimaryDate = isVehicle
+    ? [active.road_tax_until, active.insurance_until, active.warranty_until]
+        .filter((d): d is string => Boolean(d))
+        .sort()[0] ?? null
+    : active.warranty_until;
+  const docMeta = expiryMeta(docPrimaryDate, today, isVehicle ? "Sah" : "Waranti aktif");
 
   return (
     <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-      {/* Left 5 cols: Master Selectable Asset Cards with signature deep-navy active highlight */}
+      {/* Left 5 cols: Asset Selector Cards (KEEPS deep-navy gradient + Islamic motif on active selection) */}
       <div className="space-y-3 lg:col-span-5" role="tablist" aria-label="Senarai aset keluarga">
         {assets.map((asset) => {
           const selected = asset.id === active.id;
           const meta = TYPE_META[asset.asset_type] ?? TYPE_META.other;
+          const isAssetVehicle = asset.asset_type === "car" || asset.asset_type === "motorcycle";
           const assetServices = services.filter((s) => s.asset_id === asset.id);
           const unpaidCount = assetServices.filter(
             (s) => !s.transaction_id && Number(s.invoice_total_sen) > 0,
@@ -141,7 +217,18 @@ export function AssetCardDeck({
             [asset.road_tax_until, asset.insurance_until, asset.warranty_until]
               .filter((d): d is string => Boolean(d))
               .sort()[0] ?? null;
-          const exp = expiryMeta(soonestExpiry, today);
+          const exp = expiryMeta(soonestExpiry, today, isAssetVehicle ? "Aktif" : "Waranti aktif");
+
+          const cardSubline = isAssetVehicle
+            ? [
+                asset.plate_no || null,
+                asset.odometer_km !== null ? `${asset.odometer_km.toLocaleString("ms-MY")} km` : null,
+              ]
+                .filter(Boolean)
+                .join(" · ") || "Kenderaan berdaftar"
+            : asset.serial_no
+              ? `No. Siri: ${asset.serial_no}`
+              : asset.merchant || "Peralatan berdaftar";
 
           return (
             <button
@@ -167,7 +254,7 @@ export function AssetCardDeck({
               )}
 
               <div className="relative z-10 flex items-start justify-between gap-2.5">
-                <div className="flex items-start gap-3 min-w-0">
+                <div className="flex min-w-0 items-start gap-3">
                   <span
                     className={`mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
                       selected ? "bg-white/15 text-white" : "bg-blue-50 text-blue-700"
@@ -203,13 +290,11 @@ export function AssetCardDeck({
                       {asset.name}
                     </h3>
                     <p
-                      className={`mt-0.5 text-xs ${
+                      className={`mt-0.5 truncate text-xs ${
                         selected ? "text-blue-100/90" : "text-slate-500"
                       }`}
                     >
-                      {asset.odometer_km !== null
-                        ? `${asset.odometer_km.toLocaleString("ms-MY")} km`
-                        : `${assetServices.length} rekod servis`}
+                      {cardSubline}
                     </p>
                   </div>
                 </div>
@@ -228,7 +313,7 @@ export function AssetCardDeck({
               </div>
 
               <div
-                className={`relative z-10 mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t pt-2.5 ${
+                className={`relative z-10 mt-3 flex flex-wrap items-center justify-between gap-2 border-t pt-2.5 ${
                   selected ? "border-white/15" : "border-slate-100"
                 }`}
               >
@@ -252,26 +337,17 @@ export function AssetCardDeck({
         })}
       </div>
 
-      {/* Right 7 cols: Asset Detail + Top-Right Navy "+ Rekod Servis" Button + Vertical Service Timeline */}
+      {/* Right 7 cols: Asset Detail + "+ Rekod Servis" Button + 2 Info Boxes + Timeline */}
       <article key={active.id} className="zaimu-slot-panel zaimu-card space-y-5 p-4 sm:p-6 lg:col-span-7">
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
-          <div>
+          <div className="min-w-0">
             <span className="inline-flex rounded-md bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700">
               {activeMeta.label}
             </span>
             <h2 className="mt-1.5 text-lg font-extrabold tracking-tight text-slate-900">
               {active.name}
             </h2>
-            {isVehicle && (
-              <p className="mt-0.5 text-xs text-slate-500">
-                Odometer terkini:{" "}
-                <strong className="text-slate-800">
-                  {active.odometer_km !== null
-                    ? `${active.odometer_km.toLocaleString("ms-MY")} km`
-                    : "Tiada rekod km"}
-                </strong>
-              </p>
-            )}
+            <p className="mt-0.5 text-xs text-slate-500">{purchaseSubtitle}</p>
           </div>
 
           <button
@@ -286,67 +362,90 @@ export function AssetCardDeck({
           </button>
         </div>
 
-        {/* Inline Slide-Down Record Service Form */}
+        {/* Inline Quick Record Service Form (Compact Preview Layout) */}
         {showServiceForm && (
-          <section className="rounded-xl border border-blue-200 bg-blue-50/40 p-4">
-            <div className="mb-3 flex items-center justify-between gap-2">
-              <p className="text-xs font-bold text-[#1e3a5f]">
-                Rekod servis baharu untuk {active.name}
-              </p>
-              <button
-                type="button"
-                onClick={() => setShowServiceForm(false)}
-                className="text-xs font-semibold text-slate-500 hover:text-slate-800"
-              >
-                Tutup
-              </button>
-            </div>
-            <form action={recordServiceAction} className="max-w-xl space-y-3 text-xs">
+          <section className="rounded-xl border border-blue-200 bg-blue-50/40 p-3.5">
+            <form action={recordServiceAction} className="space-y-3 text-xs">
               <input type="hidden" name="request" value={reqKey} />
               <input type="hidden" name="asset" value={active.id} />
-              <div className="grid gap-2.5 sm:grid-cols-2">
-                <div className="space-y-1">
-                  <span>Tarikh servis</span>
-                  <ModernDatePicker name="date" defaultValue={today} max={today} required ariaLabel="Tarikh servis" />
+              <div className={`grid grid-cols-1 gap-2.5 ${isVehicle ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
+                <div className="space-y-1 font-medium text-slate-700">
+                  <span>Tarikh Servis</span>
+                  <ModernDatePicker
+                    name="date"
+                    defaultValue={today}
+                    max={today}
+                    required
+                    ariaLabel="Tarikh servis"
+                  />
                 </div>
+                <label className="block space-y-1 font-medium text-slate-700">
+                  <span>Bengkel / Pusat Servis</span>
+                  <input
+                    name="merchant"
+                    maxLength={120}
+                    placeholder={isVehicle ? "cth: Perodua Service" : "cth: Samsung Malaysia"}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
+                  />
+                </label>
                 {isVehicle && (
-                  <label className="block space-y-1">
-                    Mileage semasa servis (km)
-                    <input type="number" name="km" min={0} max={10000000} placeholder="Contoh: 65000" className="w-full" />
+                  <label className="block space-y-1 font-medium text-slate-700">
+                    <span>Mileage Semasa (km)</span>
+                    <input
+                      type="number"
+                      name="km"
+                      min={0}
+                      max={10000000}
+                      placeholder="cth: 65000"
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs zaimu-money"
+                    />
                   </label>
                 )}
               </div>
-              <label className="block space-y-1">
-                Bengkel / pusat servis / pembekal
-                <input name="merchant" maxLength={120} placeholder="Contoh: Perodua Service / Samsung Malaysia" className="w-full" />
-              </label>
-              <ServiceItems />
-              <button type="submit" className="zaimu-action">
-                Simpan rekod servis
-              </button>
+
+              <ServiceItems isVehicle={isVehicle} />
+
+              <div className="flex justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setShowServiceForm(false)}
+                  className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  className="rounded-lg bg-[#1e3a5f] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-blue-600"
+                >
+                  Simpan Rekod
+                </button>
+              </div>
             </form>
           </section>
         )}
 
-        {/* Renewal / Warranty Countdown Cards */}
-        <div className={`grid gap-3 ${isVehicle ? "sm:grid-cols-3" : "sm:grid-cols-1"}`}>
-          {renewalCards.map(([label, dt]) => {
-            const st = expiryMeta(dt, today);
-            return (
-              <div
-                key={label}
-                className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5"
-              >
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                  {label}
-                </p>
-                <p className="mt-1 text-sm font-bold text-slate-900">{dt ?? "—"}</p>
-                <span className={`mt-1.5 inline-block rounded-full border px-2 py-0.5 text-[10px] font-semibold ${st.badge}`}>
-                  {st.text}
-                </span>
-              </div>
-            );
-          })}
+        {/* 2 Summary Boxes (Matches Preview 1:1) */}
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          <div className="rounded-xl border border-slate-100 bg-slate-50/80 p-3">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+              {statusHeading}
+            </p>
+            <p className="mt-1 text-xs font-bold text-slate-800">
+              {isVehicle ? vehicleDocSummary : active.warranty_until ? `Waranti sah hingga ${active.warranty_until}` : "Tiada rekod tarikh"}
+            </p>
+            <span className={`mt-1.5 inline-block rounded-full border px-2 py-0.5 text-[10px] font-semibold ${docMeta.badge}`}>
+              {docMeta.text}
+            </span>
+          </div>
+          <div className="rounded-xl border border-slate-100 bg-slate-50/80 p-3">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+              Rujukan Aset
+            </p>
+            <p className="mt-1 text-xs font-bold text-slate-800">{refSummary}</p>
+            {active.merchant && active.serial_no && !isVehicle && (
+              <p className="mt-0.5 text-[11px] text-slate-500">{active.merchant}</p>
+            )}
+          </div>
         </div>
 
         {/* Next Scheduled Maintenance */}
@@ -372,66 +471,83 @@ export function AssetCardDeck({
           </div>
         )}
 
-        {/* Vertical Service Timeline */}
+        {/* Vertical Service Timeline (1:1 Preview) */}
         <div className="space-y-3">
           <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-            Garis Masa Servis &amp; Invois
+            Garis Masa Servis &amp; Penyelenggaraan
           </h3>
           {activeServices.length === 0 ? (
             <p className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 p-4 text-center text-xs text-slate-500">
               Belum ada sejarah servis bagi aset ini.
             </p>
           ) : (
-            <div className="relative pl-5 space-y-3 before:absolute before:left-[7px] before:top-2 before:bottom-2 before:w-0.5 before:bg-blue-100">
+            <div className="relative space-y-3 pl-5 before:absolute before:left-[7px] before:top-2 before:bottom-2 before:w-0.5 before:bg-blue-100">
               {activeServices.map((s) => {
                 const serviceItems = items.filter((i) => i.service_id === s.id);
                 const unpaid = !s.transaction_id && Number(s.invoice_total_sen) > 0;
+                const totalNum = Number(s.invoice_total_sen);
+                const actor = resolveActor(actors, s.created_by);
+                const headline =
+                  serviceItems.length > 0
+                    ? serviceItems.map((i) => i.name).join(" + ")
+                    : s.merchant || "Servis berkala";
+
                 return (
                   <div
                     key={s.id}
-                    className="relative rounded-xl border border-slate-200/80 bg-white p-3.5 transition hover:border-blue-200 hover:bg-slate-50/50"
+                    className="relative rounded-xl border border-slate-100 bg-white p-3.5 shadow-2xs transition hover:border-blue-200 hover:bg-slate-50/60"
                   >
-                    <span className="absolute -left-[21px] top-4 h-3 w-3 rounded-full border-2 border-white bg-blue-600 shadow-2xs" />
-                    <div className="flex flex-wrap items-start justify-between gap-2 text-sm">
-                      <div>
+                    <span className="absolute -left-[21px] top-4 h-3 w-3 rounded-full border-2 border-white bg-blue-600 shadow-xs" />
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1">
                         <p className="text-[11px] font-semibold text-blue-700">
                           {s.serviced_on}
-                          {s.odometer_km !== null ? ` · ${s.odometer_km.toLocaleString("ms-MY")} km` : ""}
+                          {s.odometer_km !== null
+                            ? ` · ${s.odometer_km.toLocaleString("ms-MY")} km`
+                            : ""}
                         </p>
-                        <p className="mt-0.5 font-bold text-slate-900">
-                          {s.merchant || "Servis berkala"}
+                        <p className="mt-0.5 text-xs font-bold text-slate-900">{headline}</p>
+                        <p className="mt-0.5 text-[11px] text-slate-500">
+                          {s.merchant || "Pusat Servis"}
                         </p>
                       </div>
-                      <div className="text-right">
-                        <p className="zaimu-money font-bold text-slate-900">
-                          {money(s.invoice_total_sen)}
-                        </p>
-                        <span
-                          className="zaimu-status mt-1"
-                          data-kind={s.transaction_id ? "paid" : unpaid ? "unpaid" : "neutral"}
-                        >
-                          {s.transaction_id
-                            ? "Sudah dibayar"
-                            : unpaid
-                              ? "Belum dibayar"
-                              : "Tanpa kos"}
+                      <div className="flex shrink-0 flex-col items-end gap-1">
+                        <span className="zaimu-money text-xs font-extrabold text-slate-900">
+                          {totalNum > 0 ? money(totalNum) : "Percuma / Waranti"}
                         </span>
+                        <div className="flex flex-wrap items-center justify-end gap-1.5">
+                          {actor && <ActorBadge name={actor.name} variant={actor.variant} />}
+                          {unpaid && (
+                            <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-semibold text-rose-700">
+                              Belum bayar
+                            </span>
+                          )}
+                        </div>
                       </div>
                     </div>
 
-                    {serviceItems.length > 0 && (
-                      <ul className="mt-2.5 space-y-1 border-t border-slate-100 pt-2 text-xs text-slate-600">
-                        {serviceItems.map((i) => (
-                          <li key={i.id} className="flex justify-between gap-2">
-                            <span>{i.name} × {i.quantity}</span>
-                            <span className="zaimu-money font-medium text-slate-800">{money(i.amount_sen)}</span>
-                          </li>
-                        ))}
-                      </ul>
+                    {serviceItems.length > 1 && (
+                      <details className="mt-2.5 border-t border-slate-100 pt-2 text-xs text-slate-600">
+                        <summary className="cursor-pointer font-semibold text-slate-600">
+                          Perincian {serviceItems.length} item servis
+                        </summary>
+                        <ul className="mt-1.5 space-y-1">
+                          {serviceItems.map((i) => (
+                            <li key={i.id} className="flex justify-between gap-2">
+                              <span>
+                                {i.name} × {i.quantity}
+                              </span>
+                              <span className="zaimu-money font-medium text-slate-800">
+                                {money(i.amount_sen)}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      </details>
                     )}
 
                     {unpaid && (
-                      <details className="mt-3 border-t border-slate-100 pt-2.5">
+                      <details className="mt-2.5 border-t border-slate-100 pt-2">
                         <summary className="cursor-pointer text-xs font-semibold text-blue-700">
                           Rekod bayaran penuh invois ini
                         </summary>
@@ -441,11 +557,24 @@ export function AssetCardDeck({
                           <div className="grid gap-2.5 sm:grid-cols-2">
                             <div className="space-y-1">
                               <span>Tarikh bayar</span>
-                              <ModernDatePicker name="date" min={s.serviced_on} max={today} defaultValue={today} required ariaLabel="Tarikh bayar invois" />
+                              <ModernDatePicker
+                                name="date"
+                                min={s.serviced_on}
+                                max={today}
+                                defaultValue={today}
+                                required
+                                ariaLabel="Tarikh bayar invois"
+                              />
                             </div>
                             <label className="block space-y-1">
-                              Dana peribadi RM (baki dana bersama)
-                              <input name="personal" inputMode="decimal" defaultValue="0" required className="w-full" />
+                              Dana peribadi (RM)
+                              <input
+                                name="personal"
+                                inputMode="decimal"
+                                defaultValue="0"
+                                required
+                                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs zaimu-money"
+                              />
                             </label>
                           </div>
                           <button type="submit" className="zaimu-action">

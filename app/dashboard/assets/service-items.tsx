@@ -1,7 +1,115 @@
 "use client";
+
 import { useState } from "react";
-const input="mt-1 block w-full rounded-lg border border-slate-300 bg-white p-2";
-export default function ServiceItems(){
- const [count,setCount]=useState(1);
- return <div className="space-y-3">{Array.from({length:count},(_,i)=><fieldset key={i} className="rounded-xl border border-slate-200 p-3 space-y-2"><legend className="px-2 text-sm font-semibold">Item {i+1}</legend><label className="block text-sm">Nama item<input name={"name"+i} required maxLength={120} className={input}/></label><div className="grid grid-cols-1 gap-2 sm:grid-cols-2"><label className="text-sm">Kuantiti<input type="number" min={1} max={1000} name={"qty"+i} defaultValue={1} required className={input}/></label><label className="text-sm">Jumlah item (RM)<input name={"amount"+i} inputMode="decimal" required className={input}/></label><label className="text-sm">Ulang (hari)<input name={"days"+i} type="number" min={1} max={36500} className={input}/></label><label className="text-sm">Ulang (km)<input name={"mileage"+i} type="number" min={1} max={1000000} className={input}/></label></div></fieldset>)}<div className="flex gap-3"><button type="button" disabled={count===10} onClick={()=>setCount(c=>c+1)} className="zaimu-secondary disabled:opacity-50">+ Item</button><button type="button" disabled={count===1} onClick={()=>setCount(c=>c-1)} className="zaimu-secondary disabled:opacity-50">Remove last</button></div><p className="text-xs text-slate-500">Amaun ialah jumlah baris, bukan harga seunit. Maksimum 10 item per invois dalam borang ini.</p></div>;
+
+const cellInput =
+  "w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900";
+
+export default function ServiceItems({ isVehicle = true }: { isVehicle?: boolean }) {
+  const [count, setCount] = useState(1);
+
+  return (
+    <div className="space-y-2.5">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+          Senarai Item Servis / Gantian
+        </span>
+        <span className="text-[11px] text-slate-400">Amaun ialah jumlah baris</span>
+      </div>
+
+      <div className="space-y-2">
+        {Array.from({ length: count }, (_, i) => (
+          <div
+            key={i}
+            className="grid grid-cols-1 gap-2 rounded-xl border border-slate-200/80 bg-white p-2.5 sm:grid-cols-12"
+          >
+            <label
+              className={`block space-y-1 text-[11px] font-medium text-slate-600 ${
+                isVehicle ? "sm:col-span-4" : "sm:col-span-6"
+              }`}
+            >
+              <span>Item {i + 1}</span>
+              <input
+                name={"name" + i}
+                required
+                maxLength={120}
+                placeholder={isVehicle ? "cth: Minyak Enjin" : "cth: Servis Cuci Kimia"}
+                className={cellInput}
+              />
+            </label>
+
+            <label className="block space-y-1 text-[11px] font-medium text-slate-600 sm:col-span-2">
+              <span>Qty</span>
+              <input
+                type="number"
+                min={1}
+                max={1000}
+                name={"qty" + i}
+                defaultValue={1}
+                required
+                className={`${cellInput} zaimu-money`}
+              />
+            </label>
+
+            <label className="block space-y-1 text-[11px] font-medium text-slate-600 sm:col-span-2">
+              <span>Kos (RM)</span>
+              <input
+                name={"amount" + i}
+                inputMode="decimal"
+                placeholder="180.00"
+                required
+                className={`${cellInput} zaimu-money`}
+              />
+            </label>
+
+            <label className="block space-y-1 text-[11px] font-medium text-slate-600 sm:col-span-2">
+              <span>Ulang (hari)</span>
+              <input
+                name={"days" + i}
+                type="number"
+                min={1}
+                max={36500}
+                placeholder="180"
+                className={`${cellInput} zaimu-money`}
+              />
+            </label>
+
+            {isVehicle && (
+              <label className="block space-y-1 text-[11px] font-medium text-slate-600 sm:col-span-2">
+                <span>Ulang (km)</span>
+                <input
+                  name={"mileage" + i}
+                  type="number"
+                  min={1}
+                  max={1000000}
+                  placeholder="10000"
+                  className={`${cellInput} zaimu-money`}
+                />
+              </label>
+            )}
+          </div>
+        ))}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          disabled={count === 10}
+          onClick={() => setCount((c) => c + 1)}
+          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition hover:border-blue-300 hover:bg-blue-50 disabled:opacity-50"
+        >
+          + Tambah Item
+        </button>
+        {count > 1 && (
+          <button
+            type="button"
+            onClick={() => setCount((c) => Math.max(1, c - 1))}
+            className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-50"
+          >
+            Buang Baris
+          </button>
+        )}
+      </div>
+    </div>
+  );
 }

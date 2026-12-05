@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { HeaderActionDrawer } from "../header-action-drawer";
 import { SandboxEmpty } from "../module-ui";
+import { fetchHouseholdActors } from "../../../lib/household-actors";
 import { uatContext } from "../../../lib/uat-context";
 import { createAsset, recordService, payService } from "./actions";
 import { AssetCreateForm } from "./asset-create-form";
@@ -34,7 +35,7 @@ export default async function Assets({
 }: {
   searchParams: Promise<{ status?: string }>;
 }) {
-  const { db, sandbox } = await uatContext();
+  const { db, sandbox, user } = await uatContext();
   const p = await searchParams;
   const today = new Intl.DateTimeFormat("sv-SE", {
     timeZone: "Asia/Kuala_Lumpur",
@@ -43,14 +44,33 @@ export default async function Assets({
     day: "2-digit",
   }).format(new Date());
 
-  const [assets, services, items, due] = sandbox
+  const [assets, services, items, due, actors] = sandbox
     ? await Promise.all([
-        db.from("assets").select("*", { count: "exact" }).eq("household_id", sandbox.id).order("name").limit(1000),
-        db.from("maintenance_services").select("*", { count: "exact" }).eq("household_id", sandbox.id).order("serviced_on", { ascending: false }).limit(1000),
-        db.from("maintenance_items").select("*", { count: "exact" }).eq("household_id", sandbox.id).limit(1000),
-        db.from("maintenance_due").select("*", { count: "exact" }).eq("household_id", sandbox.id).limit(1000),
+        db
+          .from("assets")
+          .select("*", { count: "exact" })
+          .eq("household_id", sandbox.id)
+          .order("name")
+          .limit(1000),
+        db
+          .from("maintenance_services")
+          .select("*", { count: "exact" })
+          .eq("household_id", sandbox.id)
+          .order("serviced_on", { ascending: false })
+          .limit(1000),
+        db
+          .from("maintenance_items")
+          .select("*", { count: "exact" })
+          .eq("household_id", sandbox.id)
+          .limit(1000),
+        db
+          .from("maintenance_due")
+          .select("*", { count: "exact" })
+          .eq("household_id", sandbox.id)
+          .limit(1000),
+        fetchHouseholdActors(db, user.id),
       ])
-    : [null, null, null, null];
+    : [null, null, null, null, []];
 
   const rows = (assets?.data ?? []) as AssetRecord[];
   const serviceRows = (services?.data ?? []) as ServiceRecord[];
@@ -59,30 +79,70 @@ export default async function Assets({
     (r) => r && (r.error || r.count !== r.data?.length),
   );
 
-  const vehicleCount = rows.filter((a) => a.asset_type === "car" || a.asset_type === "motorcycle").length;
+  const vehicleCount = rows.filter(
+    (a) => a.asset_type === "car" || a.asset_type === "motorcycle",
+  ).length;
   const activeWarrantyOrDocCount = rows.filter((a) =>
     [a.warranty_until, a.road_tax_until, a.insurance_until].some(
       (dt) => dt !== null && daysBetween(today, dt) >= 0,
     ),
   ).length;
-  const unpaidInvoicesCount = serviceRows.filter(
-    (s) => !s.transaction_id && Number(s.invoice_total_sen) > 0,
-  ).length;
-  const expiringSoonCount = rows.filter((a) =>
-    [a.warranty_until, a.road_tax_until, a.insurance_until].some((dt) => {
-      if (!dt) return false;
-      const d = daysBetween(today, dt);
-      return d <= 30;
-    }),
-  ).length;
-  const attentionTotal = unpaidInvoicesCount + expiringSoonCount;
+
+  // Compute specific top attention item for the 3rd amber KPI card (matching preview)
+  type UrgentItem = { title: string; subtitle: string; days: number };
+  const urgents: UrgentItem[] = [];
+  const assetById = new Map(rows.map((a) => [a.id, a]));
+
+  for (const s of serviceRows) {
+    if (!s.transaction_id && Number(s.invoice_total_sen) > 0) {
+      const a = assetById.get(s.asset_id);
+      urgents.push({
+        title: "Invois Servis Belum Bayar",
+        subtitle: `${a?.name ?? "Aset"} · ${s.merchant || s.serviced_on}`,
+        days: -999,
+      });
+    }
+  }
+  for (const d of dueRows) {
+    if (d.next_due_on) {
+      const diff = daysBetween(today, d.next_due_on);
+      if (diff <= 30) {
+        const a = assetById.get(d.asset_id);
+        urgents.push({
+          title: d.next_due_km ? `${d.name} (${d.next_due_km.toLocaleString("ms-MY")} km)` : d.name,
+          subtitle: `${a?.name ?? "Aset"} · ${diff < 0 ? `lewat ${Math.abs(diff)} hari` : `${diff} hari lagi`}`,
+          days: diff,
+        });
+      }
+    }
+  }
+  for (const a of rows) {
+    const checks: Array<[string, string | null]> = [
+      ["Roadtax Tamat", a.road_tax_until],
+      ["Insurans Tamat", a.insurance_until],
+      ["Waranti Tamat", a.warranty_until],
+    ];
+    for (const [label, dt] of checks) {
+      if (!dt) continue;
+      const diff = daysBetween(today, dt);
+      if (diff <= 30) {
+        urgents.push({
+          title: label,
+          subtitle: `${a.name} · ${diff < 0 ? `lewat ${Math.abs(diff)} hari` : `${diff} hari lagi`}`,
+          days: diff,
+        });
+      }
+    }
+  }
+  urgents.sort((a, b) => a.days - b.days);
+  const topUrgent = urgents[0] ?? null;
 
   return (
     <main className="zaimu-module">
       <HeaderActionDrawer
         eyebrow="Inventori & Penyelenggaraan"
         title="Aset & Servis"
-        subtitle="Pantau servis kenderaan, cukai jalan serta tempoh waranti peralatan elektronik rumah."
+        subtitle="Pantau servis kenderaan, roadtax serta tempoh waranti peralatan elektronik rumah."
         actionLabel="Daftar Aset"
         drawerTitle="Daftar Aset Keluarga Baharu"
         drawerHint="Medan borang bertukar pintar mengikut jenis aset (Kenderaan vs Elektronik/Waranti)."
@@ -102,18 +162,18 @@ export default async function Assets({
         <p role="alert">Data aset tidak lengkap atau tidak dapat dimuatkan.</p>
       ) : (
         <>
-          {/* 3 Asset Status Anchor KPIs */}
+          {/* 3 Asset Status KPIs */}
           <section className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <div className="zaimu-card p-4 flex items-center justify-between gap-3">
+            <div className="zaimu-card flex items-center justify-between gap-3 p-4">
               <div>
                 <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                   Aset Berdaftar
                 </p>
-                <p className="mt-1 text-xl font-extrabold text-slate-900 zaimu-money">
+                <p className="zaimu-money mt-1 text-xl font-extrabold text-slate-900">
                   {rows.length} aset
                 </p>
                 <p className="mt-0.5 text-xs text-slate-500">
-                  {vehicleCount} kenderaan · {rows.length - vehicleCount} elektronik &amp; lain
+                  {vehicleCount} kenderaan · {rows.length - vehicleCount} elektronik/gajet
                 </p>
               </div>
               <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700">
@@ -124,16 +184,16 @@ export default async function Assets({
               </span>
             </div>
 
-            <div className="zaimu-card p-4 flex items-center justify-between gap-3">
+            <div className="zaimu-card flex items-center justify-between gap-3 p-4">
               <div>
                 <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                  Waranti / Dokumen Aktif
+                  Waranti Aktif
                 </p>
-                <p className="mt-1 text-xl font-extrabold text-emerald-700 zaimu-money">
+                <p className="zaimu-money mt-1 text-xl font-extrabold text-emerald-700">
                   {activeWarrantyOrDocCount} aktif
                 </p>
                 <p className="mt-0.5 text-xs text-slate-500">
-                  Waranti, roadtax &amp; insurans sah
+                  Resit, roadtax &amp; waranti sah
                 </p>
               </div>
               <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
@@ -145,38 +205,38 @@ export default async function Assets({
             </div>
 
             <div
-              className={`rounded-2xl border p-4 flex items-center justify-between gap-3 ${
-                attentionTotal > 0
+              className={`flex items-center justify-between gap-3 rounded-2xl border p-4 ${
+                topUrgent
                   ? "border-amber-200/80 bg-amber-50/55"
                   : "border-blue-200/70 bg-gradient-to-br from-[#f0f6ff] to-[#e6f0ff]"
               }`}
             >
-              <div>
+              <div className="min-w-0">
                 <p
                   className={`text-[11px] font-semibold uppercase tracking-wide ${
-                    attentionTotal > 0 ? "text-amber-800" : "text-blue-900/70"
+                    topUrgent ? "text-amber-800" : "text-blue-900/70"
                   }`}
                 >
                   Perlu Perhatian
                 </p>
                 <p
-                  className={`mt-1 text-xl font-extrabold zaimu-money ${
-                    attentionTotal > 0 ? "text-amber-950" : "text-blue-950"
+                  className={`mt-1 truncate text-base font-extrabold ${
+                    topUrgent ? "text-amber-950" : "text-blue-950"
                   }`}
                 >
-                  {attentionTotal > 0 ? `${attentionTotal} perkara` : "Semua terkawal"}
+                  {topUrgent ? topUrgent.title : "Semua terkawal"}
                 </p>
                 <p
-                  className={`mt-0.5 text-xs ${
-                    attentionTotal > 0 ? "text-amber-800" : "text-blue-800/80"
+                  className={`mt-0.5 truncate text-xs ${
+                    topUrgent ? "text-amber-800" : "text-blue-800/80"
                   }`}
                 >
-                  {unpaidInvoicesCount} invois belum bayar · {expiringSoonCount} hampir tamat
+                  {topUrgent ? topUrgent.subtitle : "Tiada servis atau tamat tempoh terdekat"}
                 </p>
               </div>
               <span
                 className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
-                  attentionTotal > 0 ? "bg-amber-100 text-amber-700" : "bg-white/80 text-blue-700"
+                  topUrgent ? "bg-amber-100 text-amber-700" : "bg-white/80 text-blue-700"
                 }`}
               >
                 <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
@@ -192,6 +252,7 @@ export default async function Assets({
             dueList={dueRows}
             services={serviceRows}
             items={(items?.data ?? []) as ServiceItemRecord[]}
+            actors={actors}
             today={today}
             recordServiceAction={recordService}
             payServiceAction={payService}

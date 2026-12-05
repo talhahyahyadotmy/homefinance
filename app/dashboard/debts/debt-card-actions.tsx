@@ -17,21 +17,25 @@ export function DebtCardActions({
   direction,
   openingOn,
   remainingSen,
+  monthlyInstallmentSen = null,
   today,
   initialRequestId,
   reconcileAction,
   lastReconciledOn,
   lastDiffSen,
+  isVerifiedThisMonth = false,
 }: {
   debtId: string;
   direction: "payable" | "receivable";
   openingOn: string;
   remainingSen: number | null;
+  monthlyInstallmentSen?: number | null;
   today: string;
   initialRequestId: string;
   reconcileAction: (formData: FormData) => void | Promise<void>;
   lastReconciledOn: string | null;
   lastDiffSen: number | null;
+  isVerifiedThisMonth?: boolean;
 }) {
   const [panel, setPanel] = useState<"none" | "pay" | "reconcile">("none");
   const [draft, setDraft] = useState("");
@@ -40,6 +44,11 @@ export function DebtCardActions({
   const parsedSen = parseMyrDraftToSen(draft);
   const hasLiveDiff = parsedSen !== null;
   const diffSen = hasLiveDiff ? parsedSen - systemBalanceSen : 0;
+
+  const suggestedPrincipal =
+    monthlyInstallmentSen && monthlyInstallmentSen > 0 && remainingSen && remainingSen > 0
+      ? (Math.min(monthlyInstallmentSen, remainingSen) / 100).toFixed(2)
+      : "0";
 
   return (
     <div className="space-y-3 border-t border-slate-100 pt-3">
@@ -71,7 +80,7 @@ export function DebtCardActions({
               )}
             </svg>
             {lastDiffSen === 0
-              ? `Penyata disahkan (${lastReconciledOn})`
+              ? "Penyata disahkan"
               : `Selisih ${money(Math.abs(lastDiffSen ?? 0))} (${lastReconciledOn})`}
           </span>
         ) : (
@@ -104,7 +113,7 @@ export function DebtCardActions({
                 : "border-slate-200 bg-white text-slate-700 hover:border-blue-300 hover:bg-blue-50/60 hover:text-blue-800"
             }`}
           >
-            Sahkan Penyata
+            {isVerifiedThisMonth && lastDiffSen === 0 ? "Disahkan" : "Sahkan Penyata"}
           </button>
 
           {remainingSen !== null && remainingSen > 0 && (
@@ -122,13 +131,13 @@ export function DebtCardActions({
       {panel === "reconcile" && (
         <form
           action={reconcileAction}
-          className="rounded-xl border border-blue-200/80 bg-blue-50/35 p-3.5 space-y-3 text-xs"
+          className="space-y-3 rounded-xl border border-blue-200/80 bg-blue-50/35 p-3.5 text-xs"
         >
           <input type="hidden" name="debt" value={debtId} />
           <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
             <span>
               Baki buku Zaimu:{" "}
-              <strong className="text-slate-900 zaimu-money">{money(systemBalanceSen)}</strong>
+              <strong className="zaimu-money text-slate-900">{money(systemBalanceSen)}</strong>
             </span>
             <button
               type="button"
@@ -159,14 +168,14 @@ export function DebtCardActions({
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
                 placeholder={(systemBalanceSen / 100).toFixed(2)}
-                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs zaimu-money"
+                className="zaimu-money w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs"
               />
             </label>
           </div>
 
           {hasLiveDiff && (
             <div
-              className={`rounded-xl border px-3 py-2 text-xs font-medium flex items-start gap-2 ${
+              className={`flex items-start gap-2 rounded-xl border px-3 py-2 text-xs font-medium ${
                 diffSen === 0
                   ? "border-emerald-200 bg-emerald-50 text-emerald-900"
                   : "border-amber-200 bg-amber-50 text-amber-950"
@@ -212,7 +221,10 @@ export function DebtCardActions({
           </label>
 
           <div className="flex justify-end">
-            <button type="submit" className="zaimu-action text-xs">
+            <button
+              type="submit"
+              className="inline-flex min-h-[36px] items-center rounded-xl bg-[#1e3a5f] px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-blue-600"
+            >
               Simpan Pengesahan Penyata
             </button>
           </div>
@@ -221,7 +233,7 @@ export function DebtCardActions({
 
       {panel === "pay" && remainingSen !== null && remainingSen > 0 && (
         <div className="rounded-xl border border-blue-200/80 bg-blue-50/35 p-3.5">
-          <div className="mb-2 flex items-center justify-between text-xs">
+          <div className="mb-1.5 flex items-center justify-between text-xs">
             <span className="font-bold text-[#1e3a5f]">
               {direction === "payable" ? "Rekod Bayaran Ansuran" : "Rekod Kutipan Hutang"}
             </span>
@@ -239,6 +251,7 @@ export function DebtCardActions({
             openingOn={openingOn}
             today={today}
             initialRequestId={initialRequestId}
+            defaultPrincipal={suggestedPrincipal}
           />
         </div>
       )}
