@@ -127,6 +127,8 @@ export function PayBillInlineForm({
       ? outstandingSen
       : Math.round((Number.parseFloat(outstandingLabel) || 0) * 100);
   const halfLabel = baseSen > 0 ? (Math.round(baseSen / 2) / 100).toFixed(2) : "";
+  const draftSen = Math.round((Number.parseFloat(amount) || 0) * 100);
+  const exceedsBalance = baseSen > 0 && draftSen > baseSen;
 
   const submittedPersonal =
     fundingMode === "personal" ? amount.trim() || "0" : fundingMode === "joint" ? "0" : personal;
@@ -161,7 +163,13 @@ export function PayBillInlineForm({
           </div>
         </div>
 
-        <div className="flex items-center rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 shadow-2xs transition focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/15">
+        <div
+          className={`flex items-center rounded-2xl border bg-white px-3.5 py-2.5 shadow-2xs transition focus-within:ring-2 ${
+            exceedsBalance
+              ? "border-rose-300 focus-within:border-rose-500 focus-within:ring-rose-500/15"
+              : "border-slate-200 focus-within:border-blue-500 focus-within:ring-blue-500/15"
+          }`}
+        >
           <span className="mr-2.5 text-xs font-bold text-slate-400">RM</span>
           <input
             id={`pay-amt-${instanceId}`}
@@ -174,6 +182,11 @@ export function PayBillInlineForm({
             className="zaimu-money w-full border-0 bg-transparent p-0 text-base font-extrabold text-slate-900 placeholder:text-slate-300 outline-none focus:ring-0"
           />
         </div>
+        {exceedsBalance && (
+          <p className="text-[11px] font-semibold text-rose-600">
+            Amaun melebihi baki perlu bayar (RM {(baseSen / 100).toFixed(2)}).
+          </p>
+        )}
       </div>
 
       <div className="space-y-2 rounded-2xl border border-slate-200/80 bg-slate-50/80 p-3">

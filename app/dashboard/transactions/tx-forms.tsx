@@ -10,9 +10,6 @@ import { ModernDatePicker } from "../modern-date-picker";
 import { ModernSelect } from "../custom-select";
 import { createCategoryState, manageTransactionState, recordTransferState } from "./actions";
 
-const input = "mt-1 block w-full rounded-lg border border-slate-300 bg-white p-2";
-const button = "zaimu-action";
-
 export type CategoryOption = {
   id: string;
   name: string;
@@ -141,6 +138,8 @@ export type TxPrefill = {
   description: string;
   amount: string;
   kind: string;
+  categoryId?: string;
+  fundingMode?: FundingMode;
   nonce: number;
 };
 
@@ -151,6 +150,7 @@ export function TransactionInlineForm({
   categories = [],
   initialCategoryId = "",
   prefill = null,
+  onCancel,
 }: {
   row?: HistoryPageRow;
   today: string;
@@ -158,24 +158,18 @@ export function TransactionInlineForm({
   categories?: readonly CategoryOption[];
   initialCategoryId?: string;
   prefill?: TxPrefill | null;
+  onCancel?: () => void;
 }) {
   const [txId, setTxId] = useState(() => row?.id ?? newUuid());
   const [kind, setKind] = useState<string>(row?.kind ?? prefill?.kind ?? "expense");
-  const [categoryId, setCategoryId] = useState<string>(initialCategoryId || categories[0]?.id || "");
+  const [categoryId, setCategoryId] = useState<string>(
+    initialCategoryId || prefill?.categoryId || categories[0]?.id || "",
+  );
   const [description, setDescription] = useState(row?.description ?? prefill?.description ?? "");
   const [amount, setAmount] = useState(
     row ? (row.amount / 100).toFixed(2) : (prefill?.amount ?? ""),
   );
   const [date, setDate] = useState(row?.occurred_on ?? today);
-
-  useEffect(() => {
-    if (!prefill || row) return;
-    setKind(prefill.kind === "income" ? "income" : "expense");
-    setDescription(prefill.description);
-    setAmount(prefill.amount);
-    setDate(today);
-    setTxId(newUuid());
-  }, [prefill, row, today]);
 
   const initialMode: FundingMode = row
     ? externalSen > 0 || (row.personal > 0 && row.personal < row.amount)
@@ -183,11 +177,24 @@ export function TransactionInlineForm({
       : row.personal > 0 && row.personal === row.amount
         ? "personal"
         : "joint"
-    : "joint";
+    : (prefill?.fundingMode ?? "joint");
 
   const [fundingMode, setFundingMode] = useState<FundingMode>(initialMode);
   const [personal, setPersonal] = useState(row ? (row.personal / 100).toFixed(2) : "0");
   const [external, setExternal] = useState(row ? (externalSen / 100).toFixed(2) : "0");
+
+  useEffect(() => {
+    if (!prefill || row) return;
+    setKind(prefill.kind === "income" ? "income" : "expense");
+    setDescription(prefill.description);
+    setAmount(prefill.amount);
+    if (prefill.categoryId) setCategoryId(prefill.categoryId);
+    if (prefill.fundingMode) setFundingMode(prefill.fundingMode);
+    setPersonal("0");
+    setExternal("0");
+    setDate(today);
+    setTxId(newUuid());
+  }, [prefill, row, today]);
 
   const [state, formAction, isPending] = useActionState<ActionState | null, FormData>(
     manageTransactionState,
@@ -203,16 +210,19 @@ export function TransactionInlineForm({
       state.ok ? (row ? "Perubahan disimpan" : "Perbelanjaan direkodkan") : "Semak maklumat",
       state.message,
     );
-    if (state.ok && !row) {
-      setDescription("");
-      setAmount("");
-      setPersonal("0");
-      setExternal("0");
-      setFundingMode("joint");
-      setDate(today);
-      setTxId(newUuid());
+    if (state.ok) {
+      if (!row) {
+        setDescription("");
+        setAmount("");
+        setPersonal("0");
+        setExternal("0");
+        setFundingMode("joint");
+        setDate(today);
+        setTxId(newUuid());
+      }
+      onCancel?.();
     }
-  }, [state, row, today]);
+  }, [state, row, today, onCancel]);
 
   const isExpense = kind === "expense";
   const amountSen = parseMyrDraftToSen(amount) ?? 0;
@@ -237,14 +247,15 @@ export function TransactionInlineForm({
   const submittedExternal = !isExpense || fundingMode !== "split" ? "0" : external;
 
   return (
-    <form action={formAction} className="mt-3 space-y-3">
+    <form action={formAction} className="mt-4 grid gap-3 sm:grid-cols-2 text-xs">
       <input type="hidden" name="id" value={row?.id ?? txId} />
       <input type="hidden" name="operation" value={row ? "edit" : "create"} />
       {row && <input type="hidden" name="revision" value={row.revision} />}
+
       {row ? (
         <input type="hidden" name="kind" value={row.kind} />
       ) : (
-        <div className="space-y-1 text-sm">
+        <div className="space-y-1 font-medium text-slate-700">
           <span>Jenis</span>
           <ModernSelect
             name="kind"
@@ -259,8 +270,20 @@ export function TransactionInlineForm({
         </div>
       )}
 
-      {categories.length > 0 && (
-        <div className="space-y-1 text-sm">
+      <div className="space-y-1 font-medium text-slate-700">
+        <span>Tarikh</span>
+        <ModernDatePicker
+          name="date"
+          required
+          max={today}
+          defaultValue={date}
+          onValueChange={setDate}
+          ariaLabel="Tarikh perbelanjaan"
+        />
+      </div>
+
+      {row && categories.length > 0 && (
+        <div className="space-y-1 font-medium text-slate-700">
           <span>Kategori</span>
           <ModernSelect
             name="category_id"
@@ -272,55 +295,55 @@ export function TransactionInlineForm({
         </div>
       )}
 
-      <label className="block text-sm">
-        Butiran
+      <label className="block space-y-1 font-medium text-slate-700 sm:col-span-2">
+        <span>Butiran</span>
         <input
           name="description"
           required
           maxLength={240}
-          placeholder="Contoh: Minyak petrol Petronas / Sunscreen Watsons / Gaji"
+          placeholder="Contoh: Minyak petrol Petronas / Taska Anak"
           value={description}
           onChange={(e) => setDescription(e.target.value)}
-          className={input}
+          className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-blue-600"
         />
       </label>
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        <label className="block text-sm">
-          Amaun (RM)
-          <input
-            name="amount"
-            inputMode="decimal"
-            placeholder="0.00"
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-            required
-            className={input}
-          />
-        </label>
-        <div className="space-y-1 text-sm">
-          <span>Tarikh</span>
-          <ModernDatePicker
-            name="date"
-            required
-            max={today}
-            defaultValue={date}
-            onValueChange={setDate}
-            ariaLabel="Tarikh perbelanjaan"
+      <label className={`block space-y-1 font-medium text-slate-700 ${!row && categories.length === 0 ? "sm:col-span-2" : row ? "sm:col-span-2" : ""}`}>
+        <span>Amaun (RM)</span>
+        <input
+          name="amount"
+          inputMode="decimal"
+          placeholder="0.00"
+          value={amount}
+          onChange={(e) => setAmount(e.target.value)}
+          required
+          className="zaimu-money w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-blue-600"
+        />
+      </label>
+
+      {!row && categories.length > 0 && (
+        <div className="space-y-1 font-medium text-slate-700">
+          <span>Kategori</span>
+          <ModernSelect
+            name="category_id"
+            defaultValue={categoryId}
+            onValueChange={setCategoryId}
+            ariaLabel="Pilih kategori perbelanjaan"
+            options={categories.map((c) => ({ value: c.id, label: c.name }))}
           />
         </div>
-      </div>
+      )}
 
       {/* 3 Quick-Pick Funding Source Buttons (auto-hidden when Jenis = Pendapatan) */}
       {isExpense ? (
-        <div className="space-y-2.5 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5">
-          <span className="block text-xs font-semibold text-slate-700">Bayar guna duit mana?</span>
-          <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3" role="radiogroup" aria-label="Sumber dana bayaran">
+        <div className="space-y-2 rounded-xl border border-slate-200/80 bg-white/80 p-3.5 sm:col-span-2">
+          <span className="block font-medium text-slate-700">Bayar guna duit mana?</span>
+          <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Sumber dana bayaran">
             {(
               [
-                ["personal", "Duit Sendiri (100%)"],
-                ["joint", "Akaun Bersama (100%)"],
-                ["split", "Kongsi / Pecah Dana"],
+                ["personal", "Duit Sendiri"],
+                ["joint", "Akaun Bersama"],
+                ["split", "Kongsi Dana"],
               ] as const
             ).map(([mode, label]) => {
               const active = fundingMode === mode;
@@ -331,7 +354,7 @@ export function TransactionInlineForm({
                   role="radio"
                   aria-checked={active}
                   onClick={() => setFundingMode(mode)}
-                  className={`rounded-lg border px-3 py-2 text-xs font-semibold transition ${
+                  className={`rounded-xl border px-2 py-2 text-xs font-semibold transition ${
                     active
                       ? "border-[#1e3a5f] bg-[#1e3a5f] text-white shadow-xs"
                       : "border-slate-200 bg-white text-slate-700 hover:border-blue-300 hover:bg-blue-50/50"
@@ -344,27 +367,27 @@ export function TransactionInlineForm({
           </div>
 
           {fundingMode === "split" ? (
-            <div className="space-y-2.5 pt-1">
+            <div className="space-y-2 pt-1">
               <div className="grid gap-2.5 sm:grid-cols-2">
-                <label className="block text-xs font-medium text-slate-700">
-                  Duit sendiri (RM)
+                <label className="block space-y-1 font-medium text-slate-700">
+                  <span>Duit sendiri (RM)</span>
                   <input
                     name="personal"
                     inputMode="decimal"
                     required
                     value={personal}
                     onChange={(e) => setPersonal(e.target.value)}
-                    className={input}
+                    className="zaimu-money w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs"
                   />
                 </label>
-                <label className="block text-xs font-medium text-slate-700">
-                  Dana luar / orang lain (RM · pilihan)
+                <label className="block space-y-1 font-medium text-slate-700">
+                  <span>Dana luar / orang lain (RM · pilihan)</span>
                   <input
                     name="external"
                     inputMode="decimal"
                     value={external}
                     onChange={(e) => setExternal(e.target.value)}
-                    className={input}
+                    className="zaimu-money w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs"
                   />
                 </label>
               </div>
@@ -394,16 +417,37 @@ export function TransactionInlineForm({
         </>
       )}
 
-      <button type="submit" disabled={isPending} className={button}>
-        {isPending ? "Menyimpan..." : row ? "Simpan perubahan" : "Rekod perbelanjaan"}
-      </button>
+      <div className="flex flex-wrap items-center justify-end gap-2 pt-2 sm:col-span-2">
+        {onCancel && (
+          <button
+            type="button"
+            onClick={onCancel}
+            className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-50"
+          >
+            Batal
+          </button>
+        )}
+        <button
+          type="submit"
+          disabled={isPending}
+          className="rounded-xl bg-[#1e3a5f] px-5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-blue-600 disabled:opacity-60"
+        >
+          {isPending ? "Menyimpan..." : row ? "Simpan Perubahan" : "Simpan Rekod"}
+        </button>
+      </div>
     </form>
   );
 }
 
-export function TransferInlineForm({ today }: { today: string }) {
+export function TransferInlineForm({
+  today,
+  onCancel,
+}: {
+  today: string;
+  onCancel?: () => void;
+}) {
   const [requestId, setRequestId] = useState(() => newUuid());
-  const [kind, setKind] = useState("transfer");
+  const [kind, setKind] = useState("savings");
   const [description, setDescription] = useState("");
   const [amount, setAmount] = useState("");
   const [date, setDate] = useState(today);
@@ -427,16 +471,17 @@ export function TransferInlineForm({ today }: { today: string }) {
       setAmount("");
       setDate(today);
       setRequestId(newUuid());
+      onCancel?.();
     }
-  }, [state, today]);
+  }, [state, today, onCancel]);
 
   return (
-    <form action={formAction} className="mt-3 max-w-lg space-y-3">
+    <form action={formAction} className="mt-4 grid gap-3 sm:grid-cols-2 text-xs">
       <input type="hidden" name="request" value={requestId} />
-      <p className="text-xs text-slate-600">
+      <p className="text-xs text-slate-500 sm:col-span-2">
         Pindahan dalaman dan simpanan direkod berasingan supaya tidak dikira sebagai perbelanjaan hangus (BR-011).
       </p>
-      <div className="space-y-1 text-sm">
+      <div className="space-y-1 font-medium text-slate-700">
         <span>Jenis pergerakan</span>
         <ModernSelect
           name="kind"
@@ -449,29 +494,7 @@ export function TransferInlineForm({ today }: { today: string }) {
           ]}
         />
       </div>
-      <label className="block text-sm">
-        Butiran
-        <input
-          name="description"
-          required
-          maxLength={240}
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          className={input}
-        />
-      </label>
-      <label className="block text-sm">
-        Amaun (RM)
-        <input
-          name="amount"
-          inputMode="decimal"
-          required
-          value={amount}
-          onChange={(e) => setAmount(e.target.value)}
-          className={input}
-        />
-      </label>
-      <div className="space-y-1 text-sm">
+      <div className="space-y-1 font-medium text-slate-700">
         <span>Tarikh</span>
         <ModernDatePicker
           name="date"
@@ -482,9 +505,48 @@ export function TransferInlineForm({ today }: { today: string }) {
           ariaLabel="Tarikh pindahan"
         />
       </div>
-      <button type="submit" disabled={isPending} className={button}>
-        {isPending ? "Menyimpan..." : "Rekod pindahan / simpanan"}
-      </button>
+      <label className="block space-y-1 font-medium text-slate-700">
+        <span>Butiran</span>
+        <input
+          name="description"
+          required
+          maxLength={240}
+          placeholder="Contoh: Simpanan Tabung Haji / ASB"
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-blue-600"
+        />
+      </label>
+      <label className="block space-y-1 font-medium text-slate-700">
+        <span>Amaun (RM)</span>
+        <input
+          name="amount"
+          inputMode="decimal"
+          required
+          placeholder="0.00"
+          value={amount}
+          onChange={(e) => setAmount(e.target.value)}
+          className="zaimu-money w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-blue-600"
+        />
+      </label>
+      <div className="flex flex-wrap items-center justify-end gap-2 pt-2 sm:col-span-2">
+        {onCancel && (
+          <button
+            type="button"
+            onClick={onCancel}
+            className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-50"
+          >
+            Batal
+          </button>
+        )}
+        <button
+          type="submit"
+          disabled={isPending}
+          className="rounded-xl bg-[#1e3a5f] px-5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-blue-600 disabled:opacity-60"
+        >
+          {isPending ? "Menyimpan..." : "Simpan Rekod"}
+        </button>
+      </div>
     </form>
   );
 }

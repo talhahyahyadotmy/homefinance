@@ -243,7 +243,7 @@ export default async function Reports({
 
   return (
     <main className="zaimu-module">
-      <header className="flex flex-wrap items-end justify-between gap-4">
+      <header className="flex flex-col items-stretch gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between sm:gap-4">
         <div className="min-w-0 flex-1">
           <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-blue-700">
             Analitik &amp; Sumbangan
@@ -257,7 +257,7 @@ export default async function Reports({
         </div>
 
         {/* Single-Row Period Switcher + Outlined Export Toolbar (1:1 Preview) */}
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="flex w-full shrink-0 flex-wrap items-center justify-between gap-2 sm:w-auto sm:justify-end">
           <nav
             aria-label="Tempoh laporan"
             className="inline-flex items-center gap-1"
@@ -417,18 +417,29 @@ export default async function Reports({
                 </span>
               </div>
               {hasIncome ? (
-                <>
-                  <p
-                    className={`zaimu-money mt-1.5 text-xl sm:text-2xl font-extrabold tracking-tight ${
-                      saveRatePct > 0 ? "text-emerald-700" : "text-amber-700"
-                    }`}
-                  >
-                    {saveRatePct.toFixed(1)}%
-                  </p>
-                  <p className="mt-0.5 text-xs text-slate-500">
-                    Simpanan bersih {money(netSavedSen)}
-                  </p>
-                </>
+                netSavedSen >= 0 ? (
+                  <>
+                    <p
+                      className={`zaimu-money mt-1.5 text-xl sm:text-2xl font-extrabold tracking-tight ${
+                        saveRatePct > 0 ? "text-emerald-700" : "text-amber-700"
+                      }`}
+                    >
+                      {saveRatePct.toFixed(1)}%
+                    </p>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      Simpanan bersih {money(netSavedSen)}
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <p className="zaimu-money mt-1.5 text-xl sm:text-2xl font-extrabold tracking-tight text-amber-700">
+                      0.0%
+                    </p>
+                    <p className="mt-0.5 text-xs text-amber-800">
+                      Lebihan keluar {money(Math.abs(netSavedSen))} melebihi pendapatan
+                    </p>
+                  </>
+                )
               ) : summary.internal_movement_sen > 0 ? (
                 <>
                   <p className="zaimu-money mt-1.5 text-xl sm:text-2xl font-extrabold tracking-tight text-emerald-700">

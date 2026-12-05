@@ -375,12 +375,12 @@ export function BillsFolderDeck({
             className="fixed inset-x-2 bottom-2 z-50 flex max-h-[86dvh] flex-col overflow-hidden rounded-[28px] border border-white/60 bg-white/98 shadow-[0_24px_64px_-12px_rgba(15,23,42,0.28)] ring-1 ring-slate-900/10 sm:inset-x-auto sm:top-4 sm:right-4 sm:bottom-4 sm:w-[440px] sm:max-h-none md:w-[468px]"
           >
             {/* Mobile drag handle indicator */}
-            <div className="flex justify-center bg-[#1e3a5f] pt-2 sm:hidden" aria-hidden="true">
+            <div className="flex shrink-0 justify-center bg-[#1e3a5f] pt-2 sm:hidden" aria-hidden="true">
               <span className="h-1 w-10 rounded-full bg-white/30" />
             </div>
 
             {/* Deep-Navy Floating Hero Header */}
-            <div className="relative overflow-hidden bg-gradient-to-br from-[#1e3a5f] via-[#204473] to-[#1d4ed8] px-5 pt-4 pb-5 text-white">
+            <div className="relative shrink-0 overflow-hidden bg-gradient-to-br from-[#1e3a5f] via-[#204473] to-[#1d4ed8] px-5 pt-3.5 pb-4 text-white sm:pt-4 sm:pb-5">
               <IslamicCornerOrnament className="pointer-events-none absolute -top-12 -right-12 h-40 w-40 opacity-50" />
 
               <div className="relative z-10 space-y-3.5">
@@ -473,7 +473,7 @@ export function BillsFolderDeck({
             </div>
 
             {/* Scrollable Body */}
-            <div className="flex-1 overflow-y-auto bg-gradient-to-b from-slate-50/60 to-white p-5 space-y-4">
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto bg-gradient-to-b from-slate-50/60 to-white p-4 sm:p-5">
               {/* 2x2 Crisp Metadata Chips */}
               <div className="grid grid-cols-2 gap-2.5 text-xs">
                 <div className="rounded-2xl border border-slate-200/70 bg-white p-3">

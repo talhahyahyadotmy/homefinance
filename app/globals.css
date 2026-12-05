@@ -161,7 +161,8 @@ button:active:not(:disabled), .zaimu-action:active, .zaimu-secondary:active { tr
 /* Module primitives, refined for compact modern spacing & crisp mobile UX. */
 .zaimu-module { width:100%; max-width:74rem; min-width:0; margin-inline:auto; padding:1rem .85rem 2rem; overflow-wrap:anywhere; }
 .zaimu-module > * + * { margin-top:.95rem; }
-.zaimu-module-header { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:.65rem; }
+.zaimu-module-header { display:flex; flex-direction:column; align-items:flex-start; gap:.65rem; }
+@media(min-width:640px){ .zaimu-module-header { flex-direction:row; flex-wrap:wrap; justify-content:space-between; align-items:center; } }
 .zaimu-module-header h1 { font-size:clamp(1.25rem,2.4vw,1.7rem); font-weight:750; letter-spacing:-.025em; line-height:1.2; color:var(--zaimu-text); }
 .zaimu-module-header p { color:var(--zaimu-muted); font-size:.78rem; margin-top:.2rem; }
 .zaimu-module .zaimu-card { padding:1rem; }

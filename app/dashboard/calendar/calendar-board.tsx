@@ -36,6 +36,14 @@ function buildWeekStrip(asOf: string) {
   return items;
 }
 
+function formatCalendarTitle(title: string): string {
+  return title
+    .replace(/ · road_tax$/i, " · Cukai Jalan")
+    .replace(/ · insurance$/i, " · Insurans")
+    .replace(/ · warranty$/i, " · Waranti")
+    .replace(/ · unpaid service$/i, " · Invois Servis");
+}
+
 function eventVisual(row: CalendarRow) {
   if (row.date_status === "past_date" || row.date_status === "unpaid_invoice") {
     return {
@@ -62,12 +70,26 @@ function eventVisual(row: CalendarRow) {
       actionHref: "/dashboard/shopping",
     };
   }
-  if (row.event_type === "maintenance" || row.date_status === "noncash_reminder") {
+  if (
+    row.event_type === "maintenance" ||
+    row.event_type === "road_tax" ||
+    row.event_type === "insurance" ||
+    row.event_type === "warranty" ||
+    row.date_status === "noncash_reminder"
+  ) {
+    const assetTag =
+      row.event_type === "road_tax"
+        ? "Cukai jalan"
+        : row.event_type === "insurance"
+          ? "Insurans aset"
+          : row.event_type === "warranty" || row.date_status === "noncash_reminder"
+            ? "Waranti aset"
+            : "Servis aset";
     return {
       pill: "bg-amber-50 text-amber-800 border-amber-200",
       dot: "bg-amber-500",
       badgeBg: "bg-amber-50 text-amber-800",
-      tag: row.date_status === "noncash_reminder" ? "Peringatan" : "Servis aset",
+      tag: assetTag,
       actionLabel: "Lihat aset ›",
       actionHref: "/dashboard/assets",
     };
@@ -79,7 +101,7 @@ function eventVisual(row: CalendarRow) {
       badgeBg: "bg-sky-50 text-sky-700",
       tag: "Unjuran bil",
       actionLabel: "Lihat komitmen ›",
-      actionHref: "/dashboard/reminders",
+      actionHref: "/dashboard/bills",
     };
   }
   return {
@@ -386,7 +408,7 @@ export function CalendarBoard({
                         </span>
                       </div>
                       <p className="mt-1 truncate text-xs font-bold text-slate-900">
-                        {row.title}
+                        {formatCalendarTitle(row.title)}
                       </p>
                       <Link
                         href={vis.actionHref}
@@ -508,7 +530,7 @@ export function CalendarBoard({
                           key={ev.event_id}
                           className={`block truncate rounded-md border px-1.5 py-0.5 text-[10px] font-semibold leading-tight ${eventVisual(ev).pill}`}
                         >
-                          {ev.title}
+                          {formatCalendarTitle(ev.title)}
                         </span>
                       ))}
                       {dayEvents.length > 2 && (
@@ -589,7 +611,7 @@ export function CalendarBoard({
                           </span>
                         </div>
                         <p className="mt-1 truncate text-sm font-semibold text-slate-900">
-                          {row.title}
+                          {formatCalendarTitle(row.title)}
                         </p>
                         <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
                           <span>

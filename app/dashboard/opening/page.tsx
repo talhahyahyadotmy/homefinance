@@ -238,10 +238,10 @@ export default async function OpeningDataPage({
   return (
     <main className="zaimu-module">
       <ModuleHeader
-        title="Opening Data & Legacy Archive"
-        back="/dashboard"
-        backLabel="Home"
-        subtitle="UAT Sandbox · Fresh Start 1 Jan 2027"
+        title="Data Pembukaan & Arkib Legasi"
+        back="/dashboard/more"
+        backLabel="Kembali ke Lagi"
+        subtitle="Sasaran Permulaan Bersih · 1 Januari 2027"
       />
 
       <section className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">

@@ -10,7 +10,7 @@ import { uatContext } from "../../../lib/uat-context";
 import { fetchHouseholdActors } from "../../../lib/household-actors";
 import { manageLinkedTransaction, manageTransaction } from "./actions";
 import type { CategoryOption } from "./tx-forms";
-import { TxWorkspace, type ActorProfile } from "./tx-workspace";
+import { TxWorkspace, type ActorProfile, type TxMeta } from "./tx-workspace";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -19,15 +19,6 @@ const money = (n: number) =>
   Number.isSafeInteger(n)
     ? new Intl.NumberFormat("ms-MY", { style: "currency", currency: "MYR" }).format(n / 100)
     : "—";
-
-const kindOptions: ReadonlyArray<{ value: HistoryKind; label: string }> = [
-  { value: "all", label: "Semua" },
-  { value: "expense", label: "Perbelanjaan" },
-  { value: "income", label: "Pendapatan" },
-  { value: "commitment_payment", label: "Bayaran bil" },
-  { value: "debt_repayment", label: "Bayaran hutang" },
-  { value: "receivable_collection", label: "Kutipan hutang" },
-];
 
 const kindDisplay: Record<string, string> = {
   expense: "Perbelanjaan",
@@ -38,6 +29,17 @@ const kindDisplay: Record<string, string> = {
   transfer: "Pindahan dalaman",
   savings: "Simpanan",
   borrowing: "Pinjaman",
+};
+
+const fallbackCategoryByKind: Record<string, string> = {
+  commitment_payment: "Komitmen & Bil",
+  debt_repayment: "Hutang & Pinjaman",
+  borrowing: "Hutang & Pinjaman",
+  savings: "Simpanan",
+  transfer: "Pindahan Dalaman",
+  income: "Pendapatan",
+  receivable_collection: "Kutipan Hutang",
+  expense: "Perbelanjaan Umum",
 };
 
 const SUPPORTED_LIFECYCLE_KINDS = new Set([
@@ -110,10 +112,26 @@ export default async function Transactions({
       ])
     : [null, null, null, []];
 
-  const categories: CategoryOption[] = (catResult?.data ?? []).map((c) => ({
+  let rawCategories = catResult?.data ?? [];
+  if (sandbox && !catResult?.error && rawCategories.length < 8) {
+    await db.rpc("uat_ensure_family_categories", { p_household: sandbox.id });
+    const refreshedCatResult = await db
+      .from("categories")
+      .select("id,name")
+      .eq("household_id", sandbox.id)
+      .is("archived_at", null)
+      .neq("name", "UAT only")
+      .order("name");
+    if (!refreshedCatResult.error && refreshedCatResult.data) {
+      rawCategories = refreshedCatResult.data;
+    }
+  }
+
+  const categories: CategoryOption[] = rawCategories.map((c) => ({
     id: String(c.id),
     name: String(c.name),
   }));
+  const categoryNameById = new Map(categories.map((c) => [c.id, c.name]));
 
   const activePage =
     activeResult && !activeResult.error
@@ -128,7 +146,28 @@ export default async function Transactions({
 
   let externalFailed = false;
   const externalMap: Record<string, number> = {};
-  if (sandbox && activePage && !activeResult?.error && !deletedResult?.error) {
+  const txCategoryIdMap: Record<string, string> = {};
+
+  if (sandbox && activePage && deletedPage && !activeResult?.error && !deletedResult?.error) {
+    const allTxIds = [
+      ...activePage.rows.map((r) => r.id),
+      ...deletedPage.rows.map((r) => r.id),
+    ];
+    if (allTxIds.length > 0) {
+      const txCatsRes = await db
+        .from("transactions")
+        .select("id,category_id")
+        .eq("household_id", sandbox.id)
+        .in("id", allTxIds);
+      if (!txCatsRes.error && txCatsRes.data) {
+        for (const row of txCatsRes.data) {
+          if (row.category_id) {
+            txCategoryIdMap[String(row.id)] = String(row.category_id);
+          }
+        }
+      }
+    }
+
     const editableExpenseIds = activePage.rows
       .filter((r) => !r.protected_link && r.kind === "expense")
       .map((r) => r.id);
@@ -171,6 +210,39 @@ export default async function Transactions({
           }
         }
       }
+    }
+  }
+
+  const txMetaMap: Record<string, TxMeta> = {};
+  if (activePage && deletedPage) {
+    for (const r of [...activePage.rows, ...deletedPage.rows]) {
+      const rawCatId = txCategoryIdMap[r.id] ?? "";
+      const categoryName =
+        (rawCatId && categoryNameById.get(rawCatId)) ||
+        fallbackCategoryByKind[r.kind] ||
+        "Perbelanjaan Umum";
+      let fundingLabel = "Akaun Bersama";
+      if (r.kind === "savings" || r.kind === "transfer") {
+        fundingLabel = "Akaun Bersama";
+      } else if (r.kind === "income" || r.kind === "receivable_collection") {
+        fundingLabel = "Duit Masuk";
+      } else {
+        const ext = externalMap[r.id] ?? 0;
+        if (ext > 0 && ext === r.amount) {
+          fundingLabel = "Dana Luar";
+        } else if (r.personal === r.amount && ext === 0) {
+          fundingLabel = "Duit Sendiri";
+        } else if (r.personal === 0 && ext === 0) {
+          fundingLabel = "Akaun Bersama";
+        } else {
+          fundingLabel = "Kongsi Dana";
+        }
+      }
+      txMetaMap[r.id] = {
+        categoryId: rawCatId,
+        categoryName,
+        fundingLabel,
+      };
     }
   }
 
@@ -237,11 +309,13 @@ export default async function Transactions({
           <TxWorkspace
             today={today}
             selectedKind={selectedKind}
-            kindOptions={kindOptions}
             activeRows={activePage.rows}
+            deletedRows={deletedPage.rows}
+            deletedTotalCount={deletedPage.total_count}
             categories={categories}
             actors={actors}
             externalMap={externalMap}
+            txMetaMap={txMetaMap}
             memberRole={member.role}
             manageTransactionAction={manageTransaction}
             manageLinkedAction={manageLinkedTransaction}
@@ -287,8 +361,8 @@ export default async function Transactions({
             </nav>
           )}
 
-          {/* Collapsible Recycle Bin (14 days, Admin restore) */}
-          <details id="recycle-bin" className="zaimu-card p-4 sm:p-5">
+          {/* Collapsible Recycle Bin (14 days, Admin restore) kept sr-only because tab Tong Kitar Semula renders inside TxWorkspace */}
+          <details id="recycle-bin" className="sr-only">
             <summary className="flex cursor-pointer items-center justify-between gap-2 text-sm font-bold text-slate-800">
               <span>Tong Kitar Semula · 14 hari</span>
               <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">

@@ -153,6 +153,23 @@ export async function recordPaymentState(
     ) {
       return fail("invalid", "Semak amaun bayaran dan dana peribadi (tidak boleh melebihi bayaran).");
     }
+    const { data: bal } = await db
+      .from("commitment_balances")
+      .select("outstanding_sen,is_estimate")
+      .eq("household_id", sandbox.id)
+      .eq("id", id)
+      .maybeSingle();
+    if (bal?.is_estimate) {
+      return fail("invalid", "Sila sahkan amaun bil sebenar terlebih dahulu sebelum merekod bayaran.");
+    }
+    const outstanding = Number(bal?.outstanding_sen);
+    if (bal && Number.isFinite(outstanding) && amount > outstanding) {
+      const rmMax = new Intl.NumberFormat("ms-MY", {
+        style: "currency",
+        currency: "MYR",
+      }).format(outstanding / 100);
+      return fail("invalid", `Amaun bayaran tidak boleh melebihi baki bil semasa (${rmMax}).`);
+    }
     const { data: sources, error: sourceError } = await db
       .from("funding_sources")
       .select("id,owner_kind,owner_user_id")

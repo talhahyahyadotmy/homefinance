@@ -156,31 +156,31 @@ function ChecklistRow({
 
   return (
     <div className="rounded-xl px-2 py-2.5 transition hover:bg-slate-50">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 flex-1 items-center gap-3">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+        <div className="flex min-w-0 flex-1 items-start gap-3 sm:items-center">
           <input
             type="checkbox"
             checked={optimisticChecked}
             disabled={locked || isPending}
             aria-label={`Tandakan ${item.name}`}
             onChange={(e) => toggleCheckbox(e.target.checked)}
-            className="h-4 w-4 shrink-0 cursor-pointer rounded border-slate-300 accent-[#1e3a5f]"
+            className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer rounded border-slate-300 accent-[#1e3a5f] sm:mt-0"
           />
           <div className="min-w-0 flex-1">
             <p
-              className={`truncate text-xs font-bold ${
+              className={`line-clamp-2 text-xs font-bold sm:line-clamp-none sm:truncate ${
                 optimisticChecked ? "text-slate-400 line-through" : "text-slate-900"
               }`}
             >
               {item.name}
             </p>
-            <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
-              <span>
+            <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500 sm:gap-2">
+              <span className="whitespace-nowrap">
                 {item.quantity} {item.unit}
                 {insight ? ` · ${money(insight.unitPriceSen)}/${norm.base}` : ""}
               </span>
               {primaryCmp && primaryCmp.kind === "lower" && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
+                <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
                   <svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" strokeWidth="2.1" aria-hidden="true">
                     <path d="M8 3v10m0 0-3-3m3 3 3-3" />
                   </svg>
@@ -188,7 +188,7 @@ function ChecklistRow({
                 </span>
               )}
               {primaryCmp && primaryCmp.kind === "higher" && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700">
+                <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700">
                   <svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" strokeWidth="2.1" aria-hidden="true">
                     <path d="M8 13V3m0 0-3 3m3-3 3 3" />
                   </svg>
@@ -196,7 +196,7 @@ function ChecklistRow({
                 </span>
               )}
               {item.actual_sen === null && !locked && (
-                <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500">
+                <span className="whitespace-nowrap rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500">
                   Anggaran
                 </span>
               )}
@@ -204,20 +204,22 @@ function ChecklistRow({
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-2">
-          {badge && <ActorBadge name={badge.name} variant={badge.variant} />}
-          {!locked && (
-            <button
-              type="button"
-              onClick={() => setEditing((v) => !v)}
-              title="Ubah harga sebenar"
-              className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-600 transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-800"
-            >
-              {editing ? "Tutup" : item.actual_sen === null ? "Isi RM" : "Edit"}
-            </button>
-          )}
+        <div className="flex shrink-0 items-center justify-between gap-2 pl-7 sm:justify-end sm:pl-0">
+          <div className="flex items-center gap-2">
+            {badge && <ActorBadge name={badge.name} variant={badge.variant} />}
+            {!locked && (
+              <button
+                type="button"
+                onClick={() => setEditing((v) => !v)}
+                title="Ubah harga sebenar"
+                className="whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600 transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-800"
+              >
+                {editing ? "Tutup" : item.actual_sen === null ? "Isi RM" : "Edit"}
+              </button>
+            )}
+          </div>
           <span
-            className={`zaimu-money text-xs font-extrabold ${
+            className={`zaimu-money whitespace-nowrap text-xs font-extrabold ${
               optimisticChecked ? "text-slate-400" : "text-slate-900"
             }`}
           >

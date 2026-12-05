@@ -115,10 +115,10 @@ export default async function RemindersPage() {
   return (
     <main className="zaimu-module">
       <ModuleHeader
-        title="Reminders & Daily Digest"
+        title="Peringatan & Ringkasan Harian"
         back="/dashboard/more"
-        backLabel="Back to More"
-        subtitle={`Private household · ${isAdmin ? "Admin" : "Member"} · Development sandbox`}
+        backLabel="Kembali ke Lagi"
+        subtitle={`Ruang keluarga · ${isAdmin ? "Admin" : "Ahli"} · MYR`}
       />
 
       <p className="rounded-xl border border-blue-100 bg-blue-50/60 px-4 py-3 text-xs leading-relaxed text-slate-700">
@@ -137,7 +137,7 @@ export default async function RemindersPage() {
           <section className="zaimu-card space-y-4">
             <div className="zaimu-row">
               <div>
-                <h2>In-App Daily Digest (BR-022 / BR-036)</h2>
+                <h2>Ringkasan Harian Dalam Aplikasi (BR-022 / BR-036)</h2>
                 <p className="mt-1 text-xs text-slate-600">
                   Tarikh semakan (MYT): <strong>{digest.as_of}</strong> · Jadual:{" "}
                   <strong>{formatDigestTime(digest.schedule.hour, digest.schedule.minute)}</strong>

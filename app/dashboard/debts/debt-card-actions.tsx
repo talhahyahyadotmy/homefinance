@@ -146,7 +146,7 @@ export function DebtCardActions({
             <button
               type="button"
               onClick={() => setPanel("none")}
-              className="font-semibold text-slate-500 hover:text-slate-800"
+              className="shrink-0 whitespace-nowrap font-semibold text-slate-500 hover:text-slate-800"
             >
               Tutup
             </button>
@@ -244,7 +244,7 @@ export function DebtCardActions({
             <button
               type="button"
               onClick={() => setPanel("none")}
-              className="font-semibold text-slate-500 hover:text-slate-800"
+              className="shrink-0 whitespace-nowrap font-semibold text-slate-500 hover:text-slate-800"
             >
               Tutup
             </button>

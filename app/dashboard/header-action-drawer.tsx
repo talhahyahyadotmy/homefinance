@@ -23,7 +23,7 @@ export function HeaderActionDrawer({
 
   return (
     <>
-      <header className="flex flex-wrap items-end justify-between gap-4">
+      <header className="flex flex-col items-start gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between sm:gap-4">
         <div className="min-w-0 flex-1">
           <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-blue-700">
             {eyebrow}
@@ -57,14 +57,14 @@ export function HeaderActionDrawer({
       {open && (
         <section className="zaimu-card border-blue-200 bg-blue-50/30 p-4 sm:p-5">
           <div className="mb-3 flex items-center justify-between gap-2 border-b border-blue-100 pb-2.5">
-            <div>
+            <div className="min-w-0 flex-1">
               <h2 className="text-sm font-bold text-slate-900">{drawerTitle}</h2>
               {drawerHint && <p className="text-xs text-slate-500">{drawerHint}</p>}
             </div>
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-600 transition hover:bg-slate-50"
+              className="shrink-0 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-600 transition hover:bg-slate-50"
             >
               Tutup
             </button>

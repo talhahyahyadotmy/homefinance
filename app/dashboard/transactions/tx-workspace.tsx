@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { HistoryKind, HistoryPageRow } from "../../../lib/history-page.mjs";
 import {
@@ -18,21 +18,28 @@ export type ActorProfile = {
   isPrimary: boolean;
 };
 
-type PeriodMode = "month" | "year" | "all";
+export type TxMeta = {
+  categoryId: string;
+  categoryName: string;
+  fundingLabel: string;
+};
 
-const MONTHS_MS = [
-  "Januari",
-  "Februari",
+type PeriodMode = "month" | "year" | "all";
+type FilterTab = "all" | "expense" | "bill" | "debt" | "income" | "savings" | "bin";
+
+const SHORT_MONTHS_MS = [
+  "Jan",
+  "Feb",
   "Mac",
-  "April",
+  "Apr",
   "Mei",
   "Jun",
-  "Julai",
-  "Ogos",
-  "September",
-  "Oktober",
-  "November",
-  "Disember",
+  "Jul",
+  "Ogo",
+  "Sep",
+  "Okt",
+  "Nov",
+  "Dis",
 ];
 
 const KIND_DISPLAY: Record<string, string> = {
@@ -61,64 +68,153 @@ function shiftMonth(ym: string, delta: number): string {
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
 }
 
-function formatMonthLabel(ym: string): string {
+function formatShortMonthYear(ym: string): string {
   const [yStr, mStr] = ym.split("-");
   const idx = Number(mStr) - 1;
-  return `${MONTHS_MS[idx] ?? mStr} ${yStr}`;
+  return `${SHORT_MONTHS_MS[idx] ?? mStr} ${yStr}`;
 }
 
-function formatDateHeading(iso: string, today: string): string {
-  if (iso === today) return `Hari ini · ${iso}`;
+function formatShortMonthOnly(ym: string): string {
+  const [, mStr] = ym.split("-");
+  const idx = Number(mStr) - 1;
+  return SHORT_MONTHS_MS[idx] ?? mStr;
+}
+
+function formatShortDate(iso: string, today: string): string {
   const [y, m, d] = iso.split("-");
-  const monthName = MONTHS_MS[Number(m) - 1] ?? m;
-  return `${Number(d)} ${monthName} ${y}`;
+  const monthName = SHORT_MONTHS_MS[Number(m) - 1] ?? m;
+  const base = `${Number(d)} ${monthName} ${y}`;
+  return iso === today ? `${base} · Hari ini` : base;
+}
+
+function mapUrlKindToTab(kind: HistoryKind): FilterTab {
+  if (kind === "expense") return "expense";
+  if (kind === "commitment_payment") return "bill";
+  if (kind === "debt_repayment" || kind === "receivable_collection") return "debt";
+  if (kind === "income") return "income";
+  return "all";
+}
+
+function kindVisual(kind: string) {
+  if (kind === "commitment_payment") {
+    return {
+      bg: "bg-blue-50 text-blue-700",
+      icon: (
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M5 3h14v18l-3-2-4 2-4-2-3 2zM8 8h8M8 12h6" />
+        </svg>
+      ),
+    };
+  }
+  if (kind === "savings" || kind === "income" || kind === "transfer" || kind === "receivable_collection") {
+    return {
+      bg: "bg-emerald-50 text-emerald-700",
+      icon: (
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M12 3v18M17 8l-5-5-5 5" />
+        </svg>
+      ),
+    };
+  }
+  if (kind === "debt_repayment" || kind === "borrowing") {
+    return {
+      bg: "bg-violet-50 text-violet-700",
+      icon: (
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <rect x="3" y="6" width="18" height="12" rx="2" />
+          <path d="M3 10h18M7 15h3" />
+        </svg>
+      ),
+    };
+  }
+  return {
+    bg: "bg-sky-50 text-sky-700",
+    icon: (
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M6 7h12l-1 13H7L6 7zM9 7V5a3 3 0 0 1 6 0v2" />
+      </svg>
+    ),
+  };
+}
+
+function matchesTab(kind: string, tab: FilterTab): boolean {
+  if (tab === "all" || tab === "bin") return true;
+  if (tab === "expense") return kind === "expense";
+  if (tab === "bill") return kind === "commitment_payment";
+  if (tab === "debt") {
+    return kind === "debt_repayment" || kind === "receivable_collection" || kind === "borrowing";
+  }
+  if (tab === "income") return kind === "income";
+  if (tab === "savings") return kind === "savings" || kind === "transfer";
+  return true;
 }
 
 export function TxWorkspace({
   today,
   selectedKind,
-  kindOptions,
   activeRows,
+  deletedRows,
+  deletedTotalCount,
   categories,
   actors,
   externalMap,
+  txMetaMap,
   memberRole,
   manageTransactionAction,
   manageLinkedAction,
 }: {
   today: string;
   selectedKind: HistoryKind;
-  kindOptions: ReadonlyArray<{ value: HistoryKind; label: string }>;
   activeRows: HistoryPageRow[];
+  deletedRows: HistoryPageRow[];
+  deletedTotalCount: number;
   categories: readonly CategoryOption[];
   actors: ActorProfile[];
   externalMap: Record<string, number>;
+  txMetaMap: Record<string, TxMeta>;
   memberRole: string;
   manageTransactionAction: (formData: FormData) => void | Promise<void>;
   manageLinkedAction: (formData: FormData) => void | Promise<void>;
 }) {
   const router = useRouter();
+  const drawerRef = useRef<HTMLElement>(null);
+
   const [drawer, setDrawer] = useState<"none" | "record" | "transfer">("none");
   const [prefill, setPrefill] = useState<TxPrefill | null>(null);
-  const [periodMode, setPeriodMode] = useState<PeriodMode>("month");
+  const [tab, setTab] = useState<FilterTab>(() => mapUrlKindToTab(selectedKind));
+  const [periodMode, setPeriodMode] = useState<PeriodMode>(() => {
+    const curMonth = today.slice(0, 7);
+    if (activeRows.length === 0 || activeRows.some((r) => r.occurred_on.startsWith(curMonth))) {
+      return "month";
+    }
+    return "all";
+  });
   const [selectedMonth, setSelectedMonth] = useState<string>(() => today.slice(0, 7));
   const [selectedYear, setSelectedYear] = useState<string>(() => today.slice(0, 4));
   const [actorFilter, setActorFilter] = useState<string>("all");
   const [search, setSearch] = useState("");
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    if (window.location.hash === "#rekod") {
+    const openRec = () => {
+      setPrefill(null);
       setDrawer("record");
-    }
-    const onOpenRecord = () => setDrawer("record");
-    const onHash = () => {
-      if (window.location.hash === "#rekod") setDrawer("record");
+      setTimeout(() => {
+        drawerRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }, 40);
     };
-    window.addEventListener("zaimu:open-tx-record", onOpenRecord);
+    if (window.location.hash === "#rekod") {
+      openRec();
+    }
+    const onHash = () => {
+      if (window.location.hash === "#rekod") openRec();
+    };
+    window.addEventListener("zaimu:open-tx-record", openRec);
     window.addEventListener("hashchange", onHash);
     return () => {
-      window.removeEventListener("zaimu:open-tx-record", onOpenRecord);
+      window.removeEventListener("zaimu:open-tx-record", openRec);
       window.removeEventListener("hashchange", onHash);
     };
   }, []);
@@ -129,92 +225,208 @@ export function TxWorkspace({
     return m;
   }, [actors]);
 
-  // Quick Repeat templates derived from unique recent manual expenses/incomes
+  function getMeta(row: HistoryPageRow): TxMeta {
+    return (
+      txMetaMap[row.id] ?? {
+        categoryId: "",
+        categoryName: KIND_DISPLAY[row.kind] ?? row.kind,
+        fundingLabel: row.personal > 0 ? "Duit Sendiri" : "Akaun Bersama",
+      }
+    );
+  }
+
+  // Up to 4 unique quick templates (prefer selected month first, fallback to recent rows)
   const quickTemplates = useMemo(() => {
     const seen = new Set<string>();
     const out: HistoryPageRow[] = [];
-    for (const r of activeRows) {
+    const curMonth = today.slice(0, 7);
+    const prioritized = [
+      ...activeRows.filter((r) => r.occurred_on.startsWith(curMonth)),
+      ...activeRows.filter((r) => !r.occurred_on.startsWith(curMonth)),
+    ];
+    for (const r of prioritized) {
       if (r.protected_link) continue;
       if (r.kind !== "expense" && r.kind !== "income") continue;
       const key = r.description.trim().toLowerCase();
       if (!key || seen.has(key)) continue;
       seen.add(key);
       out.push(r);
-      if (out.length >= 5) break;
+      if (out.length >= 4) break;
     }
     return out;
-  }, [activeRows]);
+  }, [activeRows, today]);
 
-  const filteredRows = useMemo(() => {
-    const q = search.trim().toLowerCase();
+  // Period-filtered active records for top KPI cards
+  const periodActiveRows = useMemo(() => {
     return activeRows.filter((r) => {
       if (periodMode === "month" && !r.occurred_on.startsWith(selectedMonth)) return false;
       if (periodMode === "year" && !r.occurred_on.startsWith(selectedYear)) return false;
-      if (actorFilter !== "all" && r.recorded_by !== actorFilter) return false;
-      if (q && !r.description.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [activeRows, periodMode, selectedMonth, selectedYear, actorFilter, search]);
+  }, [activeRows, periodMode, selectedMonth, selectedYear]);
 
   const kpiOutSen = useMemo(
-    () => filteredRows.reduce((s, r) => (OUTFLOW_KINDS.has(r.kind) ? s + r.amount : s), 0),
-    [filteredRows],
+    () => periodActiveRows.reduce((s, r) => (OUTFLOW_KINDS.has(r.kind) ? s + r.amount : s), 0),
+    [periodActiveRows],
   );
   const kpiInSaveSen = useMemo(
-    () => filteredRows.reduce((s, r) => (INFLOW_OR_SAVE_KINDS.has(r.kind) ? s + r.amount : s), 0),
-    [filteredRows],
+    () => periodActiveRows.reduce((s, r) => (INFLOW_OR_SAVE_KINDS.has(r.kind) ? s + r.amount : s), 0),
+    [periodActiveRows],
   );
-
   const actorCounts = useMemo(() => {
     const counts = new Map<string, number>();
-    for (const r of filteredRows) {
+    for (const r of periodActiveRows) {
       counts.set(r.recorded_by, (counts.get(r.recorded_by) ?? 0) + 1);
     }
     return actors.map((a) => ({ ...a, count: counts.get(a.userId) ?? 0 }));
-  }, [filteredRows, actors]);
+  }, [periodActiveRows, actors]);
+
+  // Active & Bin sets after period + actor + search (used for tab counts & feed)
+  const scopedActiveRows = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return periodActiveRows.filter((r) => {
+      if (actorFilter !== "all" && r.recorded_by !== actorFilter) return false;
+      if (q) {
+        const meta = getMeta(r);
+        const actorName = actorById.get(r.recorded_by)?.name.toLowerCase() ?? "";
+        if (
+          !r.description.toLowerCase().includes(q) &&
+          !meta.categoryName.toLowerCase().includes(q) &&
+          !actorName.includes(q)
+        ) {
+          return false;
+        }
+      }
+      return true;
+    });
+  }, [periodActiveRows, actorFilter, search, txMetaMap, actorById]);
+
+  const scopedBinRows = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return deletedRows.filter((r) => {
+      if (periodMode === "month" && !r.occurred_on.startsWith(selectedMonth)) return false;
+      if (periodMode === "year" && !r.occurred_on.startsWith(selectedYear)) return false;
+      if (actorFilter !== "all" && r.recorded_by !== actorFilter) return false;
+      if (q) {
+        const meta = getMeta(r);
+        const actorName = actorById.get(r.recorded_by)?.name.toLowerCase() ?? "";
+        if (
+          !r.description.toLowerCase().includes(q) &&
+          !meta.categoryName.toLowerCase().includes(q) &&
+          !actorName.includes(q)
+        ) {
+          return false;
+        }
+      }
+      return true;
+    });
+  }, [deletedRows, periodMode, selectedMonth, selectedYear, actorFilter, search, txMetaMap, actorById]);
+
+  const tabCounts = useMemo(() => {
+    const binDisplayCount =
+      periodMode === "all" && actorFilter === "all" && !search.trim()
+        ? Math.max(deletedTotalCount, scopedBinRows.length)
+        : scopedBinRows.length;
+
+    return {
+      all: scopedActiveRows.length,
+      expense: scopedActiveRows.filter((r) => matchesTab(r.kind, "expense")).length,
+      bill: scopedActiveRows.filter((r) => matchesTab(r.kind, "bill")).length,
+      debt: scopedActiveRows.filter((r) => matchesTab(r.kind, "debt")).length,
+      income: scopedActiveRows.filter((r) => matchesTab(r.kind, "income")).length,
+      savings: scopedActiveRows.filter((r) => matchesTab(r.kind, "savings")).length,
+      bin: binDisplayCount,
+    };
+  }, [scopedActiveRows, scopedBinRows, deletedTotalCount, periodMode, actorFilter, search]);
+
+  const visibleRows = useMemo(() => {
+    if (tab === "bin") return scopedBinRows;
+    return scopedActiveRows.filter((r) => matchesTab(r.kind, tab));
+  }, [tab, scopedActiveRows, scopedBinRows]);
 
   const groupedByDate = useMemo(() => {
     const groups = new Map<string, HistoryPageRow[]>();
-    for (const r of filteredRows) {
+    for (const r of visibleRows) {
       const list = groups.get(r.occurred_on) ?? [];
       list.push(r);
       groups.set(r.occurred_on, list);
     }
     return Array.from(groups.entries()).sort((a, b) => b[0].localeCompare(a[0]));
-  }, [filteredRows]);
+  }, [visibleRows]);
+
+  function openRecordDrawer(nextPrefill: TxPrefill | null = null) {
+    setPrefill(nextPrefill);
+    setDrawer("record");
+    setTimeout(() => {
+      drawerRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }, 40);
+  }
 
   function triggerRepeat(row: HistoryPageRow) {
-    setPrefill({
+    const meta = getMeta(row);
+    const extSen = externalMap[row.id] ?? 0;
+    const fundingMode =
+      extSen > 0 || (row.personal > 0 && row.personal < row.amount)
+        ? "split"
+        : row.personal > 0 && row.personal === row.amount
+          ? "personal"
+          : "joint";
+
+    openRecordDrawer({
       description: row.description,
       amount: (row.amount / 100).toFixed(2),
       kind: row.kind === "income" ? "income" : "expense",
+      categoryId: meta.categoryId,
+      fundingMode,
       nonce: Date.now(),
     });
-    setDrawer("record");
-    if (typeof window !== "undefined") {
-      window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function selectTab(nextTab: FilterTab) {
+    setTab(nextTab);
+    setExpandedId(null);
+    setEditingId(null);
+    if (selectedKind !== "all") {
+      router.replace("/dashboard/transactions", { scroll: false });
     }
   }
 
-  function applyKind(nextKind: HistoryKind) {
-    const qs = nextKind !== "all" ? `?kind=${encodeURIComponent(nextKind)}` : "";
-    router.replace(`/dashboard/transactions${qs}`, { scroll: false });
+  function resetAllFilters() {
+    setTab("all");
+    setPeriodMode("all");
+    setActorFilter("all");
+    setSearch("");
+    setExpandedId(null);
+    setEditingId(null);
+    if (selectedKind !== "all") {
+      router.replace("/dashboard/transactions", { scroll: false });
+    }
   }
 
-  const periodSummaryLabel =
+  const shortPeriodBadge =
     periodMode === "month"
-      ? formatMonthLabel(selectedMonth)
+      ? formatShortMonthOnly(selectedMonth)
       : periodMode === "year"
-        ? `Tahun ${selectedYear}`
-        : "Semua Masa";
+        ? selectedYear
+        : "Semua";
+
+  const tabs: ReadonlyArray<{ key: FilterTab; label: string; count: number }> = [
+    { key: "all", label: "Semua", count: tabCounts.all },
+    { key: "expense", label: "Perbelanjaan", count: tabCounts.expense },
+    { key: "bill", label: "Bayaran Bil", count: tabCounts.bill },
+    { key: "debt", label: "Hutang", count: tabCounts.debt },
+    { key: "income", label: "Pendapatan", count: tabCounts.income },
+    { key: "savings", label: "Simpanan", count: tabCounts.savings },
+    { key: "bin", label: "Tong Kitar Semula", count: tabCounts.bin },
+  ];
 
   return (
     <div className="space-y-5">
-      {/* Unified Header + Primary Action Anchor (Matches V2.3 Preview 1:1) */}
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="min-w-0 flex-1">
+      {/* 1) Header + Primary Action Anchor (1:1 Preview) */}
+      <header className="flex flex-col items-start gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
+        <div className="min-w-0">
           <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-blue-700">
-            Buku Lejar Keluarga
+            Buku Lejar Keluarga ✦
           </p>
           <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
             Perbelanjaan
@@ -224,10 +436,17 @@ export function TxWorkspace({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => setDrawer((d) => (d === "record" ? "none" : "record"))}
+            onClick={() => {
+              if (drawer === "record") {
+                setDrawer("none");
+                setPrefill(null);
+              } else {
+                openRecordDrawer(null);
+              }
+            }}
             className="inline-flex items-center gap-2 rounded-xl bg-[#1e3a5f] px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-600"
           >
             <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
@@ -238,7 +457,16 @@ export function TxWorkspace({
 
           <button
             type="button"
-            onClick={() => setDrawer((d) => (d === "transfer" ? "none" : "transfer"))}
+            onClick={() => {
+              if (drawer === "transfer") {
+                setDrawer("none");
+              } else {
+                setDrawer("transfer");
+                setTimeout(() => {
+                  drawerRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+                }, 40);
+              }
+            }}
             className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 shadow-2xs transition hover:border-blue-300 hover:bg-blue-50/60 hover:text-blue-800"
           >
             <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -249,152 +477,11 @@ export function TxWorkspace({
         </div>
       </header>
 
-      {/* Period Picker Bar (Option 1: Default Bulan Ini + Tahunan + Semua) */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          {periodMode === "month" && (
-            <div className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-1.5 py-1 text-xs font-semibold text-slate-800 shadow-2xs">
-              <button
-                type="button"
-                aria-label="Bulan sebelumnya"
-                onClick={() => setSelectedMonth((m) => shiftMonth(m, -1))}
-                className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100"
-              >
-                <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                  <path d="m12 5-5 5 5 5" />
-                </svg>
-              </button>
-              <span className="min-w-[8.5rem] text-center">{formatMonthLabel(selectedMonth)}</span>
-              <button
-                type="button"
-                aria-label="Bulan seterusnya"
-                onClick={() => setSelectedMonth((m) => shiftMonth(m, 1))}
-                className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100"
-              >
-                <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                  <path d="m8 5 5 5-5 5" />
-                </svg>
-              </button>
-            </div>
-          )}
-
-          {periodMode === "year" && (
-            <div className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-1.5 py-1 text-xs font-semibold text-slate-800 shadow-2xs">
-              <button
-                type="button"
-                aria-label="Tahun sebelumnya"
-                onClick={() => setSelectedYear((y) => String(Number(y) - 1))}
-                className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100"
-              >
-                <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                  <path d="m12 5-5 5 5 5" />
-                </svg>
-              </button>
-              <span className="min-w-[4.5rem] text-center">{selectedYear}</span>
-              <button
-                type="button"
-                aria-label="Tahun seterusnya"
-                onClick={() => setSelectedYear((y) => String(Number(y) + 1))}
-                className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100"
-              >
-                <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                  <path d="m8 5 5 5-5 5" />
-                </svg>
-              </button>
-            </div>
-          )}
-
-          <div className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-50/70 p-1 text-xs font-semibold">
-            {(
-              [
-                ["month", "Bulan Ini"],
-                ["year", "Tahunan"],
-                ["all", "Semua"],
-              ] as const
-            ).map(([mode, label]) => (
-              <button
-                key={mode}
-                type="button"
-                onClick={() => setPeriodMode(mode)}
-                className={`rounded-lg px-2.5 py-1 transition ${
-                  periodMode === mode
-                    ? "bg-[#1e3a5f] text-white shadow-2xs"
-                    : "text-slate-600 hover:bg-white hover:text-slate-900"
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* Slide-down Drawer: Rekod Belanja / Pendapatan */}
-      {drawer === "record" && (
-        <section id="rekod" className="zaimu-card border-blue-200 bg-blue-50/25 p-4 sm:p-5">
-          <div className="flex items-center justify-between gap-2 pb-2 border-b border-blue-100">
-            <div>
-              <h2 className="text-sm font-bold text-slate-900">
-                {prefill ? `Ulang Rekod: ${prefill.description}` : "Rekod Perbelanjaan atau Pendapatan"}
-              </h2>
-              <p className="text-xs text-slate-500">
-                Pilih sumber dana 1-klik atau kategori keluarga — simpan tanpa muat semula halaman.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                setDrawer("none");
-                setPrefill(null);
-              }}
-              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-50"
-            >
-              Tutup
-            </button>
-          </div>
-
-          <TransactionInlineForm
-            today={today}
-            categories={categories}
-            prefill={prefill}
-          />
-
-          <details className="mt-4 border-t border-slate-200/70 pt-3">
-            <summary className="cursor-pointer text-xs font-semibold text-blue-700">
-              + Tambah kategori keluarga baharu
-            </summary>
-            <AddCategoryMiniForm />
-          </details>
-        </section>
-      )}
-
-      {/* Slide-down Drawer: Pindah / Simpan */}
-      {drawer === "transfer" && (
-        <section className="zaimu-card border-blue-200 bg-blue-50/25 p-4 sm:p-5">
-          <div className="flex items-center justify-between gap-2 pb-2 border-b border-blue-100">
-            <div>
-              <h2 className="text-sm font-bold text-slate-900">Pindahan Dalaman &amp; Simpanan</h2>
-              <p className="text-xs text-slate-500">
-                Diasingkan daripada perbelanjaan keluarga (cth: Tabung Haji, ASB, pindahan akaun).
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setDrawer("none")}
-              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-50"
-            >
-              Tutup
-            </button>
-          </div>
-          <TransferInlineForm today={today} />
-        </section>
-      )}
-
-      {/* Mobile Compact 2-Col KPI Strip */}
+      {/* 2) 3 Visual Anchor Summary Cards (Mobile 2-col compact + Desktop 1:1 3-col) */}
       <section className="grid grid-cols-2 gap-2.5 sm:hidden" aria-label="Ringkasan perbelanjaan mudah alih">
         <div className="zaimu-card p-3.5">
           <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
-            Keluar ({periodSummaryLabel})
+            Jumlah Keluar ({shortPeriodBadge})
           </p>
           <p className="zaimu-money mt-1 text-lg font-extrabold tracking-tight text-slate-900">
             {money(kpiOutSen)}
@@ -402,7 +489,7 @@ export function TxWorkspace({
         </div>
         <div className="zaimu-card p-3.5">
           <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
-            Masuk &amp; Simpan
+            Simpanan &amp; Masuk
           </p>
           <p className="zaimu-money mt-1 text-lg font-extrabold tracking-tight text-emerald-700">
             {money(kpiInSaveSen)}
@@ -416,10 +503,10 @@ export function TxWorkspace({
             <p className="truncate text-xs font-bold text-blue-950">
               {actorCounts.length > 0
                 ? actorCounts.map((a) => `${a.name} (${a.count})`).join(" · ")
-                : `${filteredRows.length} rekod`}
+                : `${periodActiveRows.length} rekod`}
             </p>
           </div>
-          <div className="flex -space-x-1.5 shrink-0">
+          <div className="flex shrink-0 -space-x-1.5">
             {actorCounts.slice(0, 2).map((a) => (
               <span
                 key={a.userId}
@@ -434,14 +521,13 @@ export function TxWorkspace({
         </div>
       </section>
 
-      {/* Desktop 3 Visual Anchor Summary Cards */}
-      <section className="hidden sm:grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <div className="zaimu-card p-4 flex items-center justify-between gap-3">
-          <div>
+      <section className="hidden gap-3 sm:grid sm:grid-cols-3">
+        <div className="zaimu-card flex items-center justify-between gap-3 p-4">
+          <div className="min-w-0">
             <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-              Jumlah Keluar ({periodSummaryLabel})
+              Jumlah Keluar ({shortPeriodBadge})
             </p>
-            <p className="mt-1 text-xl font-extrabold tracking-tight text-slate-900 zaimu-money">
+            <p className="zaimu-money mt-1 text-xl font-extrabold tracking-tight text-slate-900">
               {money(kpiOutSen)}
             </p>
             <p className="mt-0.5 text-[11px] text-slate-500">Termasuk bil, dapur &amp; hutang</p>
@@ -453,15 +539,15 @@ export function TxWorkspace({
           </span>
         </div>
 
-        <div className="zaimu-card p-4 flex items-center justify-between gap-3">
-          <div>
+        <div className="zaimu-card flex items-center justify-between gap-3 p-4">
+          <div className="min-w-0">
             <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
               Simpanan &amp; Masuk
             </p>
-            <p className="mt-1 text-xl font-extrabold tracking-tight text-emerald-700 zaimu-money">
+            <p className="zaimu-money mt-1 text-xl font-extrabold tracking-tight text-emerald-700">
               {money(kpiInSaveSen)}
             </p>
-            <p className="mt-0.5 text-[11px] text-slate-500">Pendapatan, simpanan &amp; kutipan</p>
+            <p className="mt-0.5 text-[11px] text-slate-500">Tabung Haji, ASB &amp; pendapatan</p>
           </div>
           <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -470,7 +556,7 @@ export function TxWorkspace({
           </span>
         </div>
 
-        <div className="rounded-2xl border border-blue-200/70 bg-gradient-to-br from-[#f0f6ff] to-[#e6f0ff] p-4 flex items-center justify-between gap-3">
+        <div className="flex items-center justify-between gap-3 rounded-2xl border border-blue-200/70 bg-gradient-to-br from-[#f0f6ff] to-[#e6f0ff] p-4">
           <div className="min-w-0">
             <p className="text-[11px] font-semibold uppercase tracking-wide text-blue-900/70">
               Aktiviti Pasangan
@@ -478,15 +564,15 @@ export function TxWorkspace({
             <p className="mt-1 truncate text-sm font-bold text-blue-950">
               {actorCounts.length > 0
                 ? actorCounts.map((a) => `${a.name} (${a.count})`).join(" · ")
-                : `${filteredRows.length} rekod`}
+                : `${periodActiveRows.length} rekod`}
             </p>
-            <p className="mt-0.5 text-[11px] text-blue-800/80">Hak kemas kini sama rata aktif</p>
+            <p className="mt-1 text-[11px] text-blue-800/80">Hak kemas kini sama rata aktif</p>
           </div>
-          <div className="flex -space-x-2 shrink-0">
+          <div className="flex shrink-0 -space-x-2">
             {actorCounts.slice(0, 2).map((a) => (
               <span
                 key={a.userId}
-                className={`inline-flex h-9 w-9 items-center justify-center rounded-full border-2 border-white text-xs font-bold text-white shadow-2xs ${
+                className={`inline-flex h-9 w-9 items-center justify-center rounded-full border-2 border-white text-xs font-bold text-white shadow-xs ${
                   a.isPrimary ? "bg-[#1e3a5f]" : "bg-sky-600"
                 }`}
               >
@@ -497,10 +583,10 @@ export function TxWorkspace({
         </div>
       </section>
 
-      {/* Quick Repeat Strip (1-Click Templates) */}
+      {/* 3) Quick Repeat / Recurring Strip (4-Column 1-Click Template Cards, 1:1 Preview) */}
       {quickTemplates.length > 0 && (
         <section className="zaimu-card p-4">
-          <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <span className="inline-flex h-6 w-6 items-center justify-center rounded-lg bg-blue-50 text-blue-700">
                 <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -508,272 +594,545 @@ export function TxWorkspace({
                 </svg>
               </span>
               <h2 className="text-xs font-bold uppercase tracking-wider text-slate-700">
-                Ulang Pantas (1-Klik)
+                Ulang Pantas Bulan Ini (1-Klik)
               </h2>
             </div>
-            <span className="text-[11px] text-slate-500">Klik untuk pra-isi borang terus</span>
+            <span className="text-[11px] text-slate-400">
+              Klik mana-mana kad untuk isi borang automatik
+            </span>
           </div>
-          <div className="flex flex-wrap gap-2">
-            {quickTemplates.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => triggerRepeat(t)}
-                className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-900"
-              >
-                <span className="truncate max-w-[11rem]">{t.description}</span>
-                <span className="zaimu-money text-[11px] font-bold text-blue-700">
-                  {money(t.amount)}
-                </span>
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* Filter Bar: Kind Pills + Member Filter + Instant Search */}
-      <section className="zaimu-card p-4 space-y-3" aria-label="Tapis perbelanjaan">
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {kindOptions.map((opt) => {
-              const active = selectedKind === opt.value;
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            {quickTemplates.map((t) => {
+              const meta = getMeta(t);
               return (
                 <button
-                  key={opt.value}
+                  key={t.id}
                   type="button"
-                  onClick={() => applyKind(opt.value)}
-                  className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
-                    active
-                      ? "border-[#1e3a5f] bg-[#1e3a5f] text-white shadow-2xs"
-                      : "border-slate-200 bg-white text-slate-600 hover:border-blue-200 hover:bg-blue-50/50"
-                  }`}
+                  onClick={() => triggerRepeat(t)}
+                  className="flex items-center justify-between gap-2 rounded-xl border border-slate-200/90 bg-slate-50/70 px-3 py-2.5 text-left transition duration-150 hover:-translate-y-[1px] hover:border-blue-300 hover:bg-blue-50"
                 >
-                  {opt.label}
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-bold text-slate-800">{t.description}</p>
+                    <p className="zaimu-money truncate text-[11px] text-slate-500">
+                      {money(t.amount)} · {meta.fundingLabel}
+                    </p>
+                  </div>
+                  <span
+                    className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-slate-200/80 bg-white text-blue-700"
+                    title="Ulang rekod"
+                  >
+                    <svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M16 10a6 6 0 1 1-1.76-4.24M16 4v3.5h-3.5" />
+                    </svg>
+                  </span>
                 </button>
               );
             })}
           </div>
+        </section>
+      )}
 
-          <div className="relative w-full sm:w-56">
+      {/* 4) Compact Slide-Down Interactive Record / Transfer Drawer (1:1 Preview Position) */}
+      {drawer !== "none" && (
+        <section
+          ref={drawerRef}
+          id={drawer === "record" ? "rekod" : undefined}
+          className="zaimu-card border-blue-200 bg-gradient-to-b from-white to-blue-50/30 p-4 sm:p-5"
+        >
+          <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
+            <div className="min-w-0">
+              <h2 className="text-sm font-bold text-slate-900">
+                {drawer === "transfer"
+                  ? "Pindahan Dalaman / Simpanan"
+                  : prefill
+                    ? `Ulang Rekod Pantas: ${prefill.description}`
+                    : "Rekod Perbelanjaan Baharu"}
+              </h2>
+              <p className="text-xs text-slate-500">
+                {drawer === "transfer"
+                  ? "Diasingkan daripada perbelanjaan keluarga (cth: Tabung Haji, ASB, pindahan akaun)."
+                  : "Lengkapkan butiran di bawah — pasangan akan dimaklumkan secara automatik."}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setDrawer("none");
+                setPrefill(null);
+              }}
+              aria-label="Tutup"
+              className="shrink-0 rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+            >
+              <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                <path d="M5 5l10 10M15 5L5 15" />
+              </svg>
+            </button>
+          </div>
+
+          {drawer === "record" ? (
+            <>
+              <TransactionInlineForm
+                today={today}
+                categories={categories}
+                prefill={prefill}
+                onCancel={() => {
+                  setDrawer("none");
+                  setPrefill(null);
+                }}
+              />
+              <details className="mt-3 border-t border-slate-200/70 pt-2.5">
+                <summary className="cursor-pointer text-xs font-semibold text-blue-700">
+                  + Tambah kategori keluarga baharu
+                </summary>
+                <AddCategoryMiniForm />
+              </details>
+            </>
+          ) : (
+            <TransferInlineForm today={today} onCancel={() => setDrawer("none")} />
+          )}
+        </section>
+      )}
+
+      {/* 5) Counted Pill Tabs + Search Input + Compact Period Switcher + Actor Switcher (1:1 Preview) */}
+      <section className="zaimu-card space-y-3 p-3.5 sm:p-4" aria-label="Tapis perbelanjaan">
+        <div
+          className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-1 sm:flex-wrap sm:pb-0"
+          role="tablist"
+          aria-label="Kategori aliran transaksi"
+        >
+          {tabs.map((item) => {
+            const active = tab === item.key;
+            return (
+              <button
+                key={item.key}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => selectTab(item.key)}
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+                  active
+                    ? "border-[#1e3a5f] bg-[#1e3a5f] text-white shadow-2xs"
+                    : "border-slate-200 bg-white text-slate-600 hover:border-blue-300 hover:bg-blue-50/50"
+                }`}
+              >
+                <span className="whitespace-nowrap">{item.label}</span>
+                <span
+                  className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold zaimu-money ${
+                    active ? "bg-white/20 text-white" : "bg-slate-100 text-slate-500"
+                  }`}
+                >
+                  {item.count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="relative min-w-[12rem] flex-1 sm:max-w-xs">
+            <svg
+              className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-slate-400"
+              viewBox="0 0 20 20"
+              width="15"
+              height="15"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              aria-hidden="true"
+            >
+              <circle cx="9" cy="9" r="6" />
+              <path d="m14 14 3.5 3.5" />
+            </svg>
             <input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Cari butiran..."
+              placeholder="Cari petrol, taska, grocer..."
               aria-label="Cari butiran perbelanjaan"
-              className="w-full rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-1.5 text-xs text-slate-800 focus:border-blue-400 focus:bg-white focus:outline-none"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2 pr-3 pl-9 text-xs text-slate-800 outline-none transition focus:border-blue-500 focus:bg-white"
             />
           </div>
-        </div>
 
-        {actors.length > 1 && (
-          <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2.5">
-            <span className="text-[11px] font-semibold text-slate-400 mr-1">Direkod oleh:</span>
-            <button
-              type="button"
-              onClick={() => setActorFilter("all")}
-              className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
-                actorFilter === "all"
-                  ? "border-blue-300 bg-blue-50 text-blue-800"
-                  : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-              }`}
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Compact Period Switcher (tucked inside filter bar per A2) */}
+            <div
+              className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-50 p-0.5 text-xs"
+              role="group"
+              aria-label="Tempoh rekod"
             >
-              Semua Ahli
-            </button>
-            {actors.map((a) => (
+              {periodMode === "month" ? (
+                <>
+                  <button
+                    type="button"
+                    aria-label="Bulan sebelumnya"
+                    onClick={() => setSelectedMonth((m) => shiftMonth(m, -1))}
+                    className="rounded-lg px-1.5 py-1.5 font-medium text-slate-500 transition hover:text-slate-900"
+                  >
+                    ‹
+                  </button>
+                  <span className="whitespace-nowrap rounded-lg bg-white px-2.5 py-1.5 font-semibold text-slate-900 shadow-2xs">
+                    {formatShortMonthYear(selectedMonth)}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="Bulan seterusnya"
+                    onClick={() => setSelectedMonth((m) => shiftMonth(m, 1))}
+                    className="rounded-lg px-1.5 py-1.5 font-medium text-slate-500 transition hover:text-slate-900"
+                  >
+                    ›
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setPeriodMode("month")}
+                  className="whitespace-nowrap rounded-lg px-2.5 py-1.5 font-medium text-slate-600 transition hover:text-slate-900"
+                >
+                  Bulan
+                </button>
+              )}
+
+              {periodMode === "year" ? (
+                <>
+                  <button
+                    type="button"
+                    aria-label="Tahun sebelumnya"
+                    onClick={() => setSelectedYear((y) => String(Number(y) - 1))}
+                    className="rounded-lg px-1.5 py-1.5 font-medium text-slate-500 transition hover:text-slate-900"
+                  >
+                    ‹
+                  </button>
+                  <span className="whitespace-nowrap rounded-lg bg-white px-2.5 py-1.5 font-semibold text-slate-900 shadow-2xs">
+                    {selectedYear}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="Tahun seterusnya"
+                    onClick={() => setSelectedYear((y) => String(Number(y) + 1))}
+                    className="rounded-lg px-1.5 py-1.5 font-medium text-slate-500 transition hover:text-slate-900"
+                  >
+                    ›
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setPeriodMode("year")}
+                  className="whitespace-nowrap rounded-lg px-2.5 py-1.5 font-medium text-slate-600 transition hover:text-slate-900"
+                >
+                  Tahunan
+                </button>
+              )}
+
               <button
-                key={a.userId}
                 type="button"
-                onClick={() => setActorFilter(a.userId)}
-                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
-                  actorFilter === a.userId
-                    ? "border-blue-300 bg-blue-50 text-blue-800"
-                    : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                onClick={() => setPeriodMode("all")}
+                className={`whitespace-nowrap rounded-lg px-2.5 py-1.5 transition ${
+                  periodMode === "all"
+                    ? "bg-white font-semibold text-slate-900 shadow-2xs"
+                    : "font-medium text-slate-600 hover:text-slate-900"
                 }`}
               >
-                <span
-                  className={`inline-flex h-4 w-4 items-center justify-center rounded-full text-[9px] font-bold text-white ${
-                    a.isPrimary ? "bg-[#1e3a5f]" : "bg-sky-600"
+                Semua
+              </button>
+            </div>
+
+            {/* Segmented Actor Filter (1:1 Preview) */}
+            {actors.length > 0 && (
+              <div
+                className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-0.5 text-xs"
+                role="group"
+                aria-label="Tapis mengikut ahli"
+              >
+                <button
+                  type="button"
+                  onClick={() => setActorFilter("all")}
+                  className={`whitespace-nowrap rounded-lg px-2.5 py-1.5 transition ${
+                    actorFilter === "all"
+                      ? "bg-white font-semibold text-slate-900 shadow-2xs"
+                      : "font-medium text-slate-600 hover:text-slate-900"
                   }`}
                 >
-                  {a.initial}
-                </span>
-                {a.name}
-              </button>
-            ))}
+                  Semua
+                </button>
+                {actors.map((a) => (
+                  <button
+                    key={a.userId}
+                    type="button"
+                    onClick={() => setActorFilter(a.userId)}
+                    className={`whitespace-nowrap rounded-lg px-2.5 py-1.5 transition ${
+                      actorFilter === a.userId
+                        ? "bg-white font-semibold text-slate-900 shadow-2xs"
+                        : "font-medium text-slate-600 hover:text-slate-900"
+                    }`}
+                  >
+                    {a.name}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
-        )}
+        </div>
       </section>
 
-      {/* Date-Grouped Active Transactions Feed */}
-      <section id="active-transactions" className="zaimu-card p-4 sm:p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="text-sm font-bold text-slate-900">
-              Senarai Perbelanjaan ({periodSummaryLabel})
-            </h2>
-            <p className="text-xs text-slate-500">
-              Menunjukkan {filteredRows.length} rekod sepadan
-            </p>
-          </div>
-          {(periodMode !== "all" || actorFilter !== "all" || search.trim() !== "") && (
-            <button
-              type="button"
-              onClick={() => {
-                setPeriodMode("all");
-                setActorFilter("all");
-                setSearch("");
-              }}
-              className="text-xs font-semibold text-blue-700 hover:underline"
-            >
-              Lihat semua rekod
-            </button>
-          )}
-        </div>
-
+      {/* 6) Separate Date-Grouped Fintech Activity Feed Cards (1:1 Preview) */}
+      <section id="active-transactions" className="space-y-4">
         {groupedByDate.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50/60 px-6 py-10 text-center space-y-2">
-            <div className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-blue-700">
-              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M4 7h16M4 12h10M4 17h7" />
-                <circle cx="18" cy="16" r="3" />
+          <div className="zaimu-card flex flex-col items-center justify-center px-6 py-12 text-center">
+            <div className="mb-4 flex h-20 w-20 items-center justify-center rounded-3xl bg-gradient-to-br from-blue-50 to-sky-100/70 text-blue-600">
+              <svg viewBox="0 0 64 64" width="46" height="46" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <rect x="12" y="14" width="40" height="36" rx="8" fill="#ffffff" stroke="#93c5fd" />
+                <path d="M22 26h20M22 34h12" stroke="#2563eb" />
+                <circle cx="44" cy="40" r="9" fill="#eff6ff" stroke="#2563eb" />
+                <path d="M44 36v8M40 40h8" stroke="#1e3a5f" />
               </svg>
             </div>
-            <p className="text-sm font-bold text-slate-800">
-              Belum ada perbelanjaan direkodkan untuk tapisan ini.
+            <h3 className="text-sm font-bold text-slate-900">
+              {tab === "bin"
+                ? "Tong Kitar Semula kosong untuk tapisan ini"
+                : "Belum ada perbelanjaan direkodkan untuk tapisan ini"}
+            </h3>
+            <p className="mt-1 max-w-sm text-xs leading-relaxed text-slate-500">
+              {tab === "bin"
+                ? "Rekod yang dipadam akan disimpan selama 14 hari sebelum luput untuk pemulihan Admin."
+                : "Cuba tukar kategori atau tempoh tapisan di atas, atau mula rekod transaksi baharu untuk keluarga anda sekarang."}
             </p>
-            <p className="text-xs text-slate-500">
-              Cuba tukar tempoh kepada <strong>Tahunan</strong> atau <strong>Semua</strong>, atau klik <strong>Rekod Belanja</strong> di atas.
-            </p>
+            <div className="mt-4 flex flex-wrap justify-center gap-2">
+              {tab !== "bin" && (
+                <button
+                  type="button"
+                  onClick={() => openRecordDrawer(null)}
+                  className="rounded-xl bg-[#1e3a5f] px-4 py-2 text-xs font-semibold text-white hover:bg-blue-600"
+                >
+                  + Rekod sekarang
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={resetAllFilters}
+                className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                Lihat semua rekod
+              </button>
+            </div>
           </div>
         ) : (
-          <div className="space-y-4">
-            {groupedByDate.map(([dateKey, rows]) => (
-              <div key={dateKey} className="space-y-1.5">
-                <p className="px-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                  {formatDateHeading(dateKey, today)}
-                </p>
-                <div className="space-y-1.5">
+          groupedByDate.map(([dateKey, rows]) => {
+            const dayTotalSen = rows.reduce((acc, item) => acc + item.amount, 0);
+            return (
+              <div key={dateKey} className="zaimu-card overflow-hidden">
+                <div className="flex items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/70 px-4 py-2.5 text-xs">
+                  <span className="font-bold text-slate-700">
+                    {formatShortDate(dateKey, today)}
+                  </span>
+                  <span className="zaimu-money font-semibold text-slate-500">
+                    Jumlah harian: {money(dayTotalSen)}
+                  </span>
+                </div>
+
+                <div className="divide-y divide-slate-100">
                   {rows.map((r) => {
                     const actor = actorById.get(r.recorded_by);
+                    const meta = getMeta(r);
+                    const vis = kindVisual(r.kind);
+                    const isPositive = INFLOW_OR_SAVE_KINDS.has(r.kind);
+                    const open = expandedId === r.id;
+                    const extSen = externalMap[r.id] ?? 0;
                     const editable =
                       !r.protected_link &&
                       (r.kind === "expense" || r.kind === "income") &&
                       !r.deleted_at;
-                    const isPositive = INFLOW_OR_SAVE_KINDS.has(r.kind);
-                    const extSen = externalMap[r.id] ?? 0;
+
+                    const deadline = r.restore_expires_at ? Date.parse(r.restore_expires_at) : 0;
+                    const expired =
+                      Boolean(r.deleted_at) && (!Number.isFinite(deadline) || deadline <= Date.now());
 
                     return (
-                      <article
-                        key={r.id}
-                        className="rounded-xl border border-slate-100 bg-white px-3.5 py-3 transition duration-150 hover:-translate-y-[1px] hover:border-blue-200 hover:bg-slate-50/75 hover:shadow-sm"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2.5">
-                          <div className="min-w-0 flex-1">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <b className="break-words text-sm text-slate-900">{r.description}</b>
-                              <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
-                                {KIND_DISPLAY[r.kind] ?? r.kind}
-                              </span>
-                            </div>
-                            <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
-                              {actor && (
-                                <span className="inline-flex items-center gap-1 rounded-full border border-slate-200/80 bg-white pr-2 pl-0.5 py-0.5 text-[10px] font-semibold text-slate-700">
+                      <div key={r.id} className="px-4 py-3.5 transition duration-150 hover:bg-slate-50/75">
+                        <button
+                          type="button"
+                          aria-expanded={open}
+                          onClick={() => {
+                            setExpandedId((prev) => (prev === r.id ? null : r.id));
+                            setEditingId((prev) => (prev === r.id ? null : prev));
+                          }}
+                          className="flex w-full items-center justify-between gap-3 text-left"
+                        >
+                          <div className="flex min-w-0 items-center gap-3">
+                            <span
+                              className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${vis.bg}`}
+                            >
+                              {vis.icon}
+                            </span>
+                            <div className="min-w-0">
+                              <p className="truncate text-sm font-bold text-slate-900">
+                                {r.description}
+                              </p>
+                              <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
+                                {actor && (
                                   <span
-                                    className={`inline-flex h-4 w-4 items-center justify-center rounded-full text-[9px] font-bold text-white ${
-                                      actor.isPrimary ? "bg-[#1e3a5f]" : "bg-sky-600"
+                                    className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                                      actor.isPrimary
+                                        ? "bg-slate-100 text-slate-700"
+                                        : "bg-sky-50 text-sky-800"
                                     }`}
                                   >
-                                    {actor.initial}
+                                    <span
+                                      className={`inline-flex h-4 w-4 items-center justify-center rounded-full text-[9px] font-bold text-white ${
+                                        actor.isPrimary ? "bg-[#1e3a5f]" : "bg-sky-600"
+                                      }`}
+                                    >
+                                      {actor.initial}
+                                    </span>
+                                    {actor.name}
                                   </span>
-                                  {actor.name}
+                                )}
+                                <span>·</span>
+                                <span className="font-medium text-slate-600">
+                                  {meta.categoryName}
                                 </span>
-                              )}
-                              {r.protected_link && (
-                                <span className="text-[11px] text-slate-400">
-                                  Invois berpaut · belian/servis
-                                </span>
-                              )}
+                                <span>·</span>
+                                <span>{r.protected_link ? "Invois berpaut" : meta.fundingLabel}</span>
+                              </div>
                             </div>
                           </div>
 
-                          <div className="flex items-center gap-2 shrink-0">
-                            {editable && (
-                              <button
-                                type="button"
-                                onClick={() => triggerRepeat(r)}
-                                title="Ulang rekod ini"
-                                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-600 transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-800"
+                          <div className="flex shrink-0 items-center gap-2.5 text-right">
+                            <div>
+                              <p
+                                className={`zaimu-money text-sm font-extrabold ${
+                                  isPositive ? "text-emerald-700" : "text-slate-900"
+                                }`}
                               >
-                                <svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                                  <path d="M16 10a6 6 0 1 1-1.76-4.24M16 4v3.5h-3.5" />
-                                </svg>
-                                <span className="hidden sm:inline">Ulang</span>
-                              </button>
-                            )}
-                            <b
-                              className={`zaimu-money text-sm ${
-                                isPositive ? "text-emerald-700" : "text-slate-900"
+                                {isPositive ? "+ " : "- "}
+                                {money(r.amount)}
+                              </p>
+                              <p className="text-[11px] text-slate-400">
+                                {KIND_DISPLAY[r.kind] ?? r.kind}
+                              </p>
+                            </div>
+                            <svg
+                              className={`text-slate-400 transition-transform duration-150 ${
+                                open ? "rotate-180 text-blue-600" : ""
                               }`}
+                              viewBox="0 0 20 20"
+                              width="16"
+                              height="16"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                              strokeLinecap="round"
+                              aria-hidden="true"
                             >
-                              {isPositive ? "+" : ""}
-                              {money(r.amount)}
-                            </b>
+                              <path d="M5.5 7.5L10 12l4.5-4.5" />
+                            </svg>
                           </div>
-                        </div>
+                        </button>
 
-                        {/* Inline Edit & Delete Disclosures */}
-                        <div className="mt-2 flex flex-wrap items-center gap-3">
-                          {editable && (
-                            <details className="w-full sm:w-auto">
-                              <summary className="cursor-pointer text-xs font-semibold text-blue-700">
-                                Sunting
-                              </summary>
-                              <div className="mt-2 rounded-xl border border-slate-200 bg-white p-3">
+                        {open && (
+                          <div className="mt-3 space-y-3 rounded-xl border border-slate-200/80 bg-slate-50/80 px-3.5 py-2.5 text-xs">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="space-y-0.5 text-slate-500">
+                                <p>
+                                  Direkodkan oleh{" "}
+                                  <strong className="text-slate-800">
+                                    {actor ? actor.name : "Ahli keluarga"}
+                                  </strong>{" "}
+                                  · {r.protected_link ? "Invois berpaut · belian/servis" : meta.fundingLabel}
+                                </p>
+                                {r.deleted_at && !expired && (
+                                  <p className="text-[11px] text-slate-500">
+                                    Boleh dipulihkan sebelum{" "}
+                                    {new Intl.DateTimeFormat("ms-MY", {
+                                      timeZone: "Asia/Kuala_Lumpur",
+                                      dateStyle: "medium",
+                                      timeStyle: "short",
+                                    }).format(deadline)}
+                                  </p>
+                                )}
+                              </div>
+
+                              <div className="flex flex-wrap items-center gap-2">
+                                {!r.deleted_at ? (
+                                  <>
+                                    {editable && (
+                                      <>
+                                        <button
+                                          type="button"
+                                          onClick={() => triggerRepeat(r)}
+                                          className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 font-semibold text-blue-700 transition hover:bg-blue-100"
+                                        >
+                                          <svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                            <path d="M16 10a6 6 0 1 1-1.76-4.24M16 4v3.5h-3.5" />
+                                          </svg>
+                                          Ulang rekod
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            setEditingId((prev) => (prev === r.id ? null : r.id))
+                                          }
+                                          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-semibold text-slate-700 transition hover:border-blue-300 hover:bg-blue-50/60"
+                                        >
+                                          {editingId === r.id ? "Tutup Sunting" : "Sunting"}
+                                        </button>
+                                      </>
+                                    )}
+                                    <form action={r.protected_link ? manageLinkedAction : manageTransactionAction}>
+                                      <input type="hidden" name="id" value={r.id} />
+                                      <input type="hidden" name="operation" value="soft_delete" />
+                                      <button
+                                        type="submit"
+                                        className="rounded-lg border border-rose-200 bg-white px-2.5 py-1.5 font-semibold text-rose-700 transition hover:bg-rose-50"
+                                      >
+                                        {r.protected_link ? "Padam invois berpaut" : "Padam"}
+                                      </button>
+                                    </form>
+                                  </>
+                                ) : !expired && memberRole === "admin" ? (
+                                  <form action={r.protected_link ? manageLinkedAction : manageTransactionAction}>
+                                    <input type="hidden" name="id" value={r.id} />
+                                    <input type="hidden" name="operation" value="restore" />
+                                    <button
+                                      type="submit"
+                                      className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 font-semibold text-emerald-800 transition hover:bg-emerald-100"
+                                    >
+                                      Pulihkan rekod
+                                    </button>
+                                  </form>
+                                ) : (
+                                  <span className="text-[11px] font-medium text-slate-500">
+                                    {expired
+                                      ? "Tempoh pulih 14 hari tamat"
+                                      : "Pemulihan terhad kepada Admin dalam 14 hari"}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+
+                            {editingId === r.id && editable && (
+                              <div className="rounded-xl border border-slate-200 bg-white p-3.5">
                                 <TransactionInlineForm
                                   key={`${r.id}:${r.revision}:${extSen}`}
                                   row={r}
                                   today={today}
                                   externalSen={extSen}
                                   categories={categories}
+                                  initialCategoryId={meta.categoryId}
+                                  onCancel={() => setEditingId(null)}
                                 />
                               </div>
-                            </details>
-                          )}
-
-                          {!r.protected_link && (
-                            <details>
-                              <summary className="cursor-pointer text-xs font-semibold text-slate-500 hover:text-rose-700">
-                                Padam
-                              </summary>
-                              <form action={manageTransactionAction} className="mt-2">
-                                <input type="hidden" name="id" value={r.id} />
-                                <input type="hidden" name="operation" value="soft_delete" />
-                                <button className="zaimu-secondary text-xs">Sahkan padam</button>
-                              </form>
-                            </details>
-                          )}
-
-                          {r.protected_link && (
-                            <details>
-                              <summary className="cursor-pointer text-xs font-semibold text-slate-500 hover:text-rose-700">
-                                Padam invois berpaut
-                              </summary>
-                              <form action={manageLinkedAction} className="mt-2">
-                                <input type="hidden" name="id" value={r.id} />
-                                <input type="hidden" name="operation" value="soft_delete" />
-                                <button className="zaimu-secondary text-xs">Sahkan padam invois</button>
-                              </form>
-                            </details>
-                          )}
-                        </div>
-                      </article>
+                            )}
+                          </div>
+                        )}
+                      </div>
                     );
                   })}
                 </div>
               </div>
-            ))}
-          </div>
+            );
+          })
         )}
       </section>
     </div>
