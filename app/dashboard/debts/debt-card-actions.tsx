@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { parseMyrDraftToSen } from "../../../lib/malaysia-catalog";
 import { ModernDatePicker } from "../modern-date-picker";
+import { SettleDebtForm } from "./debt-forms";
 
 function money(sen: number): string {
   return new Intl.NumberFormat("ms-MY", {
@@ -11,30 +12,37 @@ function money(sen: number): string {
   }).format(sen / 100);
 }
 
-export function DebtReconcilePanel({
+export function DebtCardActions({
   debtId,
-  systemBalanceSen,
+  direction,
+  openingOn,
+  remainingSen,
   today,
-  action,
+  initialRequestId,
+  reconcileAction,
   lastReconciledOn,
   lastDiffSen,
 }: {
   debtId: string;
-  systemBalanceSen: number;
+  direction: "payable" | "receivable";
+  openingOn: string;
+  remainingSen: number | null;
   today: string;
-  action: (formData: FormData) => void | Promise<void>;
+  initialRequestId: string;
+  reconcileAction: (formData: FormData) => void | Promise<void>;
   lastReconciledOn: string | null;
   lastDiffSen: number | null;
 }) {
-  const [open, setOpen] = useState(false);
+  const [panel, setPanel] = useState<"none" | "pay" | "reconcile">("none");
   const [draft, setDraft] = useState("");
 
+  const systemBalanceSen = remainingSen ?? 0;
   const parsedSen = parseMyrDraftToSen(draft);
   const hasLiveDiff = parsedSen !== null;
   const diffSen = hasLiveDiff ? parsedSen - systemBalanceSen : 0;
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-3 border-t border-slate-100 pt-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         {lastReconciledOn ? (
           <span
@@ -86,26 +94,49 @@ export function DebtReconcilePanel({
           </span>
         )}
 
-        <button
-          type="button"
-          onClick={() => setOpen((v) => !v)}
-          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-blue-300 hover:bg-blue-50/60 hover:text-blue-800"
-        >
-          {open ? "Tutup Penyata" : "Sahkan Penyata"}
-        </button>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setPanel((p) => (p === "reconcile" ? "none" : "reconcile"))}
+            className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition ${
+              panel === "reconcile"
+                ? "border-blue-300 bg-blue-50 text-blue-800"
+                : "border-slate-200 bg-white text-slate-700 hover:border-blue-300 hover:bg-blue-50/60 hover:text-blue-800"
+            }`}
+          >
+            Sahkan Penyata
+          </button>
+
+          {remainingSen !== null && remainingSen > 0 && (
+            <button
+              type="button"
+              onClick={() => setPanel((p) => (p === "pay" ? "none" : "pay"))}
+              className="rounded-lg bg-[#1e3a5f] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-blue-600"
+            >
+              {direction === "payable" ? "Bayar Ansuran" : "Rekod Kutipan"}
+            </button>
+          )}
+        </div>
       </div>
 
-      {open && (
+      {panel === "reconcile" && (
         <form
-          action={action}
+          action={reconcileAction}
           className="rounded-xl border border-blue-200/80 bg-blue-50/35 p-3.5 space-y-3 text-xs"
         >
           <input type="hidden" name="debt" value={debtId} />
           <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
             <span>
-              Baki buku Zaimu: <strong className="text-slate-900 zaimu-money">{money(systemBalanceSen)}</strong>
+              Baki buku Zaimu:{" "}
+              <strong className="text-slate-900 zaimu-money">{money(systemBalanceSen)}</strong>
             </span>
-            <span>Masukkan baki penyata bank untuk semak selisih</span>
+            <button
+              type="button"
+              onClick={() => setPanel("none")}
+              className="font-semibold text-slate-500 hover:text-slate-800"
+            >
+              Tutup
+            </button>
           </div>
 
           <div className="grid gap-2.5 sm:grid-cols-2">
@@ -165,7 +196,7 @@ export function DebtReconcilePanel({
               <span>
                 {diffSen === 0
                   ? "Sepadan dengan penyata bank! Baki Zaimu tepat 100%."
-                  : `Beza ${money(Math.abs(diffSen))} (${diffSen > 0 ? "penyata lebih tinggi" : "penyata lebih rendah"}) — semak faedah/keuntungan atau bayaran yang mungkin tertinggal.`}
+                  : `Beza ${money(Math.abs(diffSen))} (${diffSen > 0 ? "penyata lebih tinggi" : "penyata lebih rendah"}) — semak faedah/keuntungan atau bayaran tertinggal.`}
               </span>
             </div>
           )}
@@ -186,6 +217,30 @@ export function DebtReconcilePanel({
             </button>
           </div>
         </form>
+      )}
+
+      {panel === "pay" && remainingSen !== null && remainingSen > 0 && (
+        <div className="rounded-xl border border-blue-200/80 bg-blue-50/35 p-3.5">
+          <div className="mb-2 flex items-center justify-between text-xs">
+            <span className="font-bold text-[#1e3a5f]">
+              {direction === "payable" ? "Rekod Bayaran Ansuran" : "Rekod Kutipan Hutang"}
+            </span>
+            <button
+              type="button"
+              onClick={() => setPanel("none")}
+              className="font-semibold text-slate-500 hover:text-slate-800"
+            >
+              Tutup
+            </button>
+          </div>
+          <SettleDebtForm
+            debtId={debtId}
+            direction={direction}
+            openingOn={openingOn}
+            today={today}
+            initialRequestId={initialRequestId}
+          />
+        </div>
       )}
     </div>
   );

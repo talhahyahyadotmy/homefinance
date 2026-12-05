@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { ModuleHeader, SandboxEmpty } from "../module-ui";
+import { HeaderActionDrawer } from "../header-action-drawer";
+import { SandboxEmpty } from "../module-ui";
 import { uatContext } from "../../../lib/uat-context";
 import { createAsset, recordService, payService } from "./actions";
 import { AssetCreateForm } from "./asset-create-form";
@@ -78,10 +79,16 @@ export default async function Assets({
 
   return (
     <main className="zaimu-module">
-      <ModuleHeader
-        title="Aset & Servis Keluarga"
-        subtitle="Pantau servis kenderaan, cukai jalan serta tempoh waranti peralatan elektronik rumah"
-      />
+      <HeaderActionDrawer
+        eyebrow="Inventori & Penyelenggaraan"
+        title="Aset & Servis"
+        subtitle="Pantau servis kenderaan, cukai jalan serta tempoh waranti peralatan elektronik rumah."
+        actionLabel="Daftar Aset"
+        drawerTitle="Daftar Aset Keluarga Baharu"
+        drawerHint="Medan borang bertukar pintar mengikut jenis aset (Kenderaan vs Elektronik/Waranti)."
+      >
+        <AssetCreateForm requestId={randomUUID()} createAction={createAsset} />
+      </HeaderActionDrawer>
 
       {p.status && msgs[p.status] && (
         <p role="status" className="zaimu-card px-4 py-2.5 text-xs font-medium text-slate-700">
@@ -179,22 +186,6 @@ export default async function Assets({
               </span>
             </div>
           </section>
-
-          {/* Compact Smart Add Asset Drawer */}
-          <details className="zaimu-card p-4 sm:p-5">
-            <summary className="flex cursor-pointer items-center justify-between gap-2 text-sm font-bold text-slate-900">
-              <span className="inline-flex items-center gap-2">
-                <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[#1e3a5f] text-white">
-                  <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
-                    <path d="M10 4v12M4 10h12" />
-                  </svg>
-                </span>
-                Daftar Aset / Peralatan Baharu
-              </span>
-              <span className="text-xs font-medium text-blue-700">Buka borang</span>
-            </summary>
-            <AssetCreateForm requestId={randomUUID()} createAction={createAsset} />
-          </details>
 
           <AssetCardDeck
             assets={rows}

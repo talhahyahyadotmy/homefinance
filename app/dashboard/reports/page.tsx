@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ModuleHeader, SandboxEmpty } from "../module-ui";
+import { SandboxEmpty } from "../module-ui";
 import { uatContext } from "../../../lib/uat-context";
 import {
   availablePeriods,
@@ -108,15 +108,25 @@ export default async function Reports({
 
   return (
     <main className="zaimu-module">
-      <ModuleHeader
-        title="Laporan & Sumbangan"
-        subtitle="Visualisasi pecahan kategori perbelanjaan serta nisbah sumbangan suami & isteri"
-      />
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div className="min-w-0 flex-1">
+          <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-blue-700">
+            Analitik &amp; Sumbangan
+          </p>
+          <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+            Laporan &amp; Sumbangan
+          </h1>
+          <p className="mt-1 text-xs text-slate-500">
+            Visualisasi pecahan kategori perbelanjaan serta nisbah sumbangan suami &amp; isteri.
+          </p>
+        </div>
 
-      {/* Single-Row Period + Month + Export Toolbar */}
-      <section className="zaimu-card p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3">
+        {/* Single-Row Period + Export Toolbar right in the header */}
         <div className="flex flex-wrap items-center gap-2">
-          <nav aria-label="Tempoh laporan" className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-slate-200 bg-slate-50/70 p-1">
+          <nav
+            aria-label="Tempoh laporan"
+            className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-slate-200 bg-white p-1 shadow-2xs"
+          >
             {periodChoices.map((choice) => {
               const active = p.period === choice.value;
               return (
@@ -126,10 +136,10 @@ export default async function Reports({
                   prefetch={false}
                   aria-current={active ? "page" : undefined}
                   className={
-                    "inline-flex min-h-[36px] items-center rounded-lg px-3 py-1.5 text-xs font-semibold transition " +
+                    "inline-flex min-h-[34px] items-center rounded-lg px-3 py-1 text-xs font-semibold transition " +
                     (active
                       ? "bg-[#1e3a5f] text-white shadow-2xs"
-                      : "text-slate-600 hover:bg-white hover:text-slate-900")
+                      : "text-slate-600 hover:bg-slate-50 hover:text-slate-900")
                   }
                 >
                   {choice.label}
@@ -138,45 +148,34 @@ export default async function Reports({
             })}
           </nav>
 
-          <form key={p.period} className="inline-flex items-center gap-1.5">
-            <input
-              type="month"
-              name="period"
-              aria-label="Pilih bulan laporan"
-              defaultValue={p.period.length === 7 ? p.period : current.slice(0, 7)}
-              className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700"
-            />
-            <button className="zaimu-secondary px-3 py-1.5 text-xs">Lihat</button>
-          </form>
+          {sandbox && report && summary && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Link
+                href={`/dashboard/reports/print?period=${p.period}`}
+                prefetch={false}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-blue-300 hover:bg-blue-50/60 hover:text-blue-800"
+              >
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                  <polyline points="14 2 14 8 20 8" />
+                </svg>
+                <span>PDF A4</span>
+              </Link>
+              <a
+                href={`/dashboard/reports/export?format=xlsx&period=${p.period}`}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#1e3a5f] px-3 py-2 text-xs font-semibold text-white transition hover:bg-blue-600"
+              >
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <polyline points="7 10 12 15 17 10" />
+                  <line x1="12" y1="15" x2="12" y2="3" />
+                </svg>
+                <span>Excel</span>
+              </a>
+            </div>
+          )}
         </div>
-
-        {sandbox && report && summary && (
-          <div className="flex flex-wrap items-center gap-1.5">
-            <Link
-              href={`/dashboard/reports/print?period=${p.period}`}
-              prefetch={false}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-blue-300 hover:bg-blue-50/60 hover:text-blue-800"
-            >
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                <polyline points="14 2 14 8 20 8" />
-              </svg>
-              <span>PDF A4</span>
-            </Link>
-            <a
-              href={`/dashboard/reports/export?format=xlsx&period=${p.period}`}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#1e3a5f] px-3 py-2 text-xs font-semibold text-white transition hover:bg-blue-600"
-            >
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                <polyline points="7 10 12 15 17 10" />
-                <line x1="12" y1="15" x2="12" y2="3" />
-              </svg>
-              <span>Excel (.xlsx)</span>
-            </a>
-          </div>
-        )}
-      </section>
+      </header>
 
       {!sandbox ? (
         <SandboxEmpty />

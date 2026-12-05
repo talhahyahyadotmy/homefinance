@@ -1,4 +1,5 @@
-import { ModuleHeader, SandboxEmpty } from "../module-ui";
+import { HeaderActionDrawer } from "../header-action-drawer";
+import { SandboxEmpty } from "../module-ui";
 import { uatContext } from "../../../lib/uat-context";
 import type { PriceHistoryRef } from "../../../lib/malaysia-catalog";
 import {
@@ -88,10 +89,16 @@ export default async function Shopping({
 
   return (
     <main className="zaimu-module">
-      <ModuleHeader
+      <HeaderActionDrawer
+        eyebrow="Senarai & Pantau Harga"
         title="Rancangan Perbelanjaan"
-        subtitle="Senarai belian dapur & penjagaan diri dengan bandingan harga katalog Malaysia secara langsung"
-      />
+        subtitle="Rancang belian dapur & penjagaan diri dengan bandingan harga katalog Malaysia secara langsung."
+        actionLabel="Senarai Baharu"
+        drawerTitle="Cipta Senarai Rancangan Baharu"
+        drawerHint="Bayaran hanya masuk ke Perbelanjaan selepas anda sahkan checkout."
+      >
+        <CreateShoppingListForm today={today} />
+      </HeaderActionDrawer>
 
       {params.status && (
         <p role="status" className="zaimu-card px-4 py-3 text-sm font-medium text-slate-800">
@@ -174,22 +181,6 @@ export default async function Shopping({
               </span>
             </div>
           </section>
-
-          {/* Compact Collapsible Action Drawer: Senarai Baharu */}
-          <details className="zaimu-card p-4 sm:p-5">
-            <summary className="flex cursor-pointer items-center justify-between gap-2 text-sm font-bold text-slate-900">
-              <span className="inline-flex items-center gap-2">
-                <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[#1e3a5f] text-white">
-                  <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
-                    <path d="M10 4v12M4 10h12" />
-                  </svg>
-                </span>
-                Cipta Senarai Rancangan Baharu
-              </span>
-              <span className="text-xs font-medium text-blue-700">Buka borang</span>
-            </summary>
-            <CreateShoppingListForm today={today} />
-          </details>
 
           {/* 12-Col Asymmetric Split: 8-Col Active Shopping Lists + 4-Col Price History Side Panel */}
           <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ModuleHeader, SandboxEmpty } from "../module-ui";
+import { SandboxEmpty } from "../module-ui";
 import {
   buildHistoryHref,
   normalizeHistoryQuery,
@@ -250,10 +250,6 @@ export default async function Transactions({
 
   return (
     <main className="zaimu-module">
-      <ModuleHeader
-        title="Perbelanjaan"
-        subtitle="Pantau aliran tunai suami & isteri, ulang rekod biasa dalam 1 klik"
-      />
       <span className="sr-only">+ Internal transfer / savings</span>
 
       {p.status && (
