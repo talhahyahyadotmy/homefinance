@@ -1,6 +1,6 @@
 # Zaimu — Development Tracker (SSOT)
 
-> **Latest Snapshot (6 December 2026 MYT · `main` @ `1bf3e7b`, V2.6):** Production (`https://myzaimu.vercel.app`, Supabase `ebtnnltsufoddiovtnya`) is **LIVE with real family data** — Admin dummy-data reset has been executed and **permanently locked (`dummy_reset_locked = true`)**. Migrations: `35/35` on Production, `34/35` on Preview (`20261205090000_v26_shopping_delete.sql` intentionally Production-only per D-026). Automated tests: **`146/146` PASS** (`npm run build` + `npm run typecheck` clean). See bottom sections (**V2.5 → V2.6 & AI Agent Handoff**) for full details and strict Production guardrails.
+> **Latest Snapshot (6 December 2026 MYT · V2.7):** Production (`https://myzaimu.vercel.app`, Supabase `ebtnnltsufoddiovtnya`) is **LIVE with real family data** — Admin dummy-data reset has been executed and **permanently locked (`dummy_reset_locked = true`)**. Public isolated demo available at `/demo`. Smart Commitments Fasa 1–3 active (auto monthly generation, 1-step estimate confirm+pay, dynamic `account_ref` Gmail e-Bill webhook `/api/webhooks/ebill`). Migrations: `36/36` on Production (`34/36` on Preview per D-026/D-027). Automated tests: **`149/149` PASS** (`npm run build` + `npm run typecheck` clean).
 
 Historical baseline (3 December 2026 MYT): Status is evidence-based: DB tested = rollback SQL checks; deployed = build READY; neither implies browser/SIT/Final UAT. No percentage completion estimate.
 

@@ -4,9 +4,11 @@ import { ModernSelect } from "../custom-select";
 import { IslamicCornerOrnament } from "../islamic-motifs";
 import { BillsFolderDeck } from "./bills-folder-deck";
 import { NewCommitmentModalButton } from "./bill-action-forms";
+import { EbillAutomationModalButton, type EbillWebhookStatus } from "./ebill-automation-modal";
 import { BillsActivityTabs } from "./bills-activity-tabs";
 import { normalizeBillsQuery, parseBillsPage } from "../../../lib/bills-page.mjs";
 import { buildHistoryHref, normalizeHistoryQuery, parseHistoryPage } from "../../../lib/history-page.mjs";
+import { authEnvironment } from "../../../lib/auth-environment";
 import { fetchHouseholdActors } from "../../../lib/household-actors";
 import { uatContext } from "../../../lib/uat-context";
 import { openSandbox, managePayment, readNotification } from "./actions";
@@ -78,9 +80,14 @@ export default async function UatPage({
     limit: 20,
   });
 
+  // Fasa 1: Auto-generate current month's recurring commitments (fixed + variable estimates) idempotently
+  if (sandbox) {
+    await db.rpc("ensure_uat_current_month_bills", { p_household: sandbox.id });
+  }
+
   const [
     actors,
-    [billsResult, activePaymentsResult, deletedPaymentsResult, audit, sources, inbox, commitmentsRes],
+    [billsResult, activePaymentsResult, deletedPaymentsResult, audit, sources, inbox, commitmentsRes, ebillStatusRes],
   ] = await Promise.all([
     fetchHouseholdActors(db, user.id),
     sandbox
@@ -125,10 +132,11 @@ export default async function UatPage({
             .limit(20),
           db
             .from("commitments")
-            .select("id,provider,account_ref,notes")
+            .select("id,name,provider,account_ref,notes,archived_at")
             .eq("household_id", sandbox.id),
+          db.rpc("get_uat_ebill_webhook_status", { p_household: sandbox.id }),
         ])
-      : Promise.resolve([null, null, null, null, null, null, null] as const),
+      : Promise.resolve([null, null, null, null, null, null, null, null] as const),
   ]);
 
   const selfActor = actors.find((a) => a.isPrimary);
@@ -147,13 +155,35 @@ export default async function UatPage({
     string,
     { provider: string | null; account_ref: string | null; notes: string | null }
   >();
+  const activeCommitmentSummaries: Array<{ id: string; name: string; account_ref: string | null }> = [];
   for (const c of commitmentsRes?.data ?? []) {
     commitmentMetaById.set(c.id, {
       provider: c.provider ?? null,
       account_ref: c.account_ref ?? null,
       notes: c.notes ?? null,
     });
+    if (!c.archived_at) {
+      activeCommitmentSummaries.push({
+        id: c.id,
+        name: c.name,
+        account_ref: c.account_ref ?? null,
+      });
+    }
   }
+  const ebillStatus: EbillWebhookStatus =
+    ebillStatusRes && !ebillStatusRes.error && ebillStatusRes.data
+      ? (ebillStatusRes.data as EbillWebhookStatus)
+      : {
+          configured: false,
+          enabled: false,
+          token_prefix: null,
+          updated_at: null,
+          last_received_at: null,
+          last_matched_name: null,
+          total_matched_count: 0,
+          tracked_commitments_count: activeCommitmentSummaries.filter((c) => Boolean(c.account_ref)).length,
+        };
+  const appOrigin = authEnvironment().origin || "https://myzaimu.vercel.app";
   const enrichedBillRows = (pageData?.rows ?? []).map((row) => ({
     ...row,
     ...(commitmentMetaById.get(row.commitment_id) ?? {}),
@@ -287,6 +317,14 @@ export default async function UatPage({
         </div>
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           {sandbox && ready && <NewCommitmentModalButton today={today} />}
+          {sandbox && (
+            <EbillAutomationModalButton
+              status={ebillStatus}
+              isAdmin={member.role === "admin"}
+              commitments={activeCommitmentSummaries}
+              originUrl={appOrigin}
+            />
+          )}
           <Link href="/dashboard" prefetch={false} className="zaimu-secondary text-xs">
             ← Ringkasan
           </Link>

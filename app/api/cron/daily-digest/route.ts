@@ -42,6 +42,9 @@ export async function GET(request: Request) {
   }).format(new Date());
   const isFirstOfMonth = todayMyt.endsWith("-01");
 
+  // Auto-generate current month's recurring commitments (fixed + variable estimates) idempotently
+  await adminDb.rpc("service_ensure_all_current_month_bills");
+
   const { data: settings, error: settingsErr } = await adminDb
     .from("household_digest_settings")
     .select("household_id,enabled")

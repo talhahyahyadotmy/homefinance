@@ -103,8 +103,10 @@ export function BillsFolderDeck({
         overdueSen += r.outstanding;
       }
       if (r.status === "paid") paid += 1;
-      else if (r.status === "estimate") estimate += 1;
-      else pending += 1;
+      else {
+        pending += 1;
+        if (r.status === "estimate") estimate += 1;
+      }
     }
     return { all: rows.length, overdue, overdueSen, pending, estimate, paid };
   }, [rows, todayIso]);
@@ -112,7 +114,7 @@ export function BillsFolderDeck({
   const filtered = useMemo(() => {
     if (tab === "all") return rows;
     if (tab === "overdue") return rows.filter((r) => r.status !== "paid" && r.due_on < todayIso);
-    if (tab === "pending") return rows.filter((r) => r.status === "unpaid" || r.status === "partial");
+    if (tab === "pending") return rows.filter((r) => r.status !== "paid");
     if (tab === "estimate") return rows.filter((r) => r.status === "estimate");
     return rows.filter((r) => r.status === "paid");
   }, [rows, tab, todayIso]);
@@ -315,6 +317,7 @@ export function BillsFolderDeck({
 
                       <div className="shrink-0 text-right">
                         <p className="zaimu-money text-base font-extrabold tracking-tight sm:text-lg">
+                          {row.is_estimate && row.outstanding > 0 ? "~" : ""}
                           {row.outstanding > 0 ? money(row.outstanding) : money(row.amount)}
                         </p>
                         <p
@@ -322,7 +325,11 @@ export function BillsFolderDeck({
                             selected ? "text-blue-200" : "text-slate-400"
                           }`}
                         >
-                          {row.outstanding > 0 ? `drpd ${money(row.amount)}` : "Selesai dibayar"}
+                          {row.is_estimate && row.outstanding > 0
+                            ? "Nilai anggaran"
+                            : row.outstanding > 0
+                              ? `drpd ${money(row.amount)}`
+                              : "Selesai dibayar"}
                         </p>
                       </div>
                     </div>
@@ -448,9 +455,14 @@ export function BillsFolderDeck({
                 <div className="space-y-2 border-t border-white/15 pt-3">
                   <div className="flex items-baseline justify-between gap-2">
                     <span className="text-xs font-medium text-blue-100">
-                      {activeRow.outstanding > 0 ? "Baki perlu bayar" : "Jumlah diselesaikan"}
+                      {activeRow.is_estimate
+                        ? "Anggaran perlu bayar"
+                        : activeRow.outstanding > 0
+                          ? "Baki perlu bayar"
+                          : "Jumlah diselesaikan"}
                     </span>
                     <span className="zaimu-money text-2xl font-extrabold tracking-tight text-white">
+                      {activeRow.is_estimate && activeRow.outstanding > 0 ? "~" : ""}
                       {activeRow.outstanding > 0 ? money(activeRow.outstanding) : money(activeRow.amount)}
                     </span>
                   </div>
@@ -516,22 +528,33 @@ export function BillsFolderDeck({
                 </p>
               )}
 
-              {/* Action Form */}
-              <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs">
-                {activeRow.is_estimate ? (
-                  <ConfirmBillInlineForm
-                    key={`confirm-${activeRow.id}`}
-                    instanceId={activeRow.id}
-                    initialAmount={(activeRow.amount / 100).toFixed(2)}
-                  />
-                ) : activeRow.outstanding > 0 && ready ? (
-                  <PayBillInlineForm
-                    key={`pay-${activeRow.id}`}
-                    instanceId={activeRow.id}
-                    outstandingLabel={(activeRow.outstanding / 100).toFixed(2)}
-                    outstandingSen={activeRow.outstanding}
-                    selfName={selfName}
-                  />
+              {/* Action Form: Fasa 2 1-Step Payment (works directly on Estimate bills too!) */}
+              <div className="space-y-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs">
+                {activeRow.outstanding > 0 && ready ? (
+                  <>
+                    <PayBillInlineForm
+                      key={`pay-${activeRow.id}`}
+                      instanceId={activeRow.id}
+                      outstandingLabel={(activeRow.outstanding / 100).toFixed(2)}
+                      outstandingSen={activeRow.outstanding}
+                      isEstimate={activeRow.is_estimate}
+                      selfName={selfName}
+                    />
+                    {activeRow.paid === 0 && (
+                      <details className="border-t border-slate-100 pt-2.5">
+                        <summary className="cursor-pointer text-[11px] font-semibold text-slate-500 hover:text-blue-700">
+                          Hanya kemas kini nilai bil semasa (belum bayar)
+                        </summary>
+                        <div className="mt-2.5">
+                          <ConfirmBillInlineForm
+                            key={`confirm-${activeRow.id}`}
+                            instanceId={activeRow.id}
+                            initialAmount={(activeRow.amount / 100).toFixed(2)}
+                          />
+                        </div>
+                      </details>
+                    )}
+                  </>
                 ) : activeRow.outstanding > 0 ? (
                   <p className="text-xs leading-relaxed text-slate-600">
                     Tekan <strong>&ldquo;Segerak data&rdquo;</strong> di bahagian atas halaman dahulu untuk menyediakan sumber dana keluarga.
@@ -557,7 +580,7 @@ export function BillsFolderDeck({
                 )}
               </div>
 
-              {/* Optional Commitment Metadata Editor Toggle */}
+              {/* Optional Commitment Metadata Editor & Safe Archive Toggle */}
               <div className="space-y-2.5 pt-1">
                 <button
                   type="button"
@@ -566,7 +589,7 @@ export function BillsFolderDeck({
                 >
                   {editingMeta
                     ? "Tutup kemaskini info fail"
-                    : "Kemaskini info fail (Pembekal / No. Rujukan / Nota)"}
+                    : "Kemaskini info fail (Pembekal / No. Rujukan / Arkib)"}
                 </button>
                 {editingMeta && (
                   <EditCommitmentMetaForm
@@ -576,6 +599,10 @@ export function BillsFolderDeck({
                     initialAccountRef={activeRow.account_ref}
                     initialNotes={activeRow.notes}
                     onSaved={() => setEditingMeta(false)}
+                    onArchived={() => {
+                      setEditingMeta(false);
+                      setActiveId("");
+                    }}
                   />
                 )}
               </div>

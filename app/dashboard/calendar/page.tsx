@@ -28,6 +28,10 @@ export default async function Calendar({
   const params = await searchParams;
   const q = normalizeCalendarQuery(params);
 
+  if (sandbox) {
+    await db.rpc("ensure_uat_current_month_bills", { p_household: sandbox.id });
+  }
+
   const pageRes = sandbox
     ? await db.rpc("uat_calendar_page", {
         p_household: sandbox.id,

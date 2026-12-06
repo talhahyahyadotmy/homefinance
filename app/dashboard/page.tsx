@@ -124,6 +124,10 @@ export default async function Dashboard({
     day: "2-digit",
   }).format(new Date());
 
+  if (sandbox) {
+    await db.rpc("ensure_uat_current_month_bills", { p_household: sandbox.id });
+  }
+
   const [parent, result, actors] = await Promise.all([
     db.rpc("own_dashboard_summary"),
     sandbox ? db.rpc("uat_dashboard_overview_v2", { p_household: sandbox.id }) : null,
