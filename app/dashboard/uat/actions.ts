@@ -307,17 +307,29 @@ export async function updateCommitmentMetaState(
   try {
     const { db, sandbox } = await uatContext();
     const commitmentId = form.get("commitment");
+    const instanceId = form.get("instance");
+    const name = cleanOpt(form.get("name"), 120);
+    const rawDue = form.get("due_on");
+    const dueOn =
+      typeof rawDue === "string" && rawDue.trim()
+        ? /^\d{4}-\d{2}-\d{2}$/.test(rawDue.trim())
+          ? rawDue.trim()
+          : "__INVALID__"
+        : null;
     const provider = cleanOpt(form.get("provider"), 120);
     const accountRef = cleanOpt(form.get("account_ref"), 80);
     const notes = cleanOpt(form.get("notes"), 300);
     if (
       !sandbox ||
       !uuid(commitmentId) ||
+      (instanceId && !uuid(instanceId)) ||
+      name === "__INVALID__" ||
+      dueOn === "__INVALID__" ||
       provider === "__INVALID__" ||
       accountRef === "__INVALID__" ||
       notes === "__INVALID__"
     ) {
-      return fail("invalid", "Semak panjang teks pembekal, nombor rujukan, atau nota.");
+      return fail("invalid", "Semak nama bil, tarikh matang, pembekal, no. rujukan atau nota.");
     }
     const { error } = await db.rpc("update_uat_commitment_meta", {
       p_household: sandbox.id,
@@ -325,10 +337,13 @@ export async function updateCommitmentMetaState(
       p_provider: provider,
       p_account_ref: accountRef,
       p_notes: notes,
+      p_name: name,
+      p_due_on: dueOn,
+      p_instance: uuid(instanceId) ? instanceId : null,
     });
     if (error) return mapRpcError(error);
     revalidateBillsAll();
-    return okSaved("Maklumat fail bil dikemaskini.");
+    return okSaved("Maklumat fail bil & tarikh matang dikemaskini.");
   } catch (err) {
     unstable_rethrow(err);
     return fail("unknown", "Gagal mengemaskini maklumat bil. Cuba semula.");

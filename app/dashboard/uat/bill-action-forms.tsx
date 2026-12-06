@@ -61,7 +61,7 @@ export function ConfirmBillInlineForm({
           Amaun bil sebenar
         </label>
         <div className="flex items-center rounded-2xl border border-slate-200 bg-white px-3.5 py-2 shadow-2xs transition focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/15">
-          <span className="mr-2.5 text-xs font-bold text-slate-400">RM</span>
+          <span className="mr-2.5 shrink-0 whitespace-nowrap text-xs font-bold text-slate-400">RM</span>
           <input
             id={`confirm-amt-${instanceId}`}
             name="amount"
@@ -182,7 +182,7 @@ export function PayBillInlineForm({
               : "border-slate-200 focus-within:border-blue-500 focus-within:ring-blue-500/15"
           }`}
         >
-          <span className="mr-2.5 text-xs font-bold text-slate-400">RM</span>
+          <span className="mr-2.5 shrink-0 whitespace-nowrap text-xs font-bold text-slate-400">RM</span>
           <input
             id={`pay-amt-${instanceId}`}
             name="amount"
@@ -613,6 +613,9 @@ export function CreateCommitmentInlineForm({
 
 export function EditCommitmentMetaForm({
   commitmentId,
+  instanceId,
+  initialName,
+  initialDueOn,
   initialProvider,
   initialAccountRef,
   initialNotes,
@@ -620,12 +623,17 @@ export function EditCommitmentMetaForm({
   onArchived,
 }: {
   commitmentId: string;
+  instanceId?: string;
+  initialName?: string;
+  initialDueOn?: string;
   initialProvider?: string | null;
   initialAccountRef?: string | null;
   initialNotes?: string | null;
   onSaved?: () => void;
   onArchived?: () => void;
 }) {
+  const [name, setName] = useState(initialName ?? "");
+  const [dueOn, setDueOn] = useState(initialDueOn ?? "");
   const [provider, setProvider] = useState(initialProvider ?? "");
   const [accountRef, setAccountRef] = useState(initialAccountRef ?? "");
   const [notes, setNotes] = useState(initialNotes ?? "");
@@ -673,6 +681,27 @@ export function EditCommitmentMetaForm({
     <div className="space-y-3 rounded-2xl border border-slate-200/80 bg-slate-50/75 p-3.5 text-xs">
       <form action={formAction} className="space-y-3">
         <input type="hidden" name="commitment" value={commitmentId} />
+        {instanceId && <input type="hidden" name="instance" value={instanceId} />}
+        <label className="block space-y-1 font-semibold text-slate-700">
+          <span>Nama Bil / Komitmen</span>
+          <input
+            name="name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            required
+            maxLength={120}
+            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-900 focus:border-blue-500 focus:outline-none"
+          />
+        </label>
+        <div className="space-y-1 font-semibold text-slate-700">
+          <span>Tarikh Matang (serta hari berulang bulan seterusnya)</span>
+          <ModernDatePicker
+            name="due_on"
+            defaultValue={dueOn}
+            onValueChange={setDueOn}
+            ariaLabel="Sunting tarikh matang bil"
+          />
+        </div>
         <label className="block space-y-1 font-semibold text-slate-700">
           <span>Pembekal / Bank</span>
           <input

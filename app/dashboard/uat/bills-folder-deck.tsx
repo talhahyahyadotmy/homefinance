@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { BillStatus } from "../../../lib/bills-page.mjs";
 import { IslamicCornerOrnament } from "../islamic-motifs";
+import { BillerBadge } from "./biller-badge";
 import { ConfirmBillInlineForm, EditCommitmentMetaForm, PayBillInlineForm } from "./bill-action-forms";
 
 export type FolderBillRow = {
@@ -283,36 +284,43 @@ export function BillsFolderDeck({
 
                   <div className="relative z-10 space-y-3">
                     <div className="flex items-start justify-between gap-2.5">
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span
-                            className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${
-                              selected ? "border-white/25 bg-white/15 text-white" : accent.pill
-                            }`}
-                          >
-                            {isOverdue ? "Tunggakan" : statusLabels[row.status]}
-                          </span>
-                          <span
-                            className={`text-[11px] font-medium ${
-                              selected ? "text-blue-200" : "text-slate-500"
-                            }`}
-                          >
-                            Matang {formatDue(row.due_on)}
-                          </span>
-                        </div>
+                      <div className="flex min-w-0 flex-1 items-start gap-2.5">
+                        <BillerBadge
+                          name={row.name}
+                          provider={row.provider}
+                          inverted={selected}
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span
+                              className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${
+                                selected ? "border-white/25 bg-white/15 text-white" : accent.pill
+                              }`}
+                            >
+                              {isOverdue ? "Tunggakan" : statusLabels[row.status]}
+                            </span>
+                            <span
+                              className={`text-[11px] font-medium ${
+                                selected ? "text-blue-200" : "text-slate-500"
+                              }`}
+                            >
+                              Matang {formatDue(row.due_on)}
+                            </span>
+                          </div>
 
-                        <h3 className="mt-1.5 truncate text-[15px] font-extrabold tracking-tight">
-                          {row.name}
-                        </h3>
-                        {row.provider && (
-                          <p
-                            className={`truncate text-xs font-medium ${
-                              selected ? "text-blue-200/90" : "text-slate-500"
-                            }`}
-                          >
-                            {row.provider}
-                          </p>
-                        )}
+                          <h3 className="mt-1 truncate text-[15px] font-extrabold tracking-tight">
+                            {row.name}
+                          </h3>
+                          {row.provider && (
+                            <p
+                              className={`truncate text-xs font-medium ${
+                                selected ? "text-blue-200/90" : "text-slate-500"
+                              }`}
+                            >
+                              {row.provider}
+                            </p>
+                          )}
+                        </div>
                       </div>
 
                       <div className="shrink-0 text-right">
@@ -443,13 +451,20 @@ export function BillsFolderDeck({
                   </div>
                 </div>
 
-                <div>
-                  <h2 className="text-lg font-extrabold tracking-tight text-white">
-                    {activeRow.name}
-                  </h2>
-                  <p className="mt-0.5 text-[11px] text-blue-200">
-                    {activeRow.provider ? `${activeRow.provider} · ` : ""}Matang {formatDue(activeRow.due_on)}
-                  </p>
+                <div className="flex items-center gap-3">
+                  <BillerBadge
+                    name={activeRow.name}
+                    provider={activeRow.provider}
+                    inverted
+                  />
+                  <div className="min-w-0 flex-1">
+                    <h2 className="truncate text-lg font-extrabold tracking-tight text-white">
+                      {activeRow.name}
+                    </h2>
+                    <p className="mt-0.5 text-[11px] text-blue-200">
+                      {activeRow.provider ? `${activeRow.provider} · ` : ""}Matang {formatDue(activeRow.due_on)}
+                    </p>
+                  </div>
                 </div>
 
                 <div className="space-y-2 border-t border-white/15 pt-3">
@@ -588,13 +603,16 @@ export function BillsFolderDeck({
                   className="text-[11px] font-semibold text-slate-500 transition hover:text-blue-700"
                 >
                   {editingMeta
-                    ? "Tutup kemaskini info fail"
-                    : "Kemaskini info fail (Pembekal / No. Rujukan / Arkib)"}
+                    ? "Tutup sunting info fail"
+                    : "Sunting info fail (Nama / Tarikh Matang / No. Rujukan / Arkib)"}
                 </button>
                 {editingMeta && (
                   <EditCommitmentMetaForm
-                    key={activeRow.commitment_id}
+                    key={`${activeRow.commitment_id}-${activeRow.id}`}
                     commitmentId={activeRow.commitment_id}
+                    instanceId={activeRow.id}
+                    initialName={activeRow.name}
+                    initialDueOn={activeRow.due_on}
                     initialProvider={activeRow.provider}
                     initialAccountRef={activeRow.account_ref}
                     initialNotes={activeRow.notes}
