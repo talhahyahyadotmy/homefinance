@@ -6,7 +6,7 @@ import type { ActorProfile } from "../../../lib/household-actors";
 import { ModernSelect } from "../custom-select";
 import { ModernDatePicker } from "../modern-date-picker";
 import { emitActionToast } from "../action-toast";
-import { createDebtState, settleDebtState } from "./actions";
+import { createDebtState, settleDebtState, updateDebtMetaState } from "./actions";
 
 const compactInput =
   "w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900";
@@ -149,8 +149,8 @@ export function CreateDebtForm({
       <ActionBanner state={state} />
       <FieldError id={requestErrId} message={fieldErrors.request} />
 
-      {/* Row 1: Matches 1:1 Preview 4-Column Horizontal Grid */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      {/* Row 1: Primary Loan Identity & Amounts (Balanced 3-Column Grid) */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <label className="block space-y-1 font-medium text-slate-700">
           <span>Nama Pinjaman</span>
           <input
@@ -160,7 +160,7 @@ export function CreateDebtForm({
               setName(e.target.value);
               onUserEdit(["name"]);
             }}
-            placeholder="cth: Pembiayaan Peribadi Bank Islam"
+            placeholder="cth: Kereta JUK7156 / Rumah"
             required
             maxLength={120}
             aria-invalid={Boolean(fieldErrors.name)}
@@ -180,7 +180,7 @@ export function CreateDebtForm({
               setPrincipal(e.target.value);
               onUserEdit(["principal"]);
             }}
-            placeholder="15000"
+            placeholder="15000.00"
             required
             aria-invalid={Boolean(fieldErrors.principal)}
             aria-describedby={fieldErrors.principal ? principalErrId : undefined}
@@ -199,13 +199,51 @@ export function CreateDebtForm({
               setMonthly(e.target.value);
               onUserEdit(["monthly"]);
             }}
-            placeholder="350"
+            placeholder="580.00"
             aria-invalid={Boolean(fieldErrors.monthly)}
             aria-describedby={fieldErrors.monthly ? monthlyErrId : undefined}
             className={`${compactInput} zaimu-money`}
           />
           <FieldError id={monthlyErrId} message={fieldErrors.monthly} />
         </label>
+      </div>
+
+      {/* Row 2: Due Date (Day), Tarikh Baki (Center so calendar never clips), Account Owner */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <label className="block space-y-1 font-medium text-slate-700">
+          <span>Due Date (Haribulan)</span>
+          <input
+            name="due_day"
+            type="number"
+            min={1}
+            max={31}
+            inputMode="numeric"
+            value={dueDay}
+            onChange={(e) => {
+              setDueDay(e.target.value);
+              onUserEdit(["due_day"]);
+            }}
+            placeholder="cth: 5 (1–31)"
+            className={`${compactInput} zaimu-money`}
+          />
+          <FieldError id={`${idPrefix}-due-day-err`} message={fieldErrors.due_day} />
+        </label>
+
+        <div className="space-y-1 font-medium text-slate-700">
+          <span>Tarikh Baki</span>
+          <ModernDatePicker
+            name="opening"
+            defaultValue={opening}
+            max={today}
+            required
+            ariaLabel="Tarikh baki pembukaan hutang"
+            onValueChange={(iso) => {
+              setOpening(iso);
+              onUserEdit(["opening"]);
+            }}
+          />
+          <FieldError id={openingErrId} message={fieldErrors.opening} />
+        </div>
 
         <div className="space-y-1 font-medium text-slate-700">
           <span>Pemilik Akaun</span>
@@ -225,8 +263,8 @@ export function CreateDebtForm({
         </div>
       </div>
 
-      {/* Row 2: Category, Bank/Institution, Due Date (Day), Payable vs Receivable, Opening Date */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      {/* Row 3: Category, Bank/Institution, Payable vs Receivable */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <div className="space-y-1 font-medium text-slate-700">
           <span>Kategori</span>
           <ModernSelect
@@ -263,25 +301,6 @@ export function CreateDebtForm({
           />
         </label>
 
-        <label className="block space-y-1 font-medium text-slate-700">
-          <span>Due Date (Haribulan)</span>
-          <input
-            name="due_day"
-            type="number"
-            min={1}
-            max={31}
-            inputMode="numeric"
-            value={dueDay}
-            onChange={(e) => {
-              setDueDay(e.target.value);
-              onUserEdit(["due_day"]);
-            }}
-            placeholder="cth: 5 (1–31)"
-            className={`${compactInput} zaimu-money`}
-          />
-          <FieldError id={`${idPrefix}-due-day-err`} message={fieldErrors.due_day} />
-        </label>
-
         <div className="space-y-1 font-medium text-slate-700">
           <span>Jenis</span>
           <ModernSelect
@@ -297,22 +316,6 @@ export function CreateDebtForm({
               { value: "receivable", label: "Perlu diterima" },
             ]}
           />
-        </div>
-
-        <div className="space-y-1 font-medium text-slate-700">
-          <span>Tarikh Baki</span>
-          <ModernDatePicker
-            name="opening"
-            defaultValue={opening}
-            max={today}
-            required
-            ariaLabel="Tarikh baki pembukaan hutang"
-            onValueChange={(iso) => {
-              setOpening(iso);
-              onUserEdit(["opening"]);
-            }}
-          />
-          <FieldError id={openingErrId} message={fieldErrors.opening} />
         </div>
       </div>
 
@@ -511,3 +514,166 @@ export function SettleDebtForm({
     </form>
   );
 }
+
+export function EditDebtMetaForm({
+  debtId,
+  initialName,
+  initialMonthlySen,
+  initialDueDay,
+  initialLender,
+  initialCategory,
+  initialOwnerScope,
+  initialOwnerUserId,
+  actors = [],
+  onSaved,
+}: {
+  debtId: string;
+  initialName: string;
+  initialMonthlySen: number | null;
+  initialDueDay: number | null;
+  initialLender: string | null;
+  initialCategory: string | null;
+  initialOwnerScope: "joint" | "member";
+  initialOwnerUserId: string | null;
+  actors?: ActorProfile[];
+  onSaved?: () => void;
+}) {
+  const [name, setName] = useState(initialName);
+  const [monthly, setMonthly] = useState(
+    initialMonthlySen && initialMonthlySen > 0 ? (initialMonthlySen / 100).toFixed(2) : "",
+  );
+  const [dueDay, setDueDay] = useState(initialDueDay ? String(initialDueDay) : "");
+  const [lender, setLender] = useState(initialLender ?? "");
+  const [category, setCategory] = useState(initialCategory ?? "personal");
+  const [owner, setOwner] = useState(
+    initialOwnerScope === "member" && initialOwnerUserId
+      ? `member:${initialOwnerUserId}`
+      : "joint",
+  );
+  const [state, formAction, isPending] = useActionState<ActionState | null, FormData>(
+    updateDebtMetaState,
+    null,
+  );
+  const lastRef = useRef<ActionState | null>(null);
+
+  useEffect(() => {
+    if (!state || state === lastRef.current) return;
+    lastRef.current = state;
+    emitActionToast(
+      state.ok ? "success" : "error",
+      state.ok ? "Pinjaman dikemaskini" : "Semak maklumat pinjaman",
+      state.message,
+    );
+    if (state.ok) {
+      onSaved?.();
+    }
+  }, [state, onSaved]);
+
+  const ownerOptions = useMemo(() => {
+    const names = actors.map((a) => a.name).join(" & ");
+    return [
+      { value: "joint", label: names ? `Bersama (${names})` : "Bersama (Suami & Isteri)" },
+      ...actors.map((a) => ({ value: `member:${a.userId}`, label: a.name })),
+    ];
+  }, [actors]);
+
+  return (
+    <form action={formAction} className="space-y-3 text-xs">
+      <input type="hidden" name="debt" value={debtId} />
+      <ActionBanner state={state} />
+
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+        <label className="block space-y-1 font-medium text-slate-700">
+          <span>Nama Pinjaman</span>
+          <input
+            name="name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            required
+            maxLength={120}
+            className={compactInput}
+          />
+        </label>
+
+        <label className="block space-y-1 font-medium text-slate-700">
+          <span>Bank / Institusi</span>
+          <input
+            name="lender"
+            value={lender}
+            onChange={(e) => setLender(e.target.value)}
+            placeholder="cth: Maybank Islamic"
+            maxLength={120}
+            className={compactInput}
+          />
+        </label>
+
+        <label className="block space-y-1 font-medium text-slate-700">
+          <span>Ansuran Bulanan (RM)</span>
+          <input
+            name="monthly"
+            inputMode="decimal"
+            value={monthly}
+            onChange={(e) => setMonthly(e.target.value)}
+            placeholder="580.00"
+            className={`${compactInput} zaimu-money`}
+          />
+        </label>
+
+        <label className="block space-y-1 font-medium text-slate-700">
+          <span>Due Date (Haribulan, 1–31)</span>
+          <input
+            name="due_day"
+            type="number"
+            min={1}
+            max={31}
+            inputMode="numeric"
+            value={dueDay}
+            onChange={(e) => setDueDay(e.target.value)}
+            placeholder="cth: 5"
+            className={`${compactInput} zaimu-money`}
+          />
+        </label>
+
+        <div className="space-y-1 font-medium text-slate-700">
+          <span>Kategori</span>
+          <ModernSelect
+            name="category"
+            defaultValue={category}
+            ariaLabel="Sunting kategori pinjaman"
+            onValueChange={setCategory}
+            options={[
+              { value: "home", label: "Rumah" },
+              { value: "vehicle", label: "Kenderaan" },
+              { value: "education", label: "Pendidikan" },
+              { value: "credit_card", label: "Kad Kredit" },
+              { value: "personal", label: "Peribadi" },
+              { value: "other", label: "Lain-lain" },
+            ]}
+          />
+        </div>
+
+        <div className="space-y-1 font-medium text-slate-700">
+          <span>Pemilik Akaun</span>
+          <ModernSelect
+            name="owner"
+            defaultValue={owner}
+            ariaLabel="Sunting pemilik akaun pinjaman"
+            onValueChange={setOwner}
+            options={ownerOptions}
+          />
+        </div>
+      </div>
+
+      <div className="flex justify-end pt-1">
+        <button
+          type="submit"
+          disabled={isPending}
+          className="inline-flex min-h-[36px] items-center rounded-xl bg-[#1e3a5f] px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-blue-600 disabled:opacity-60"
+        >
+          {isPending ? "Menyimpan..." : "Simpan Perubahan"}
+        </button>
+      </div>
+    </form>
+  );
+}
+

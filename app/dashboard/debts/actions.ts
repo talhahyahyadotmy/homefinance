@@ -21,17 +21,24 @@ const uuid = (v: unknown): v is string =>
   typeof v === "string" &&
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(v);
 
+function cleanMyr(v: FormDataEntryValue | null): FormDataEntryValue | null {
+  if (typeof v !== "string") return v;
+  return v.trim().replace(/,/g, "");
+}
+
 function sen(v: FormDataEntryValue | null) {
-  if (typeof v !== "string" || !/^\d{1,10}(\.\d{1,2})?$/.test(v)) return null;
-  const [w, f = ""] = v.split(".");
+  const cleaned = cleanMyr(v);
+  if (typeof cleaned !== "string" || !/^\d{1,10}(\.\d{1,2})?$/.test(cleaned)) return null;
+  const [w, f = ""] = cleaned.split(".");
   return Number(w) * 100 + Number(f.padEnd(2, "0"));
 }
 
 function optSen(v: FormDataEntryValue | null): { valid: boolean; value: number | null } {
-  if (v === null || (typeof v === "string" && v.trim() === "")) {
+  const cleaned = cleanMyr(v);
+  if (cleaned === null || (typeof cleaned === "string" && cleaned === "")) {
     return { valid: true, value: null };
   }
-  const parsed = parseMyrToSen(v);
+  const parsed = parseMyrToSen(cleaned);
   if (parsed === null || parsed > MAX_DEBT_SEN) {
     return { valid: false, value: null };
   }
@@ -225,9 +232,9 @@ export async function createDebtState(
     fieldErrors.direction = "Pilih jenis hutang yang sah.";
   }
 
-  const principal = parseMyrToSen(form.get("principal"));
+  const principal = parseMyrToSen(cleanMyr(form.get("principal")));
   if (principal === null || principal <= 0 || principal > MAX_DEBT_SEN) {
-    fieldErrors.principal = "Masukkan baki prinsipal melebihi RM 0.00.";
+    fieldErrors.principal = "Masukkan baki semasa melebihi RM 0.00 (cth: 158163.48).";
   }
 
   const rawOpening = form.get("opening");
@@ -357,17 +364,17 @@ export async function settleDebtState(
     fieldErrors.debt = "Akaun hutang tidak sah.";
   }
 
-  const principal = parseMyrToSen(form.get("principal"));
+  const principal = parseMyrToSen(cleanMyr(form.get("principal")));
   if (principal === null || principal > MAX_DEBT_SEN) {
     fieldErrors.principal = "Masukkan amaun prinsipal yang sah (RM 0.00 atau lebih).";
   }
 
-  const interest = parseMyrToSen(form.get("interest"));
+  const interest = parseMyrToSen(cleanMyr(form.get("interest")));
   if (interest === null || interest > MAX_DEBT_SEN) {
     fieldErrors.interest = "Masukkan amaun faedah yang sah (RM 0.00 atau lebih).";
   }
 
-  const personal = parseMyrToSen(form.get("personal"));
+  const personal = parseMyrToSen(cleanMyr(form.get("personal")));
   if (personal === null) {
     fieldErrors.personal = "Masukkan amaun dana peribadi yang sah.";
   }
@@ -452,7 +459,7 @@ export async function reconcileDebtStatement(form: FormData) {
   const { db, sandbox } = await uatContext();
   const debtId = form.get("debt");
   const statementOn = form.get("statement_on");
-  const balance = parseMyrToSen(form.get("statement_balance"));
+  const balance = parseMyrToSen(cleanMyr(form.get("statement_balance")));
   const note = validateTextLength(form.get("note"), 0, 240);
   const { redirect } = await import("next/navigation");
   if (
@@ -475,3 +482,71 @@ export async function reconcileDebtStatement(form: FormData) {
   revalidatePath(path);
   return redirect(path + "?status=" + (error ? "error" : "reconciled"));
 }
+
+export async function updateDebtMetaState(
+  _prev: ActionState | null,
+  form: FormData,
+): Promise<ActionState> {
+  const { db, sandbox } = await uatContext();
+  if (!sandbox) {
+    return errInvalid({}, "Sila segerakkan ruang keluarga terlebih dahulu.");
+  }
+
+  const debtId = form.get("debt");
+  const name = validateTextLength(form.get("name"), 1, 120);
+  const monthly = optSen(form.get("monthly"));
+  const dueDay = parseDueDay(form.get("due_day"));
+  const owner = parseOwner(form.get("owner"));
+  const category = parseCategory(form.get("category"));
+  const lenderRaw = form.get("lender");
+  const lender =
+    typeof lenderRaw === "string" && lenderRaw.trim() ? lenderRaw.trim().slice(0, 120) : null;
+
+  const fieldErrors: Record<string, string> = {};
+  if (!isUuid(debtId)) {
+    fieldErrors.debt = "Akaun hutang tidak sah.";
+  }
+  if (name === null) {
+    fieldErrors.name = "Nama pinjaman wajib diisi (1–120 aksara).";
+  }
+  if (!monthly.valid) {
+    fieldErrors.monthly = "Ansuran bulanan tidak sah (cth: 580 atau 580.00).";
+  }
+  if (!dueDay.valid) {
+    fieldErrors.due_day = "Due Date (haribulan) mesti antara 1 hingga 31.";
+  }
+  if (!owner.valid) {
+    fieldErrors.owner = "Pemilik akaun tidak sah.";
+  }
+  if (!category.valid) {
+    fieldErrors.category = "Kategori pinjaman tidak sah.";
+  }
+
+  if (Object.keys(fieldErrors).length > 0 || !isUuid(debtId) || name === null) {
+    return errInvalid(fieldErrors, "Sila semak ruangan bertanda sebelum menyimpan.");
+  }
+
+  let error;
+  try {
+    ({ error } = await db.rpc("update_uat_debt_meta", {
+      p_household: sandbox.id,
+      p_debt: debtId,
+      p_name: name,
+      p_monthly_installment_sen: monthly.value,
+      p_due_day: dueDay.value,
+      p_lender: lender,
+      p_debt_category: category.value,
+      p_owner_scope: owner.scope,
+      p_owner_user_id: owner.userId,
+    }));
+  } catch (err) {
+    unstable_rethrow(err);
+    return mapRpcError(err);
+  }
+
+  if (error) return mapRpcError(error);
+  revalidatePath(path);
+  revalidatePath("/dashboard");
+  return okSaved(debtId, "Maklumat pinjaman & Due Date dikemaskini.");
+}
+

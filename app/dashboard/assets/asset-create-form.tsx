@@ -26,8 +26,8 @@ export function AssetCreateForm({
     <form action={createAction} className="space-y-3 text-xs">
       <input type="hidden" name="request" value={requestId} />
 
-      {/* Row 1: Matches 1:1 Preview 4 Columns */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      {/* Balanced 3-Column Grid (Electronics: 2 full rows of 3; Vehicle: clean 3-column rows) */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <div className="space-y-1 font-medium text-slate-700">
           <span>Jenis Aset</span>
           <ModernSelect
@@ -66,7 +66,7 @@ export function AssetCreateForm({
             <input
               name="plate_no"
               maxLength={40}
-              placeholder="cth: VKL 8421"
+              placeholder="cth: JUK 7156"
               className={compactInput}
             />
           </label>
@@ -75,7 +75,7 @@ export function AssetCreateForm({
             <span>Tamat Waranti</span>
             <ModernDatePicker
               name="warranty"
-              placeholder="Pilih tarikh tamat waranti"
+              placeholder="Pilih tarikh waranti"
               ariaLabel="Tarikh tamat waranti"
             />
           </div>
@@ -86,14 +86,11 @@ export function AssetCreateForm({
           <input
             name="merchant"
             maxLength={120}
-            placeholder={isVehicle ? "cth: Honda Setia Alam" : "cth: Senheng / Harvey Norman"}
+            placeholder={isVehicle ? "cth: Pusat Servis Perodua" : "cth: Senheng / Harvey Norman"}
             className={compactInput}
           />
         </label>
-      </div>
 
-      {/* Row 2: Contextual Smart Details */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {isVehicle ? (
           <>
             <label className="block space-y-1 font-medium text-slate-700">
@@ -108,19 +105,19 @@ export function AssetCreateForm({
               />
             </label>
             <div className="space-y-1 font-medium text-slate-700">
-              <span>Tamat Cukai Jalan</span>
+              <span>Due Date Cukai Jalan</span>
               <ModernDatePicker
                 name="road"
                 placeholder="Pilih tarikh"
-                ariaLabel="Tarikh tamat cukai jalan"
+                ariaLabel="Due Date cukai jalan"
               />
             </div>
             <div className="space-y-1 font-medium text-slate-700">
-              <span>Tamat Insurans</span>
+              <span>Due Date Insurans</span>
               <ModernDatePicker
                 name="insurance"
                 placeholder="Pilih tarikh"
-                ariaLabel="Tarikh tamat insurans"
+                ariaLabel="Due Date insurans"
               />
             </div>
           </>
@@ -141,7 +138,7 @@ export function AssetCreateForm({
           <input
             name="purchase_price"
             inputMode="decimal"
-            placeholder={isVehicle ? "cth: 98000" : "cth: 2199"}
+            placeholder={isVehicle ? "cth: 68000" : "cth: 2199"}
             className={`${compactInput} zaimu-money`}
           />
         </label>

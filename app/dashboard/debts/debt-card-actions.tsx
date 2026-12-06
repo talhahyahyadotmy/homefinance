@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import type { ActorProfile } from "../../../lib/household-actors";
 import { parseMyrDraftToSen } from "../../../lib/malaysia-catalog";
 import { ModernDatePicker } from "../modern-date-picker";
-import { SettleDebtForm } from "./debt-forms";
+import { EditDebtMetaForm, SettleDebtForm } from "./debt-forms";
 
 function money(sen: number): string {
   return new Intl.NumberFormat("ms-MY", {
@@ -14,10 +15,17 @@ function money(sen: number): string {
 
 export function DebtCardActions({
   debtId,
+  debtName,
   direction,
   openingOn,
   remainingSen,
   monthlyInstallmentSen = null,
+  dueDay = null,
+  lender = null,
+  debtCategory = null,
+  ownerScope = "joint",
+  ownerUserId = null,
+  actors = [],
   today,
   initialRequestId,
   reconcileAction,
@@ -26,10 +34,17 @@ export function DebtCardActions({
   isVerifiedThisMonth = false,
 }: {
   debtId: string;
+  debtName: string;
   direction: "payable" | "receivable";
   openingOn: string;
   remainingSen: number | null;
   monthlyInstallmentSen?: number | null;
+  dueDay?: number | null;
+  lender?: string | null;
+  debtCategory?: string | null;
+  ownerScope?: "joint" | "member";
+  ownerUserId?: string | null;
+  actors?: ActorProfile[];
   today: string;
   initialRequestId: string;
   reconcileAction: (formData: FormData) => void | Promise<void>;
@@ -37,7 +52,7 @@ export function DebtCardActions({
   lastDiffSen: number | null;
   isVerifiedThisMonth?: boolean;
 }) {
-  const [panel, setPanel] = useState<"none" | "pay" | "reconcile">("none");
+  const [panel, setPanel] = useState<"none" | "pay" | "reconcile" | "edit">("none");
   const [draft, setDraft] = useState("");
 
   const systemBalanceSen = remainingSen ?? 0;
@@ -103,15 +118,23 @@ export function DebtCardActions({
           </span>
         )}
 
-        <div
-          className={`grid w-full gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:gap-1.5 ${
-            remainingSen !== null && remainingSen > 0 ? "grid-cols-2" : "grid-cols-1"
-          }`}
-        >
+        <div className="flex w-full flex-wrap items-center gap-1.5 sm:w-auto">
+          <button
+            type="button"
+            onClick={() => setPanel((p) => (p === "edit" ? "none" : "edit"))}
+            className={`flex-1 rounded-lg border px-2.5 py-2 text-center text-xs font-semibold transition sm:flex-none sm:py-1.5 ${
+              panel === "edit"
+                ? "border-blue-300 bg-blue-50 text-blue-800"
+                : "border-slate-200 bg-white text-slate-600 hover:border-blue-300 hover:bg-blue-50/60 hover:text-blue-800"
+            }`}
+          >
+            Sunting
+          </button>
+
           <button
             type="button"
             onClick={() => setPanel((p) => (p === "reconcile" ? "none" : "reconcile"))}
-            className={`w-full rounded-lg border px-2.5 py-2 sm:py-1.5 sm:w-auto text-center text-xs font-semibold transition ${
+            className={`flex-1 rounded-lg border px-2.5 py-2 text-center text-xs font-semibold transition sm:flex-none sm:py-1.5 ${
               panel === "reconcile"
                 ? "border-blue-300 bg-blue-50 text-blue-800"
                 : "border-slate-200 bg-white text-slate-700 hover:border-blue-300 hover:bg-blue-50/60 hover:text-blue-800"
@@ -124,13 +147,40 @@ export function DebtCardActions({
             <button
               type="button"
               onClick={() => setPanel((p) => (p === "pay" ? "none" : "pay"))}
-              className="w-full rounded-lg bg-[#1e3a5f] px-3 py-2 sm:py-1.5 sm:w-auto text-center text-xs font-semibold text-white transition hover:bg-blue-600"
+              className="w-full rounded-lg bg-[#1e3a5f] px-3 py-2 text-center text-xs font-semibold text-white transition hover:bg-blue-600 sm:w-auto sm:py-1.5"
             >
               {direction === "payable" ? "Bayar Ansuran" : "Rekod Kutipan"}
             </button>
           )}
         </div>
       </div>
+
+      {panel === "edit" && (
+        <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 text-xs">
+          <div className="flex items-center justify-between gap-2 text-[11px] text-slate-600">
+            <span className="font-semibold text-slate-700">Sunting Maklumat &amp; Due Date</span>
+            <button
+              type="button"
+              onClick={() => setPanel("none")}
+              className="shrink-0 whitespace-nowrap font-semibold text-slate-500 hover:text-slate-800"
+            >
+              Tutup
+            </button>
+          </div>
+          <EditDebtMetaForm
+            debtId={debtId}
+            initialName={debtName}
+            initialMonthlySen={monthlyInstallmentSen}
+            initialDueDay={dueDay}
+            initialLender={lender}
+            initialCategory={debtCategory}
+            initialOwnerScope={ownerScope}
+            initialOwnerUserId={ownerUserId}
+            actors={actors}
+            onSaved={() => setPanel("none")}
+          />
+        </div>
+      )}
 
       {panel === "reconcile" && (
         <form

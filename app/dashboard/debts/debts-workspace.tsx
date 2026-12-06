@@ -314,10 +314,17 @@ export function DebtsWorkspace({
 
                 <DebtCardActions
                   debtId={d.id}
+                  debtName={d.name}
                   direction={d.direction}
                   openingOn={d.openingOn}
                   remainingSen={d.remainingPrincipalSen}
                   monthlyInstallmentSen={d.monthlyInstallmentSen}
+                  dueDay={d.dueDay}
+                  lender={d.lender}
+                  debtCategory={d.debtCategory}
+                  ownerScope={d.ownerScope}
+                  ownerUserId={d.ownerUserId}
+                  actors={actors}
                   today={today}
                   initialRequestId={d.requestId}
                   reconcileAction={reconcileAction}
