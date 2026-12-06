@@ -60,17 +60,33 @@ export async function GET(request: Request) {
   for (const row of settings) {
     const householdId = String(row.household_id);
 
-    const [{ data: bills }, { data: subs }] = await Promise.all([
-      adminDb
-        .from("commitment_instances")
-        .select("id,due_on,amount_sen")
-        .eq("household_id", householdId)
-        .lte("due_on", todayMyt),
-      adminDb
-        .from("push_subscriptions")
-        .select("endpoint,p256dh,auth_key")
-        .eq("household_id", householdId),
-    ]);
+    const monthStart = `${todayMyt.slice(0, 7)}-01`;
+    const todayDay = Number(todayMyt.slice(8, 10));
+    const [{ data: bills }, { data: subs }, { data: dueDebts }, { data: monthDebtPays }] =
+      await Promise.all([
+        adminDb
+          .from("commitment_instances")
+          .select("id,due_on,amount_sen")
+          .eq("household_id", householdId)
+          .lte("due_on", todayMyt),
+        adminDb
+          .from("push_subscriptions")
+          .select("endpoint,p256dh,auth_key")
+          .eq("household_id", householdId),
+        adminDb
+          .from("debt_balances")
+          .select("id,due_day")
+          .eq("household_id", householdId)
+          .eq("direction", "payable")
+          .gt("remaining_principal_sen", 0)
+          .not("due_day", "is", null),
+        adminDb
+          .from("debt_settlements")
+          .select("debt_account_id,transactions!inner(occurred_on,deleted_at)")
+          .eq("household_id", householdId)
+          .is("transactions.deleted_at", null)
+          .gte("transactions.occurred_on", monthStart),
+      ]);
 
     if (!subs?.length) continue;
 
@@ -99,11 +115,23 @@ export async function GET(request: Request) {
       }
     }
 
-    if (dueOrOverdueCount === 0 && !isFirstOfMonth) continue;
+    const paidDebtIds = new Set((monthDebtPays ?? []).map((r) => String(r.debt_account_id)));
+    let dueDebtCount = 0;
+    for (const d of dueDebts ?? []) {
+      const dd = Number(d.due_day);
+      if (Number.isInteger(dd) && dd >= 1 && dd <= todayDay && !paidDebtIds.has(String(d.id))) {
+        dueDebtCount += 1;
+      }
+    }
+
+    if (dueOrOverdueCount === 0 && dueDebtCount === 0 && !isFirstOfMonth) continue;
 
     const parts: string[] = [];
     if (dueOrOverdueCount > 0) {
       parts.push(`${dueOrOverdueCount} bil memerlukan perhatian`);
+    }
+    if (dueDebtCount > 0) {
+      parts.push(`${dueDebtCount} ansuran hutang telah tiba Due Date`);
     }
     if (isFirstOfMonth) {
       parts.push("masa untuk sandaran bulanan tersulit");
@@ -112,7 +140,12 @@ export async function GET(request: Request) {
     const res = await sendWebPushToSubscriptions(subs, {
       title: "Zaimu · Ringkasan 8:00 PM MYT",
       body: `Semakan harian keluarga: ${parts.join(" & ")}. Buka Zaimu untuk butiran.`,
-      url: dueOrOverdueCount > 0 ? "/dashboard/reminders" : "/dashboard/backup",
+      url:
+        dueOrOverdueCount > 0
+          ? "/dashboard/reminders"
+          : dueDebtCount > 0
+            ? "/dashboard/debts"
+            : "/dashboard/backup",
       tag: `zaimu-digest-${todayMyt}`,
     });
 

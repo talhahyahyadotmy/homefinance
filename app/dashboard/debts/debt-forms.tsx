@@ -83,6 +83,7 @@ export function CreateDebtForm({
   const [owner, setOwner] = useState("joint");
   const [category, setCategory] = useState("personal");
   const [lender, setLender] = useState("");
+  const [dueDay, setDueDay] = useState("");
   const [opening, setOpening] = useState(today);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const lastHandledStateRef = useRef<ActionState | null>(null);
@@ -98,6 +99,7 @@ export function CreateDebtForm({
       setOwner("joint");
       setCategory("personal");
       setLender("");
+      setDueDay("");
       setOpening(today);
       setFieldErrors({});
       setRotateOnEdit(false);
@@ -223,8 +225,8 @@ export function CreateDebtForm({
         </div>
       </div>
 
-      {/* Row 2: Category, Bank/Institution, Payable vs Receivable, Opening Date */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      {/* Row 2: Category, Bank/Institution, Due Date (Day), Payable vs Receivable, Opening Date */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <div className="space-y-1 font-medium text-slate-700">
           <span>Kategori</span>
           <ModernSelect
@@ -255,10 +257,29 @@ export function CreateDebtForm({
               setLender(e.target.value);
               onUserEdit(["lender"]);
             }}
-            placeholder="cth: Maybank Islamic / PTPTN"
+            placeholder="cth: Maybank Islamic"
             maxLength={120}
             className={compactInput}
           />
+        </label>
+
+        <label className="block space-y-1 font-medium text-slate-700">
+          <span>Due Date (Haribulan)</span>
+          <input
+            name="due_day"
+            type="number"
+            min={1}
+            max={31}
+            inputMode="numeric"
+            value={dueDay}
+            onChange={(e) => {
+              setDueDay(e.target.value);
+              onUserEdit(["due_day"]);
+            }}
+            placeholder="cth: 5 (1–31)"
+            className={`${compactInput} zaimu-money`}
+          />
+          <FieldError id={`${idPrefix}-due-day-err`} message={fieldErrors.due_day} />
         </label>
 
         <div className="space-y-1 font-medium text-slate-700">

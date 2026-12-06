@@ -257,7 +257,7 @@ export async function saveCommitmentRemindersState(
   const labels = validatedOffsets
     .slice()
     .sort((a, b) => b - a)
-    .map((d) => (d === 0 ? "hari matang (0)" : `${d} hari sebelum`))
+    .map((d) => (d === 0 ? "Due Date (0)" : `${d} hari sebelum`))
     .join(", ");
   return okSaved(
     requestId,

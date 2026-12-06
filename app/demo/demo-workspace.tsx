@@ -731,7 +731,7 @@ export default function DemoWorkspace() {
                         </span>
                       </div>
                       <p className="mt-0.5 text-[11px] text-slate-500">
-                        {d.lender} · Matang setiap {d.dueDay} haribulan
+                        {d.lender} · Due Date setiap {d.dueDay} haribulan
                       </p>
                       <p className="mt-3 text-xl font-extrabold text-[#1e3a5f]">
                         {rm(d.remaining)}

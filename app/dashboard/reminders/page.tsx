@@ -171,14 +171,14 @@ export default async function RemindersPage() {
 
             <p className="text-xs leading-relaxed text-slate-600">
               Setiap kiraan dipaparkan berasingan dan tidak dijumlahkan kerana peringatan 0 hari
-              (hari matang) bertindih dengan bil yang matang hari ini. Paparan ringkasan ini
+              (Due Date) bertindih dengan bil yang tiba Due Date hari ini. Paparan ringkasan ini
               selamat privasi (BR-036): tiada amaun, butiran bank, atau pecahan sumber dana
               didedahkan.
             </p>
 
             {digest.items.length === 0 ? (
               <EmptyState>
-                Tiada bil tertunggak, matang hari ini, atau padanan peringatan buat masa ini.
+                Tiada bil tertunggak, tiba Due Date hari ini, atau padanan peringatan buat masa ini.
               </EmptyState>
             ) : (
               <ul className="divide-y divide-slate-200 rounded-xl border border-slate-200">
@@ -192,7 +192,7 @@ export default async function RemindersPage() {
                       <div>
                         <p className="text-sm font-semibold text-slate-900">{item.title}</p>
                         <p className="mt-0.5 text-xs text-slate-600">
-                          {item.category} · Matang {item.due_on} · {formatDaysUntil(item.days_until)}
+                          {item.category} · Due Date {item.due_on} · {formatDaysUntil(item.days_until)}
                         </p>
                       </div>
                       <StatusLabel kind={badge.status}>{badge.label}</StatusLabel>
@@ -250,7 +250,7 @@ export default async function RemindersPage() {
               <h2>Custom Reminders per Commitment (BR-004)</h2>
               <p className="mt-1 text-sm text-slate-600">
                 Kedua-dua ahli aktif rumah tangga boleh menetapkan sehingga 5 peringatan khas
-                (0–90 hari sebelum tarikh matang) bagi setiap komitmen aktif.
+                (0–90 hari sebelum Due Date) bagi setiap komitmen aktif.
               </p>
             </div>
 
@@ -283,7 +283,7 @@ export default async function RemindersPage() {
                           ) : (
                             days.map((d) => (
                               <span key={d} className="zaimu-status" data-kind="paid">
-                                {d === 0 ? "Hari matang (0h)" : `${d} hari sebelum`}
+                                {d === 0 ? "Due Date (0h)" : `${d} hari sebelum`}
                               </span>
                             ))
                           )}

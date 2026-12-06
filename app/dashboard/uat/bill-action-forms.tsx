@@ -403,7 +403,7 @@ export function CreateCommitmentInlineForm({
               Muat Naik PDF e-Bil (Auto-Isi Sekali Sahaja)
             </p>
             <p className="text-[11px] text-slate-600">
-              Sistem tangkap Pembekal, No. Akaun, Amaun &amp; Tarikh Matang secara automatik. Bulan seterusnya skrip Gmail akan ambil alih!
+              Sistem tangkap Pembekal, No. Akaun, Amaun &amp; Due Date secara automatik. Bulan seterusnya skrip Gmail akan ambil alih!
             </p>
           </div>
           <button
@@ -495,14 +495,14 @@ export function CreateCommitmentInlineForm({
           </div>
         </label>
         <div className="space-y-1 font-semibold text-slate-700">
-          <span>Tarikh matang</span>
+          <span>Due Date</span>
           <ModernDatePicker
             key={`due-${pdfFillVersion}`}
             name="due"
             required
             defaultValue={due}
             onValueChange={setDue}
-            ariaLabel="Tarikh matang bil"
+            ariaLabel="Due Date bil"
           />
         </div>
       </div>
@@ -694,12 +694,12 @@ export function EditCommitmentMetaForm({
           />
         </label>
         <div className="space-y-1 font-semibold text-slate-700">
-          <span>Tarikh Matang (serta hari berulang bulan seterusnya)</span>
+          <span>Due Date (serta hari berulang bulan seterusnya)</span>
           <ModernDatePicker
             name="due_on"
             defaultValue={dueOn}
             onValueChange={setDueOn}
-            ariaLabel="Sunting tarikh matang bil"
+            ariaLabel="Sunting Due Date bil"
           />
         </div>
         <label className="block space-y-1 font-semibold text-slate-700">

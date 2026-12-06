@@ -619,8 +619,8 @@ export default async function UatPage({
                       ariaLabel="Susun senarai bil"
                       defaultValue={q.sort}
                       options={[
-                        { value: "due", label: "Tarikh matang terdekat" },
-                        { value: "latest", label: "Tarikh matang terbaru" },
+                        { value: "due", label: "Due Date terdekat" },
+                        { value: "latest", label: "Due Date terbaru" },
                         { value: "outstanding", label: "Baki tertinggi" },
                       ]}
                     />

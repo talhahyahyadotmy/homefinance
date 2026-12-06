@@ -281,7 +281,7 @@ export function CommitmentReminderForm({
       <FieldError id={commitmentErrId} message={fieldErrors.commitment} />
 
       <label className="block text-sm">
-        Hari peringatan sebelum tarikh matang untuk {commitmentName}
+        Hari peringatan sebelum Due Date untuk {commitmentName}
         <input
           type="text"
           name="days"

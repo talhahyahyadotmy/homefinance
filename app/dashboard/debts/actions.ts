@@ -270,7 +270,7 @@ export async function createDebtState(
 
   const dueDay = parseDueDay(form.get("due_day"));
   if (!dueDay.valid) {
-    fieldErrors.due_day = "Hari matang mesti antara 1 hingga 31.";
+    fieldErrors.due_day = "Due Date (haribulan) mesti antara 1 hingga 31.";
   }
 
   if (

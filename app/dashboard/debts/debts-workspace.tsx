@@ -270,7 +270,7 @@ export function DebtsWorkspace({
                     <h2 className="mt-2 truncate text-sm font-bold text-slate-900">{d.name}</h2>
                     <p className="text-xs text-slate-500">
                       {d.lender ? `${d.lender} · ` : ""}Pembukaan {d.openingOn}
-                      {d.dueDay ? ` · Matang ${d.dueDay}hb` : ""}
+                      {d.dueDay ? ` · Due Date ${d.dueDay}hb` : ""}
                     </p>
                   </div>
                   <div className="shrink-0 text-right">

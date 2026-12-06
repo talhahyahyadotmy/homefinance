@@ -304,7 +304,7 @@ export function BillsFolderDeck({
                                 selected ? "text-blue-200" : "text-slate-500"
                               }`}
                             >
-                              Matang {formatDue(row.due_on)}
+                              Due Date {formatDue(row.due_on)}
                             </span>
                           </div>
 
@@ -462,7 +462,7 @@ export function BillsFolderDeck({
                       {activeRow.name}
                     </h2>
                     <p className="mt-0.5 text-[11px] text-blue-200">
-                      {activeRow.provider ? `${activeRow.provider} · ` : ""}Matang {formatDue(activeRow.due_on)}
+                      {activeRow.provider ? `${activeRow.provider} · ` : ""}Due Date {formatDue(activeRow.due_on)}
                     </p>
                   </div>
                 </div>
@@ -505,7 +505,7 @@ export function BillsFolderDeck({
               <div className="grid grid-cols-2 gap-2.5 text-xs">
                 <div className="rounded-2xl border border-slate-200/70 bg-white p-3">
                   <span className="block text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-                    Tarikh Matang
+                    Due Date
                   </span>
                   <strong className="mt-0.5 block font-bold text-slate-900">
                     {formatDue(activeRow.due_on)}
@@ -604,7 +604,7 @@ export function BillsFolderDeck({
                 >
                   {editingMeta
                     ? "Tutup sunting info fail"
-                    : "Sunting info fail (Nama / Tarikh Matang / No. Rujukan / Arkib)"}
+                    : "Sunting info fail (Nama / Due Date / No. Rujukan / Arkib)"}
                 </button>
                 {editingMeta && (
                   <EditCommitmentMetaForm

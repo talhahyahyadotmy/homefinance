@@ -128,10 +128,28 @@ export default async function Dashboard({
     await db.rpc("ensure_uat_current_month_bills", { p_household: sandbox.id });
   }
 
-  const [parent, result, actors] = await Promise.all([
+  const monthStart = `${today.slice(0, 7)}-01`;
+  const [parent, result, actors, dueDebtsRes, monthDebtSettlementsRes] = await Promise.all([
     db.rpc("own_dashboard_summary"),
     sandbox ? db.rpc("uat_dashboard_overview_v2", { p_household: sandbox.id }) : null,
     fetchHouseholdActors(db, user.id),
+    sandbox
+      ? db
+          .from("debt_balances")
+          .select("id,name,direction,remaining_principal_sen,monthly_installment_sen,due_day")
+          .eq("household_id", sandbox.id)
+          .eq("direction", "payable")
+          .gt("remaining_principal_sen", 0)
+          .not("due_day", "is", null)
+      : null,
+    sandbox
+      ? db
+          .from("debt_settlements")
+          .select("debt_account_id,transactions!inner(occurred_on,deleted_at)")
+          .eq("household_id", sandbox.id)
+          .is("transactions.deleted_at", null)
+          .gte("transactions.occurred_on", monthStart)
+      : null,
   ]);
 
   const identity =
@@ -143,10 +161,68 @@ export default async function Dashboard({
 
   const k = overview?.k ?? null;
   const c = overview?.c ?? null;
-  const attention = overview?.attention ?? null;
   const coverage = overview?.coverage ?? null;
   const payments = overview?.payments ?? null;
   const asOf = overview?.asOf ?? today;
+
+  // Merge upcoming/overdue unpaid Debt installments (within 7 days or past due this month) into Attention
+  const settledDebtIdsThisMonth = new Set(
+    (monthDebtSettlementsRes?.data ?? []).map((r) => String(r.debt_account_id)),
+  );
+  const debtAlertRows: Array<{
+    event_id: string;
+    title: string;
+    due_on: string;
+    date_status: string;
+    event_type: string;
+    is_estimate: boolean;
+    amount: number | null;
+  }> = [];
+
+  if (dueDebtsRes?.data?.length) {
+    const [yrStr, moStr] = asOf.split("-");
+    const yr = Number(yrStr);
+    const mo = Number(moStr);
+    const daysInMonth = new Date(Date.UTC(yr, mo, 0)).getUTCDate();
+    const asOfDate = new Date(`${asOf}T00:00:00Z`);
+    const horizonEnd = new Date(asOfDate.getTime() + 7 * 86_400_000).toISOString().slice(0, 10);
+
+    for (const d of dueDebtsRes.data) {
+      const id = String(d.id);
+      if (settledDebtIdsThisMonth.has(id)) continue;
+      const rawDay = Number(d.due_day);
+      if (!Number.isInteger(rawDay) || rawDay < 1 || rawDay > 31) continue;
+      const clampedDay = Math.min(rawDay, daysInMonth);
+      const dueIso = `${yrStr}-${moStr}-${String(clampedDay).padStart(2, "0")}`;
+      if (dueIso <= horizonEnd) {
+        const instSen = Number(d.monthly_installment_sen ?? 0);
+        debtAlertRows.push({
+          event_id: `debt-due-${id}-${dueIso}`,
+          title: `Ansuran: ${String(d.name)}`,
+          due_on: dueIso,
+          date_status: dueIso < asOf ? "past_date" : "upcoming",
+          event_type: "debt_installment",
+          is_estimate: false,
+          amount: instSen > 0 ? instSen : null,
+        });
+      }
+    }
+  }
+
+  const baseAttention = overview?.attention ?? null;
+  const attention = baseAttention
+    ? {
+        count: baseAttention.count + debtAlertRows.length,
+        rows: [...baseAttention.rows, ...debtAlertRows].sort((a, b) =>
+          a.due_on.localeCompare(b.due_on),
+        ),
+      }
+    : debtAlertRows.length > 0
+      ? {
+          count: debtAlertRows.length,
+          rows: debtAlertRows.sort((a, b) => a.due_on.localeCompare(b.due_on)),
+        }
+      : null;
 
   const forecasts: Record<number, HorizonForecast | null> = {};
   for (const d of horizons) {

@@ -275,7 +275,7 @@ export async function createCommitmentState(
       accountRef === "__INVALID__" ||
       notes === "__INVALID__"
     ) {
-      return fail("invalid", "Semak nama bil, amaun, tarikh matang, kekerapan, keutamaan dan panjang rujukan.");
+      return fail("invalid", "Semak nama bil, amaun, Due Date, kekerapan, keutamaan dan panjang rujukan.");
     }
     const { error } = await db.rpc("create_uat_commitment", {
       p_household: sandbox.id,
@@ -329,7 +329,7 @@ export async function updateCommitmentMetaState(
       accountRef === "__INVALID__" ||
       notes === "__INVALID__"
     ) {
-      return fail("invalid", "Semak nama bil, tarikh matang, pembekal, no. rujukan atau nota.");
+      return fail("invalid", "Semak nama bil, Due Date, pembekal, no. rujukan atau nota.");
     }
     const { error } = await db.rpc("update_uat_commitment_meta", {
       p_household: sandbox.id,
@@ -343,7 +343,7 @@ export async function updateCommitmentMetaState(
     });
     if (error) return mapRpcError(error);
     revalidateBillsAll();
-    return okSaved("Maklumat fail bil & tarikh matang dikemaskini.");
+    return okSaved("Maklumat fail bil & Due Date dikemaskini.");
   } catch (err) {
     unstable_rethrow(err);
     return fail("unknown", "Gagal mengemaskini maklumat bil. Cuba semula.");
@@ -495,7 +495,7 @@ export async function parseBillPdfAction(form: FormData): Promise<ParseBillPdfRe
     if (details.provider) capturedParts.push(details.provider);
     if (details.accountRef) capturedParts.push(`Akaun ${details.accountRef}`);
     if (details.amountRm) capturedParts.push(`RM ${details.amountRm}`);
-    if (details.dueOn) capturedParts.push(`Matang ${details.dueOn}`);
+    if (details.dueOn) capturedParts.push(`Due Date ${details.dueOn}`);
 
     return {
       ok: true,
