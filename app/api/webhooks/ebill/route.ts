@@ -7,6 +7,7 @@ import {
   extractBillDueDate,
   matchAndParseEbillEmail,
 } from "../../../../lib/ebill-parser.mjs";
+import { extractPdfTextFromBytes } from "../../../../lib/pdf-text";
 import { sendWebPushToSubscriptions, vapidConfig } from "../../../../lib/web-push";
 
 export const dynamic = "force-dynamic";
@@ -24,6 +25,7 @@ type IncomingEmailItem = {
   subject?: unknown;
   body?: unknown;
   from?: unknown;
+  pdf_base64?: unknown;
   account_ref?: unknown;
   amount_rm?: unknown;
   amount_sen?: unknown;
@@ -149,15 +151,32 @@ export async function POST(request: Request) {
       }
       sourceLabel = "direct-webhook";
     } else {
-      // Option B: Generic Gmail `{ subject, body, from }`
-      const parsed = matchAndParseEbillEmail(
-        {
-          subject: typeof item.subject === "string" ? item.subject : "",
-          body: typeof item.body === "string" ? item.body : "",
-          from: typeof item.from === "string" ? item.from : "",
-        },
+      // Option B: Generic Gmail `{ subject, body, from, pdf_base64? }`
+      const subjectStr = typeof item.subject === "string" ? item.subject : "";
+      let bodyStr = typeof item.body === "string" ? item.body : "";
+
+      let parsed = matchAndParseEbillEmail(
+        { subject: subjectStr, body: bodyStr, from: sourceLabel },
         commitments,
       );
+
+      // Fallback: if email body alone didn't have account_ref or RM amount, parse optional PDF attachment
+      if (!parsed && typeof item.pdf_base64 === "string" && item.pdf_base64.length > 100 && item.pdf_base64.length <= 5_600_000) {
+        try {
+          const pdfBytes = Uint8Array.from(Buffer.from(item.pdf_base64, "base64"));
+          const pdfRes = await extractPdfTextFromBytes(pdfBytes);
+          if (pdfRes.ok) {
+            bodyStr = `${bodyStr}\n${pdfRes.text}`;
+            parsed = matchAndParseEbillEmail(
+              { subject: subjectStr, body: bodyStr, from: sourceLabel },
+              commitments,
+            );
+          }
+        } catch {
+          // Ignore malformed attachment base64 safely
+        }
+      }
+
       if (parsed) {
         matchedCommitment = parsed.commitment;
         amountSen = parsed.amountSen;

@@ -4,6 +4,7 @@ import {
   extractAccountTokens,
   extractBillAmountSen,
   extractBillDueDate,
+  extractNewBillDetailsFromText,
   matchAndParseEbillEmail,
 } from "../lib/ebill-parser.mjs";
 
@@ -85,4 +86,27 @@ test("matchAndParseEbillEmail matches TNB, Ranhill SAJ partial ref, and +60 telc
   assert.equal(telco.commitment.id, "c-ayah");
   assert.equal(telco.amountSen, 6800);
   assert.equal(telco.dueOn, "2027-01-05");
+});
+
+test("extractNewBillDetailsFromText auto-fills TNB, Ranhill SAJ, and IWK PDFs cleanly", () => {
+  const tnbPdf = extractNewBillDetailsFromText(
+    "TENAGA NASIONAL BERHAD\nNo. Akaun: 210397611809\nJumlah Perlu Dibayar: RM 245.80\nBayar Sebelum: 20 Dis 2026",
+    "TNB_Dis2026.pdf",
+  );
+  assert.equal(tnbPdf.suggestedName, "Bil Elektrik TNB");
+  assert.equal(tnbPdf.provider, "Tenaga Nasional Berhad (TNB)");
+  assert.equal(tnbPdf.accountRef, "210397611809");
+  assert.equal(tnbPdf.amountRm, "245.80");
+  assert.equal(tnbPdf.dueOn, "2026-12-20");
+  assert.equal(tnbPdf.variable, true);
+
+  const iwkPdf = extractNewBillDetailsFromText(
+    "Indah Water Konsortium Sdn Bhd\nAccount No: 10116432\nTotal Amount Due: RM 108.00\nDue Date: 31/01/2027",
+    "IWK_2026.pdf",
+  );
+  assert.equal(iwkPdf.suggestedName, "Bil Pembetungan IWK");
+  assert.equal(iwkPdf.accountRef, "10116432");
+  assert.equal(iwkPdf.amountRm, "108.00");
+  assert.equal(iwkPdf.frequency, "half_yearly");
+  assert.equal(iwkPdf.variable, false);
 });

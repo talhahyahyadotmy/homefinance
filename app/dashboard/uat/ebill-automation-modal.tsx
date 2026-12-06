@@ -1,14 +1,9 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState } from "react";
-import type { ActionState } from "../../../lib/action-state";
 import { emitActionToast } from "../action-toast";
 import { IslamicCornerOrnament } from "../islamic-motifs";
-import {
-  manageEbillWebhookAction,
-  simulateEbillMatchAction,
-  type EbillKeyActionResult,
-} from "./actions";
+import { manageEbillWebhookAction, type EbillKeyActionResult } from "./actions";
 
 export type EbillWebhookStatus = {
   configured: boolean;
@@ -30,9 +25,9 @@ export type TrackedCommitmentSummary = {
 function buildAppsScriptCode(webhookUrl: string, tokenPlaceholder: string): string {
   return `/**
  * ZAIMU — Skrip Automasi e-Bil Gmail (Pasang SEKALI sahaja, RM0)
- * Skrip ini menghantar teks e-mel bil yang belum diproses ke Zaimu.
- * Zaimu akan memadankan No. Rujukan Akaun secara dinamik — bila anda daftar
- * komitmen baharu dalam Zaimu, TIDAK PERLU ubah skrip ini lagi!
+ * Menyokong teks badan e-mel & lampiran PDF e-Bil (<= 3 MB).
+ * Apabila anda daftar komitmen baharu dalam Zaimu (guna Muat Naik PDF atau manual),
+ * TIDAK PERLU ubah skrip ini lagi!
  */
 const ZAIMU_WEBHOOK_URL = "${webhookUrl}";
 const ZAIMU_WEBHOOK_KEY = "${tokenPlaceholder}";
@@ -42,7 +37,6 @@ function syncZaimuEbills() {
   let label = GmailApp.getUserLabelByName(ZAIMU_DONE_LABEL);
   if (!label) label = GmailApp.createLabel(ZAIMU_DONE_LABEL);
 
-  // Cari e-mel bil 14 hari terkini yang belum dilabel Zaimu-Diproses
   const query = 'newer_than:14d -label:' + ZAIMU_DONE_LABEL +
     ' (subject:(bil OR bill OR penyata OR statement OR invoice OR e-bill OR mytnb OR ranhill OR celcom OR xox OR unifi OR iwk OR takaful))';
 
@@ -53,11 +47,25 @@ function syncZaimuEbills() {
   for (const thread of threads) {
     const msgs = thread.getMessages();
     const lastMsg = msgs[msgs.length - 1];
-    emails.push({
+    let pdfBase64 = "";
+
+    const attachments = lastMsg.getAttachments();
+    for (const att of attachments) {
+      const name = String(att.getName() || "").toLowerCase();
+      const type = String(att.getContentType() || "").toLowerCase();
+      if ((type.indexOf("pdf") !== -1 || name.endsWith(".pdf")) && att.getSize() <= 3 * 1024 * 1024) {
+        pdfBase64 = Utilities.base64Encode(att.getBytes());
+        break;
+      }
+    }
+
+    const item = {
       from: lastMsg.getFrom(),
       subject: lastMsg.getSubject(),
       body: lastMsg.getPlainBody().slice(0, 6000),
-    });
+    };
+    if (pdfBase64) item.pdf_base64 = pdfBase64;
+    emails.push(item);
   }
 
   const res = UrlFetchApp.fetch(ZAIMU_WEBHOOK_URL, {
@@ -92,19 +100,12 @@ export function EbillAutomationModalButton({
 }) {
   const [open, setOpen] = useState(false);
   const [copiedItem, setCopiedItem] = useState<"key" | "script" | null>(null);
-  const [sampleText, setSampleText] = useState("");
 
   const [keyState, keyFormAction, keyPending] = useActionState<
     EbillKeyActionResult | null,
     FormData
   >(manageEbillWebhookAction, null);
   const lastKeyRef = useRef<EbillKeyActionResult | null>(null);
-
-  const [simState, simFormAction, simPending] = useActionState<ActionState | null, FormData>(
-    simulateEbillMatchAction,
-    null,
-  );
-  const lastSimRef = useRef<ActionState | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -124,17 +125,6 @@ export function EbillAutomationModalButton({
       keyState.message,
     );
   }, [keyState]);
-
-  useEffect(() => {
-    if (!simState || simState === lastSimRef.current) return;
-    lastSimRef.current = simState;
-    emitActionToast(
-      simState.ok ? "success" : "error",
-      simState.ok ? "Padanan e-Bil Berjaya" : "Tiada Padanan e-Bil",
-      simState.message,
-    );
-    if (simState.ok) setSampleText("");
-  }, [simState]);
 
   const webhookEndpoint = `${originUrl.replace(/\/$/, "")}/api/webhooks/ebill`;
   const freshToken = keyState?.plaintextToken ?? "";
@@ -276,24 +266,22 @@ export function EbillAutomationModalButton({
                 </div>
               </div>
 
-              {/* How New Commitments Work (Self-Service Rule) */}
+              {/* Self-Service Workflow */}
               <div className="rounded-2xl border border-blue-200/80 bg-blue-50/60 p-3.5 leading-relaxed text-slate-700">
                 <p className="font-bold text-[#1e3a5f]">
-                  Cara Daftar Komitmen Baharu Pada Masa Hadapan (100% Sendiri):
+                  Cara Guna Tanpa Bergantung Pada Developer:
                 </p>
                 <ol className="mt-1.5 list-decimal space-y-1 pl-4">
                   <li>
-                    <strong>Skrip Gmail dipasang SEKALI sahaja.</strong> Anda tidak perlu buka atau ubah skrip Gmail lagi selepas ini.
+                    <strong>Pasang skrip Gmail SEKALI sahaja</strong> di bawah (menyokong badan e-mel &amp; lampiran PDF e-Bil).
                   </li>
                   <li>
-                    Apabila mahu tambah bil baharu (cth: TNB, Air Johor, Celcom, Unifi, IWK), klik{" "}
-                    <strong>+ Komitmen Baharu</strong> dan pastikan ruangan{" "}
-                    <strong>No. Rujukan Akaun</strong> diisi dengan nombor akaun bil/telefon (cth:{" "}
-                    <code className="rounded bg-white px-1 py-0.5 font-bold">210397611809</code> atau{" "}
-                    <code className="rounded bg-white px-1 py-0.5 font-bold">86445279-K6239180</code>).
+                    Untuk daftar bil baharu, klik <strong>+ Komitmen Baharu</strong> →{" "}
+                    <strong>Muat Naik PDF e-Bil</strong> (sekali sahaja). Zaimu automatik menangkap nama, pembekal, amaun &amp;{" "}
+                    <strong>No. Rujukan Akaun</strong>.
                   </li>
                   <li>
-                    Sebaik sahaja e-Bil masuk ke Gmail, Zaimu automatik mengecam nombor akaun tersebut dan mengemas kini nilai bil bulan semasa!
+                    Pada bulan-bulan seterusnya, anda <strong>tidak perlu muat naik PDF lagi</strong> — skrip Gmail akan mengemas kini nilai bil semasa secara automatik sebaik e-Bil masuk!
                   </li>
                 </ol>
               </div>
@@ -305,7 +293,8 @@ export function EbillAutomationModalButton({
                 </p>
                 {withRef.length === 0 ? (
                   <p className="text-slate-500">
-                    Tiada komitmen mempunyai No. Rujukan Akaun lagi. Isi semasa menambah komitmen baharu atau klik &ldquo;Kemaskini info fail&rdquo; pada mana-mana bil.
+                    Tiada komitmen mempunyai No. Rujukan Akaun lagi. Muat naik PDF e-Bil di{" "}
+                    <strong>+ Komitmen Baharu</strong> atau klik &ldquo;Kemaskini info fail&rdquo; pada mana-mana bil.
                   </p>
                 ) : (
                   <div className="flex flex-wrap gap-1.5">
@@ -334,7 +323,7 @@ export function EbillAutomationModalButton({
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <p className="font-bold text-slate-900">
-                        Langkah Setup Sekali: Kunci Webhook &amp; Google Apps Script
+                        Setup Sekali: Kunci Webhook &amp; Google Apps Script
                       </p>
                       <p className="text-[11px] text-slate-500">
                         URL Webhook: <code className="zaimu-money">{webhookEndpoint}</code>
@@ -420,41 +409,13 @@ export function EbillAutomationModalButton({
                           {copiedItem === "script" ? "Skrip Disalin!" : "Salin Skrip Google Apps Script"}
                         </button>
                       </div>
-                      <pre className="max-h-48 overflow-auto rounded-xl bg-slate-900 p-3 text-[10px] leading-relaxed text-slate-100">
+                      <pre className="max-h-52 overflow-auto rounded-xl bg-slate-900 p-3 text-[10px] leading-relaxed text-slate-100">
                         <code>{scriptText}</code>
                       </pre>
                     </div>
                   </details>
                 </div>
               )}
-
-              {/* Instant Self-Test Simulator */}
-              <form
-                action={simFormAction}
-                className="space-y-2.5 rounded-2xl border border-slate-200 p-3.5"
-              >
-                <p className="font-bold text-slate-900">
-                  Uji Padanan e-Bil Sekarang (Tanpa Tunggu E-mel Masuk)
-                </p>
-                <p className="text-[11px] text-slate-500">
-                  Tampal contoh ayat e-mel bil yang mengandungi No. Rujukan Akaun &amp; jumlah RM untuk menguji kemas kini automatik:
-                </p>
-                <textarea
-                  name="sample_text"
-                  rows={2}
-                  value={sampleText}
-                  onChange={(e) => setSampleText(e.target.value)}
-                  placeholder="Contoh: Penyata e-Bil TNB Akaun 210397611809. Jumlah Perlu Dibayar: RM 218.50. Bayar Sebelum: 20/12/2026"
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none"
-                />
-                <button
-                  type="submit"
-                  disabled={simPending}
-                  className="rounded-xl border border-[#1e3a5f] bg-white px-3.5 py-2 text-xs font-bold text-[#1e3a5f] transition hover:bg-blue-50 disabled:opacity-60"
-                >
-                  {simPending ? "Menguji padanan..." : "Uji & Kemas Kini Bil"}
-                </button>
-              </form>
             </div>
           </div>
         </div>

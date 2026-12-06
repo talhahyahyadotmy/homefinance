@@ -87,7 +87,11 @@ export async function readNotification(form:FormData){
 import { randomBytes } from "node:crypto";
 import { unstable_rethrow } from "next/navigation";
 import { mapRpcError, type ActionErrorCode, type ActionState } from "../../../lib/action-state";
-import { matchAndParseEbillEmail } from "../../../lib/ebill-parser.mjs";
+import {
+  extractAccountTokens,
+  extractNewBillDetailsFromText,
+} from "../../../lib/ebill-parser.mjs";
+import { extractPdfTextFromBytes } from "../../../lib/pdf-text";
 
 const fail = (code: ActionErrorCode, message: string): ActionState => ({
   ok: false,
@@ -409,73 +413,100 @@ export async function manageEbillWebhookAction(
   }
 }
 
-export async function simulateEbillMatchAction(
-  _prev: ActionState | null,
-  form: FormData,
-): Promise<ActionState> {
+export type ParseBillPdfResult = {
+  ok: boolean;
+  message: string;
+  needsPassword?: boolean;
+  existingCommitmentName?: string;
+  extracted?: {
+    suggestedName: string;
+    provider: string;
+    accountRef: string;
+    amountRm: string;
+    dueOn: string;
+    frequency: string;
+    variable: boolean;
+    priority: string;
+  };
+};
+
+export async function parseBillPdfAction(form: FormData): Promise<ParseBillPdfResult> {
   try {
     const { db, sandbox } = await uatContext();
-    if (!sandbox) return fail("invalid", "Ruang keluarga tidak ditemui.");
-    const sampleText = String(form.get("sample_text") ?? "").trim();
-    if (!sampleText || sampleText.length > 8000) {
-      return fail("invalid", "Tampal teks contoh e-mel bil dahulu (maksimum 8,000 aksara).");
+    if (!sandbox) {
+      return { ok: false, message: "Ruang keluarga tidak ditemui." };
     }
 
-    const { data: comms, error: commErr } = await db
-      .from("commitments")
-      .select("id,name,provider,account_ref,due_day,auto_debit,starts_on,amount_mode")
-      .eq("household_id", sandbox.id)
-      .is("archived_at", null)
-      .not("account_ref", "is", null);
-
-    if (commErr) return fail("unknown", "Gagal membaca senarai komitmen.");
-    const list = (comms ?? []).filter((c) => c.account_ref && String(c.account_ref).trim().length > 0);
-    if (list.length === 0) {
-      return fail(
-        "invalid",
-        "Belum ada komitmen yang mempunyai No. Rujukan Akaun. Isi No. Rujukan Akaun pada fail bil dahulu.",
-      );
+    const file = form.get("pdf_file");
+    if (!(file instanceof File) || file.size === 0) {
+      return { ok: false, message: "Sila pilih fail PDF e-Bil terlebih dahulu." };
     }
 
-    const parsed = matchAndParseEbillEmail({ subject: "", body: sampleText }, list);
-    if (!parsed) {
-      return fail(
-        "invalid",
-        "Tiada padanan No. Rujukan Akaun atau amaun RM ditemui. Pastikan teks mengandungi no. akaun komitmen & jumlah RM.",
-      );
+    const pdfPassword = String(form.get("pdf_password") ?? "").trim();
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const extractedPdf = await extractPdfTextFromBytes(bytes, pdfPassword || undefined);
+
+    if (!extractedPdf.ok) {
+      return {
+        ok: false,
+        needsPassword: extractedPdf.needsPassword,
+        message: extractedPdf.error,
+      };
     }
 
-    await db.rpc("ensure_uat_current_month_bills", { p_household: sandbox.id });
+    const details = extractNewBillDetailsFromText(extractedPdf.text, file.name);
 
-    const today = todayKL();
-    const periodMonth = `${(parsed.dueOn ?? today).slice(0, 7)}-01`;
-    const { data: inst } = await db
-      .from("commitment_instances")
-      .select("id")
-      .eq("household_id", sandbox.id)
-      .eq("commitment_id", parsed.commitment.id)
-      .eq("period_start", periodMonth)
-      .maybeSingle();
+    // Check if account_ref already exists on an active commitment so user avoids accidental duplicates
+    let existingCommitmentName: string | undefined;
+    if (details.accountRef) {
+      const candidateTokens = extractAccountTokens(details.accountRef);
+      const { data: comms } = await db
+        .from("commitments")
+        .select("name,account_ref")
+        .eq("household_id", sandbox.id)
+        .is("archived_at", null)
+        .not("account_ref", "is", null);
 
-    if (inst?.id) {
-      const { error: confErr } = await db.rpc("confirm_uat_bill", {
-        p_household: sandbox.id,
-        p_instance: inst.id,
-        p_amount_sen: parsed.amountSen,
-      });
-      if (confErr) return mapRpcError(confErr);
-      revalidateBillsAll();
-      return okSaved(
-        `Berjaya! Dipadankan dengan "${parsed.commitment.name}" (${parsed.matchedToken}) → RM ${(parsed.amountSen / 100).toFixed(2)} dikemas kini.`,
-      );
+      for (const c of comms ?? []) {
+        const existingTokens = extractAccountTokens(c.account_ref);
+        if (existingTokens.some((t) => candidateTokens.includes(t))) {
+          existingCommitmentName = c.name;
+          break;
+        }
+      }
     }
 
-    return okSaved(
-      `Padanan berjaya: "${parsed.commitment.name}" → RM ${(parsed.amountSen / 100).toFixed(2)}${parsed.dueOn ? ` (Matang ${parsed.dueOn})` : ""}.`,
-    );
+    const capturedParts: string[] = [];
+    if (details.provider) capturedParts.push(details.provider);
+    if (details.accountRef) capturedParts.push(`Akaun ${details.accountRef}`);
+    if (details.amountRm) capturedParts.push(`RM ${details.amountRm}`);
+    if (details.dueOn) capturedParts.push(`Matang ${details.dueOn}`);
+
+    return {
+      ok: true,
+      existingCommitmentName,
+      message:
+        capturedParts.length > 0
+          ? `PDF dibaca (${capturedParts.join(" · ")}). Semak ruangan di bawah & klik Simpan.`
+          : "PDF dibaca, tetapi maklumat bil tidak jelas. Sila semak & lengkapkan ruangan di bawah.",
+      extracted: {
+        suggestedName: details.suggestedName,
+        provider: details.provider,
+        accountRef: details.accountRef,
+        amountRm: details.amountRm,
+        dueOn: details.dueOn,
+        frequency: details.frequency,
+        variable: details.variable,
+        priority: details.priority,
+      },
+    };
   } catch (err) {
     unstable_rethrow(err);
-    return fail("unknown", "Gagal menguji padanan e-Bil.");
+    return {
+      ok: false,
+      message: "Gagal memproses fail PDF e-Bil. Cuba fail lain atau isi secara manual.",
+    };
   }
 }
+
 

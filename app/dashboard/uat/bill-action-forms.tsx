@@ -10,6 +10,7 @@ import {
   archiveCommitmentState,
   confirmBillState,
   createCommitmentState,
+  parseBillPdfAction,
   recordPaymentState,
   updateCommitmentMetaState,
 } from "./actions";
@@ -295,11 +296,70 @@ export function CreateCommitmentInlineForm({
   const [variable, setVariable] = useState(false);
   const [debit, setDebit] = useState(false);
 
+  // 1-time PDF e-Bill onboarding auto-fill state
+  const [pdfFillVersion, setPdfFillVersion] = useState(0);
+  const [pdfBusy, setPdfBusy] = useState(false);
+  const [pdfFile, setPdfFile] = useState<File | null>(null);
+  const [pdfPassword, setPdfPassword] = useState("");
+  const [pdfNeedsPassword, setPdfNeedsPassword] = useState(false);
+  const [pdfNotice, setPdfNotice] = useState<{
+    kind: "ok" | "warn" | "err";
+    text: string;
+  } | null>(null);
+  const pdfInputRef = useRef<HTMLInputElement>(null);
+
   const [state, formAction, isPending] = useActionState<ActionState | null, FormData>(
     createCommitmentState,
     null,
   );
   const lastRef = useRef<ActionState | null>(null);
+
+  async function runPdfParse(selectedFile: File, passwordStr = "") {
+    setPdfBusy(true);
+    setPdfNotice(null);
+    try {
+      const fd = new FormData();
+      fd.set("pdf_file", selectedFile);
+      if (passwordStr.trim()) fd.set("pdf_password", passwordStr.trim());
+
+      const res = await parseBillPdfAction(fd);
+      if (!res.ok) {
+        setPdfNeedsPassword(Boolean(res.needsPassword));
+        setPdfNotice({ kind: "err", text: res.message });
+        return;
+      }
+
+      setPdfNeedsPassword(false);
+      setPdfPassword("");
+      if (res.extracted) {
+        if (res.extracted.suggestedName) setName(res.extracted.suggestedName);
+        if (res.extracted.provider) setProvider(res.extracted.provider);
+        if (res.extracted.accountRef) setAccountRef(res.extracted.accountRef);
+        if (res.extracted.amountRm) setAmount(res.extracted.amountRm);
+        if (res.extracted.dueOn) setDue(res.extracted.dueOn);
+        if (res.extracted.frequency) setFrequency(res.extracted.frequency);
+        if (res.extracted.priority) setPriority(res.extracted.priority);
+        setVariable(Boolean(res.extracted.variable));
+        setPdfFillVersion((v) => v + 1);
+      }
+
+      if (res.existingCommitmentName) {
+        setPdfNotice({
+          kind: "warn",
+          text: `Perhatian: No. Akaun ini sudah berdaftar pada "${res.existingCommitmentName}". Jika mahu kemas kini bil bulan ini, tutup modal ini & klik fail bil tersebut (atau biar Gmail Apps Script kemas kini automatik).`,
+        });
+      } else {
+        setPdfNotice({ kind: "ok", text: res.message });
+      }
+    } catch {
+      setPdfNotice({
+        kind: "err",
+        text: "Gagal memproses fail PDF. Pastikan saiz di bawah 5 MB dan cuba lagi.",
+      });
+    } finally {
+      setPdfBusy(false);
+    }
+  }
 
   useEffect(() => {
     if (!state || state === lastRef.current) return;
@@ -320,6 +380,12 @@ export function CreateCommitmentInlineForm({
       setNotes("");
       setVariable(false);
       setDebit(false);
+      setPdfFile(null);
+      setPdfPassword("");
+      setPdfNeedsPassword(false);
+      setPdfNotice(null);
+      setPdfFillVersion((v) => v + 1);
+      if (pdfInputRef.current) pdfInputRef.current.value = "";
       setRequestId(newUuid());
       onCreated?.();
     }
@@ -328,6 +394,78 @@ export function CreateCommitmentInlineForm({
   return (
     <form action={formAction} className="space-y-3.5 text-xs">
       <input type="hidden" name="request" value={requestId} />
+
+      {/* 1-Time PDF e-Bill Auto-Fill Box */}
+      <div className="space-y-2 rounded-2xl border border-dashed border-blue-300 bg-blue-50/55 p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0 flex-1">
+            <p className="font-bold text-[#1e3a5f]">
+              Muat Naik PDF e-Bil (Auto-Isi Sekali Sahaja)
+            </p>
+            <p className="text-[11px] text-slate-600">
+              Sistem tangkap Pembekal, No. Akaun, Amaun &amp; Tarikh Matang secara automatik. Bulan seterusnya skrip Gmail akan ambil alih!
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={pdfBusy}
+            onClick={() => pdfInputRef.current?.click()}
+            className="shrink-0 rounded-xl bg-[#1e3a5f] px-3 py-1.5 text-[11px] font-bold text-white transition hover:bg-blue-700 disabled:opacity-60"
+          >
+            {pdfBusy ? "Membaca PDF..." : pdfFile ? "Tukar PDF" : "Pilih PDF"}
+          </button>
+          <input
+            ref={pdfInputRef}
+            type="file"
+            accept="application/pdf,.pdf"
+            className="hidden"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (!f) return;
+              setPdfFile(f);
+              setPdfPassword("");
+              setPdfNeedsPassword(false);
+              void runPdfParse(f);
+            }}
+          />
+        </div>
+
+        {pdfNeedsPassword && pdfFile && (
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            <input
+              type="password"
+              value={pdfPassword}
+              onChange={(e) => setPdfPassword(e.target.value)}
+              placeholder="Kata laluan PDF (cth: 6 digit IC)"
+              className="min-w-[170px] flex-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-900 focus:border-blue-500 focus:outline-none"
+            />
+            <button
+              type="button"
+              disabled={pdfBusy || !pdfPassword.trim()}
+              onClick={() => void runPdfParse(pdfFile, pdfPassword)}
+              className="rounded-xl bg-blue-600 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-blue-700 disabled:opacity-60"
+            >
+              Buka PDF
+            </button>
+          </div>
+        )}
+
+        {pdfNotice && (
+          <p
+            role={pdfNotice.kind === "err" ? "alert" : "status"}
+            className={`rounded-xl px-3 py-2 text-[11px] font-medium leading-relaxed ${
+              pdfNotice.kind === "ok"
+                ? "border border-emerald-200 bg-emerald-50 text-emerald-900"
+                : pdfNotice.kind === "warn"
+                  ? "border border-amber-200 bg-amber-50 text-amber-950"
+                  : "border border-rose-200 bg-rose-50 text-rose-900"
+            }`}
+          >
+            {pdfNotice.text}
+          </p>
+        )}
+      </div>
+
       <label className="block space-y-1 font-semibold text-slate-700">
         <span>Nama bil / komitmen</span>
         <input
@@ -359,6 +497,7 @@ export function CreateCommitmentInlineForm({
         <div className="space-y-1 font-semibold text-slate-700">
           <span>Tarikh matang</span>
           <ModernDatePicker
+            key={`due-${pdfFillVersion}`}
             name="due"
             required
             defaultValue={due}
@@ -371,6 +510,7 @@ export function CreateCommitmentInlineForm({
         <div className="space-y-1 font-semibold text-slate-700">
           <span>Kekerapan</span>
           <ModernSelect
+            key={`freq-${pdfFillVersion}`}
             name="frequency"
             defaultValue={frequency}
             onValueChange={setFrequency}
@@ -386,6 +526,7 @@ export function CreateCommitmentInlineForm({
         <div className="space-y-1 font-semibold text-slate-700">
           <span>Keutamaan</span>
           <ModernSelect
+            key={`prio-${pdfFillVersion}`}
             name="priority"
             defaultValue={priority}
             onValueChange={setPriority}
@@ -424,7 +565,7 @@ export function CreateCommitmentInlineForm({
         </label>
       </div>
       <p className="-mt-1.5 text-[11px] leading-relaxed text-slate-500">
-        Tip Fasa 3: Isi <strong>No. Rujukan Akaun / Telefon</strong> di atas supaya Automasi e-Bil Gmail mengecam &amp; mengemas kini bil ini secara automatik tanpa ubah kod!
+        Tip Fasa 3: Isi <strong>No. Rujukan Akaun / Telefon</strong> di atas (atau auto-isi dari PDF) supaya Automasi e-Bil Gmail mengemas kini bil bulan seterusnya secara automatik!
       </p>
       <label className="block space-y-1 font-semibold text-slate-700">
         <span>Nota ringkas (pilihan)</span>
