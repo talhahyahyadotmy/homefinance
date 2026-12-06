@@ -88,25 +88,54 @@ test("matchAndParseEbillEmail matches TNB, Ranhill SAJ partial ref, and +60 telc
   assert.equal(telco.dueOn, "2027-01-05");
 });
 
-test("extractNewBillDetailsFromText auto-fills TNB, Ranhill SAJ, and IWK PDFs cleanly", () => {
+test("extractNewBillDetailsFromText accurately parses TNB, Ranhill SAJ, CelcomDigi, IWK, and Reload receipt layouts", () => {
+  // Synthetic TNB layout with Deposit Sekuriti & Bayaran Bagi Tempoh distractors
   const tnbPdf = extractNewBillDetailsFromText(
-    "TENAGA NASIONAL BERHAD\nNo. Akaun: 210397611809\nJumlah Perlu Dibayar: RM 245.80\nBayar Sebelum: 20 Dis 2026",
-    "TNB_Dis2026.pdf",
+    "TENAGA NASIONAL BERHAD\nDEPOSIT SEKURITI\nRM259.99\nNO. AKAUN\n210000112233\nBAYARAN BAGI TEMPOH\n01.11.2026 - 30.11.2026\nRM70.65\nBiller Code: 5454\nRef-1: 210000112233\nJumlah Bil Anda (RM)\n57.10\nSila bayar sebelum\n31 Dis 2026",
+    "OPC2_210000112233.pdf",
   );
   assert.equal(tnbPdf.suggestedName, "Bil Elektrik TNB");
-  assert.equal(tnbPdf.provider, "Tenaga Nasional Berhad (TNB)");
-  assert.equal(tnbPdf.accountRef, "210397611809");
-  assert.equal(tnbPdf.amountRm, "245.80");
-  assert.equal(tnbPdf.dueOn, "2026-12-20");
+  assert.equal(tnbPdf.accountRef, "210000112233");
+  assert.equal(tnbPdf.amountRm, "57.10");
+  assert.equal(tnbPdf.dueOn, "2026-12-31");
   assert.equal(tnbPdf.variable, true);
 
+  // Synthetic Ranhill SAJ layout (no RM prefix on payable total, SEGERA table due date)
+  const sajPdf = extractNewBillDetailsFromText(
+    "RANHILL SAJ SDN. BHD.\nNO. AKAUN\nDEPOSIT:\n70.00\n11223344-K9988776\nRINGKASAN BIL TARIKH AMAUN (RM) BAYAR SEBELUM\nTUNGGAKAN\nJUMLAH BIL SEMASA 12/11/2026 10.50\nSEGERA\n12/12/2026\nJUMLAH PERLU DIBAYAR 21.00",
+    "Bill-2026-Dec.pdf",
+  );
+  assert.equal(sajPdf.suggestedName, "Bil Air Johor");
+  assert.equal(sajPdf.accountRef, "11223344-K9988776");
+  assert.equal(sajPdf.amountRm, "21.00");
+  assert.equal(sajPdf.dueOn, "2026-12-12");
+
+  // Synthetic CelcomDigi tabular summary
+  const celcomPdf = extractNewBillDetailsFromText(
+    "CelcomDigi\nService Number : 014-0001122\nAccount Number : 865900001\nOverdue Charges Current Charges Due Date Amount Due\nRM 0.00 RM 37.10 19/12/2026 RM 37.10",
+    "CelcomDigiBill.pdf",
+  );
+  assert.equal(celcomPdf.accountRef, "865900001");
+  assert.equal(celcomPdf.amountRm, "37.10");
+  assert.equal(celcomPdf.dueOn, "2026-12-19");
+
+  // Synthetic IWK layout with JomPAY Ref-1 & Caj Tetap RM 15.00 distractor
   const iwkPdf = extractNewBillDetailsFromText(
-    "Indah Water Konsortium Sdn Bhd\nAccount No: 10116432\nTotal Amount Due: RM 108.00\nDue Date: 31/01/2027",
-    "IWK_2026.pdf",
+    "INDAH WATER KONSORTIUM\nBiller Code:68502\nRef-1:10110009999\nCaj Tetap RM 15.00 x 6 Bulan x 1 Unit 90.00\nJumlah Selepas Penggenapan RM 208.00\nSila bayar sebelum : 31/08/2026",
+    "IWK.pdf",
   );
   assert.equal(iwkPdf.suggestedName, "Bil Pembetungan IWK");
-  assert.equal(iwkPdf.accountRef, "10116432");
-  assert.equal(iwkPdf.amountRm, "108.00");
+  assert.equal(iwkPdf.accountRef, "10110009999");
+  assert.equal(iwkPdf.amountRm, "208.00");
+  assert.equal(iwkPdf.dueOn, "2026-08-31");
   assert.equal(iwkPdf.frequency, "half_yearly");
-  assert.equal(iwkPdf.variable, false);
+
+  // Synthetic Prepaid Reload receipt
+  const reloadPdf = extractNewBillDetailsFromText(
+    "CelcomDigi\nPayment Successful!\nTransaction Type\nReload\nAmount\nRM30.00",
+    "Reload.pdf",
+  );
+  assert.equal(reloadPdf.isReloadReceipt, true);
+  assert.equal(reloadPdf.amountRm, "30.00");
+  assert.equal(reloadPdf.variable, false);
 });

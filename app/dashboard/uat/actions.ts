@@ -485,8 +485,9 @@ export async function parseBillPdfAction(form: FormData): Promise<ParseBillPdfRe
     return {
       ok: true,
       existingCommitmentName,
-      message:
-        capturedParts.length > 0
+      message: details.isReloadReceipt
+        ? `Resit topup/prabayar dikesan (${capturedParts.join(" · ")}). Resit topup tiada no. akaun tetap — simpan sebagai komitmen bulanan tetap supaya muncul setiap bulan.`
+        : capturedParts.length > 0
           ? `PDF dibaca (${capturedParts.join(" · ")}). Semak ruangan di bawah & klik Simpan.`
           : "PDF dibaca, tetapi maklumat bil tidak jelas. Sila semak & lengkapkan ruangan di bawah.",
       extracted: {
