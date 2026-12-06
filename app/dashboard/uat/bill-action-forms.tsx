@@ -241,7 +241,7 @@ export function PayBillInlineForm({
               Bahagian {selfName} (RM) — baki automatik daripada Akaun Bersama
             </label>
             <div className="flex items-center rounded-xl border border-slate-200 bg-white px-3 py-1.5 focus-within:border-blue-500">
-              <span className="mr-2 text-[11px] font-bold text-slate-400">RM</span>
+              <span className="mr-2 shrink-0 whitespace-nowrap text-[11px] font-bold text-slate-400">RM</span>
               <input
                 id={`pay-personal-${instanceId}`}
                 name="personal"
@@ -482,7 +482,7 @@ export function CreateCommitmentInlineForm({
         <label className="block space-y-1 font-semibold text-slate-700">
           <span>{variable ? "Amaun anggaran awal (RM)" : "Amaun tetap (RM)"}</span>
           <div className="flex items-center rounded-xl border border-slate-200 bg-white px-3 py-2 focus-within:border-blue-500">
-            <span className="mr-2 text-xs font-bold text-slate-400">RM</span>
+            <span className="mr-2 shrink-0 whitespace-nowrap text-xs font-bold text-slate-400">RM</span>
             <input
               name="amount"
               inputMode="decimal"
