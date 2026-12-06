@@ -68,10 +68,6 @@ export function BillsActivityTabs({
             </span>
           </button>
         </div>
-
-        <span className="text-[11px] font-medium text-slate-400 sm:text-right">
-          Audit: <strong className="font-semibold text-slate-600">{auditCount ?? "—"}</strong> rekod
-        </span>
       </div>
 
       <div>{activeTab === "history" ? historySlot : binSlot}</div>

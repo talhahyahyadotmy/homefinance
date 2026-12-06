@@ -1,6 +1,6 @@
 # Zaimu — Development Tracker (SSOT)
 
-> **Latest Snapshot (6 December 2026 MYT · V2.7):** Production (`https://myzaimu.vercel.app`, Supabase `ebtnnltsufoddiovtnya`) is **LIVE with real family data** — Admin dummy-data reset has been executed and **permanently locked (`dummy_reset_locked = true`)**. Public isolated demo available at `/demo`. Smart Commitments Fasa 1–3 active (auto monthly generation, 1-step estimate confirm+pay, dynamic `account_ref` Gmail e-Bill webhook `/api/webhooks/ebill`). Migrations: `36/36` on Production (`34/36` on Preview per D-026/D-027). Automated tests: **`149/149` PASS** (`npm run build` + `npm run typecheck` clean).
+> **Latest Snapshot (6 December 2026 MYT · V2.11 Live):** Production (`https://myzaimu.vercel.app`, Supabase `ebtnnltsufoddiovtnya`) is **LIVE with real family data** — Admin dummy-data reset has been executed and **permanently locked (`dummy_reset_locked = true`)**. Public isolated demo available at `/demo`. Deployed through **V2.11**: Smart Commitments + PDF/PBT e-Bill auto-fill (incl. MPK Cukai Harta), Malaysian Biller/PBT SVG badges, Debt Due Date alerts & `Sunting` edit, Auto-Detect Expense Drafts Inbox (`/api/webhooks/expense`) + polished 3-tab mobile modal, Shopping List partner push + Checkout Category & 3-button funding selector + auto-close create drawer, Asset Service PDF receipt auto-fill, and clean mobile Bills UI. Migrations: `39/39` on Production (`34/39` on Preview per D-026–D-028). Automated tests: **`163/163` PASS** (`npm run build` + `npm run typecheck` clean).
 
 Historical baseline (3 December 2026 MYT): Status is evidence-based: DB tested = rollback SQL checks; deployed = build READY; neither implies browser/SIT/Final UAT. No percentage completion estimate.
 
@@ -212,16 +212,24 @@ Grouped App Shell and More with active navigation, breadcrumb, existing inbox an
   - Added migration `supabase/migrations/20261205090000_v26_shopping_delete.sql` (`zaimu_private.shopping_delete_uat` + `public.shopping_delete_uat`, audited with `action = 'purge'`).
   - **Environment note:** Applied to **Production (`ebtnnltsufoddiovtnya`) ONLY** (`35/35`); intentionally skipped on Preview (`gzdabhybuelnbphrgumf`, `34/35`) per owner instruction.
 
+## V2.7 → V2.10 Production Releases (`31aa669`..`4c7298f`, D-027–D-028) & V2.11 Local Dev
+- **V2.7–V2.7.2 (`266587a`, `ea6c02c`, `1a5a712`):** Smart Commitments Fasa 1–3 (`20261206033000_v27_smart_bills_and_ebill_webhook.sql`), 1-time PDF e-Bill auto-fill (`unpdf`, `lib/pdf-text.ts`), `pdf_base64` webhook attachment support, tuned against 5 real Malaysian bills.
+- **V2.8–V2.8.1 (`f63b3a0`, `7b0dae6`, `3d12d9b`):** Edit commitment name/due date (`20261206060000_v28_commitment_edit_due_name.sql`), Malaysian biller & PBT SVG badges (`biller-badge.tsx`), Debt `Due Date` (`due_day`) + Dashboard & 8 PM cron alerts, standardized `"Due Date"` terminology across `app/`.
+- **V2.9 (`02931eb`):** Balanced 3×3 Debt form & 3-col Asset form, `Sunting` edit on existing debt cards (`20261206070000_v29_debt_edit_meta.sql`), comma-tolerant MYR inputs in `debts/actions.ts`.
+- **V2.10 (`4c7298f`):** `ModernDatePicker` auto-right-alignment, `.zaimu-bare-input` double-border fix, Auto-Detect Expense Drafts Inbox (`20261206090000_v210_expense_drafts_inbox.sql`, `/api/webhooks/expense`, `lib/expense-parser.mjs`, `ExpenseDraftsInbox`, 3-tab `ExpenseAutomationModalButton`), Shopping List creation Web Push (`notifyPartnerActivityPush`), hidden default Bills filter box & refined mobile pagination / `BillsActivityTabs`.
+- **V2.11 (Local Dev — Pending Owner Deploy):** PDF service invoice/receipt auto-fill (`lib/service-receipt-parser.mjs`, `parseServiceReceiptPdfAction` in `app/dashboard/assets/`) + SSOT documentation refresh (`README.md`, `docs/decision-log.md`, `docs/development-tracker.md`).
+
 ## Current Production & AI Agent Handoff Snapshot (6 December 2026 MYT)
 - **Live URL:** `https://myzaimu.vercel.app` (Next.js 16 App Router + Turbopack, React 19, TypeScript, Tailwind CSS 4, Supabase Singapore, Vercel `sin1`, **RM0**).
 - **Live Data State (CRITICAL):**
   - Production household (`c0eb9234-6cf0-471e-a260-6c6d505424c3`) has been **reset cleanly** by Admin, **`dummy_reset_locked = true` (permanently locked)**, leftover test list `Lotus Kluang` (RM16.02) removed, and **real family financial data entry is now active**.
   - **NEVER** run dummy seeds, reset RPCs, or unrequested `DELETE`/`TRUNCATE` queries on Production (`ebtnnltsufoddiovtnya`).
 - **Repo & Build Hygiene for AI Agents:**
-  - Run `npm run build` → `git checkout -- tsconfig.json && rm -f next-env.d.ts` → `npm run typecheck` → `node --experimental-strip-types --test tests/*.test.mjs` (`146/146` expected). Never commit `tsconfig.json` build edits, `next-env.d.ts`, or `package-lock.json`.
-  - **UI Invariants:** Zero native `<select>` or `<input type="date">` in `app/` (use `<ModernSelect />` and `<ModernDatePicker />`); zero classic red/green/yellow emoji dots (`🔴`/`🟢`/`🟡`) in `app/`; light mode only; Bahasa Malaysia user-facing copy; pure white-to-cool-blue canvas (`#ffffff` → `#f8fbff`) with deep navy `#1e3a5f` + Zaimu Blue `#2563eb`.
+  - Run `npm run build` → `git checkout -- tsconfig.json && rm -f next-env.d.ts` → `npm run typecheck` → `node --experimental-strip-types --test tests/*.test.mjs` (`162/162` expected). Never commit `tsconfig.json` build edits, `next-env.d.ts`, or `package-lock.json`.
+  - **UI Invariants:** Zero native `<select>` or `<input type="date">` in `app/` (use `<ModernSelect />` and `<ModernDatePicker />`); zero classic red/green/yellow emoji dots (`🔴`/`🟢`/`🟡`) in `app/`; light mode only; Bahasa Malaysia user-facing copy; use `"Due Date"` (not `"Tarikh Matang"`); pure white-to-cool-blue canvas (`#ffffff` → `#f8fbff`) with deep navy `#1e3a5f` + Zaimu Blue `#2563eb`.
   - **Auth & Security Invariants:** Google-only OAuth, strict RLS across all public tables, no login bypass, no secrets in git/chat/stdout.
   - **Deploy Note:** GitHub push to `main` triggers Vercel auto-deploy (local VM has no `vercel` CLI / `.vercel` link); confirm deployment with owner or Vercel dashboard.
-  - **Deferred V3 Backlog:** Shared Notes (BR-063), Smart Receipt OCR (BR-064), Automated Google Drive Backup OAuth/Scheduler (D-008), full restore-into-DB flow.
+  - **Deferred V3 / Hold Backlog:** Subscription Pause/Resume (held by owner), Shared Notes (BR-063), Image Smart Receipt OCR (BR-064), Automated Google Drive Backup OAuth/Scheduler (D-008), full restore-into-DB flow.
+
 
 

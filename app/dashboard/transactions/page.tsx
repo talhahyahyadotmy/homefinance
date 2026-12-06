@@ -340,12 +340,12 @@ export default async function Transactions({
         <p role="alert">Data tidak lengkap atau tidak dapat dimuatkan.</p>
       ) : (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-xs font-medium text-slate-500">
-              {pendingDrafts.length > 0
-                ? `${pendingDrafts.length} draf automatik menunggu semakan anda.`
-                : "Automasi PayWave, kad debit & transaksi online boleh diaktifkan melalui Auto-Detect."}
-            </p>
+          <div className="flex items-center justify-end gap-2">
+            {pendingDrafts.length > 0 && (
+              <p className="mr-auto text-xs font-semibold text-blue-700">
+                {pendingDrafts.length} draf automatik menunggu semakan
+              </p>
+            )}
             <ExpenseAutomationModalButton
               status={webhookStatus}
               isAdmin={member.role === "admin"}

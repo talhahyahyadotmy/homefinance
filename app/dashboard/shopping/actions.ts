@@ -157,6 +157,14 @@ async function runShoppingCore(form: FormData): Promise<ActionState> {
       tagPrefix: "zaimu-shopping-list",
     });
   } else if (action === "checkout" && txId) {
+    const rawCategory = form.get("category_id");
+    if (uuid(rawCategory)) {
+      await db.rpc("uat_set_transaction_category", {
+        p_household: sandbox.id,
+        p_transaction: String(txId),
+        p_category: rawCategory,
+      });
+    }
     const [{ data: prof }, { data: tx }] = await Promise.all([
       db.from("profiles").select("display_name").eq("user_id", user.id).maybeSingle(),
       db.from("transactions").select("description,amount_sen").eq("id", txId).maybeSingle(),

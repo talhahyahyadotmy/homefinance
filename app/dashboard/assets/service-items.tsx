@@ -5,11 +5,27 @@ import { useState } from "react";
 const cellInput =
   "w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900";
 
-export default function ServiceItems({ isVehicle = true }: { isVehicle?: boolean }) {
-  const [count, setCount] = useState(1);
+export type ServiceItemPrefill = {
+  name: string;
+  qty: number;
+  amountRm: string;
+};
+
+export default function ServiceItems({
+  isVehicle = true,
+  prefillItems,
+  prefillKey = 0,
+}: {
+  isVehicle?: boolean;
+  prefillItems?: ServiceItemPrefill[];
+  prefillKey?: number;
+}) {
+  const initialCount =
+    prefillItems && prefillItems.length > 0 ? Math.min(10, prefillItems.length) : 1;
+  const [count, setCount] = useState(initialCount);
 
   return (
-    <div className="space-y-2.5">
+    <div key={prefillKey} className="space-y-2.5">
       <div className="flex items-center justify-between gap-2">
         <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
           Senarai Item Servis / Gantian
@@ -18,9 +34,11 @@ export default function ServiceItems({ isVehicle = true }: { isVehicle?: boolean
       </div>
 
       <div className="space-y-2">
-        {Array.from({ length: count }, (_, i) => (
+        {Array.from({ length: count }, (_, i) => {
+          const pre = prefillItems?.[i];
+          return (
           <div
-            key={i}
+            key={`${prefillKey}-${i}`}
             className="grid grid-cols-1 gap-2 rounded-xl border border-slate-200/80 bg-white p-2.5 sm:grid-cols-12"
           >
             <label
@@ -33,6 +51,7 @@ export default function ServiceItems({ isVehicle = true }: { isVehicle?: boolean
                 name={"name" + i}
                 required
                 maxLength={120}
+                defaultValue={pre?.name ?? ""}
                 placeholder={isVehicle ? "cth: Minyak Enjin" : "cth: Servis Cuci Kimia"}
                 className={cellInput}
               />
@@ -45,7 +64,7 @@ export default function ServiceItems({ isVehicle = true }: { isVehicle?: boolean
                 min={1}
                 max={1000}
                 name={"qty" + i}
-                defaultValue={1}
+                defaultValue={pre?.qty ?? 1}
                 required
                 className={`${cellInput} zaimu-money`}
               />
@@ -56,6 +75,7 @@ export default function ServiceItems({ isVehicle = true }: { isVehicle?: boolean
               <input
                 name={"amount" + i}
                 inputMode="decimal"
+                defaultValue={pre?.amountRm ?? ""}
                 placeholder="180.00"
                 required
                 className={`${cellInput} zaimu-money`}
@@ -88,7 +108,8 @@ export default function ServiceItems({ isVehicle = true }: { isVehicle?: boolean
               </label>
             )}
           </div>
-        ))}
+          );
+        })}
       </div>
 
       <div className="flex flex-wrap items-center gap-2">

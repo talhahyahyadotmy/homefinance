@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 export function HeaderActionDrawer({
   eyebrow,
@@ -20,6 +20,12 @@ export function HeaderActionDrawer({
   children: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    const onClose = () => setOpen(false);
+    window.addEventListener("zaimu:close-header-drawer", onClose);
+    return () => window.removeEventListener("zaimu:close-header-drawer", onClose);
+  }, []);
 
   return (
     <>

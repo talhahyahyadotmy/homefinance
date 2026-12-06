@@ -1,11 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { ActorProfile } from "../../../lib/household-actors";
+import { emitActionToast } from "../action-toast";
 import { ActorBadge } from "../actor-badge";
 import { IslamicCornerOrnament } from "../islamic-motifs";
 import { ModernDatePicker } from "../modern-date-picker";
-import ServiceItems from "./service-items";
+import { parseServiceReceiptPdfAction } from "./actions";
+import ServiceItems, { type ServiceItemPrefill } from "./service-items";
 
 export type AssetRecord = {
   id: string;
@@ -129,6 +131,45 @@ export function AssetCardDeck({
       ? crypto.randomUUID()
       : "00000000-0000-4000-8000-000000000001",
   );
+  const [serviceDate, setServiceDate] = useState(today);
+  const [serviceMerchant, setServiceMerchant] = useState("");
+  const [serviceKm, setServiceKm] = useState("");
+  const [prefillItems, setPrefillItems] = useState<ServiceItemPrefill[] | undefined>(undefined);
+  const [pdfFillVersion, setPdfFillVersion] = useState(0);
+  const [pdfBusy, setPdfBusy] = useState(false);
+  const [pdfNote, setPdfNote] = useState<string | null>(null);
+  const pdfInputRef = useRef<HTMLInputElement>(null);
+
+  async function handleServicePdfChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setPdfBusy(true);
+    setPdfNote(null);
+    try {
+      const fd = new FormData();
+      fd.append("pdf", file);
+      const res = await parseServiceReceiptPdfAction(fd);
+      if (!res.ok) {
+        setPdfNote(res.message);
+        emitActionToast("error", "PDF servis tidak dapat dibaca", res.message);
+        return;
+      }
+      if (res.serviceDate && res.serviceDate <= today) setServiceDate(res.serviceDate);
+      if (res.merchant) setServiceMerchant(res.merchant);
+      if (res.odometerKm !== null && res.odometerKm !== undefined) {
+        setServiceKm(String(res.odometerKm));
+      }
+      if (res.items && res.items.length > 0) {
+        setPrefillItems(res.items);
+      }
+      setPdfFillVersion((v) => v + 1);
+      setPdfNote(res.message);
+      emitActionToast("success", "PDF Servis Dibaca", res.message);
+    } finally {
+      setPdfBusy(false);
+      if (pdfInputRef.current) pdfInputRef.current.value = "";
+    }
+  }
 
   const active = assets.find((a) => a.id === selectedId) ?? assets[0] ?? null;
 
@@ -368,7 +409,43 @@ export function AssetCardDeck({
 
         {/* Inline Quick Record Service Form (Compact Preview Layout) */}
         {showServiceForm && (
-          <section className="rounded-xl border border-blue-200 bg-blue-50/40 p-3.5">
+          <section className="rounded-xl border border-blue-200 bg-blue-50/40 p-3.5 space-y-3">
+            {/* One-time PDF Invoice/Receipt Auto-Fill Banner */}
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-blue-200/80 bg-white/90 px-3 py-2.5 text-xs">
+              <div className="min-w-0">
+                <p className="font-bold text-slate-800">Auto-Isi daripada PDF Invois / Resit Servis</p>
+                <p className="text-[11px] text-slate-500">
+                  Muat naik PDF bengkel (Perodua, Proton, Honda, aircond dll.) — Zaimu baca tarikh, bengkel, km &amp; item secara automatik (RM0).
+                </p>
+                {pdfNote && (
+                  <p className="mt-1 text-[11px] font-semibold text-blue-700">{pdfNote}</p>
+                )}
+              </div>
+              <div className="shrink-0">
+                <input
+                  ref={pdfInputRef}
+                  type="file"
+                  accept="application/pdf,.pdf"
+                  onChange={handleServicePdfChange}
+                  className="hidden"
+                  aria-label="Muat naik PDF invois servis"
+                />
+                <button
+                  type="button"
+                  disabled={pdfBusy}
+                  onClick={() => pdfInputRef.current?.click()}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3 py-1.5 text-[11px] font-semibold text-blue-800 transition hover:bg-blue-100 disabled:opacity-50"
+                >
+                  <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" strokeLinecap="round" strokeLinejoin="round" />
+                    <polyline points="17 8 12 3 7 8" strokeLinecap="round" strokeLinejoin="round" />
+                    <line x1="12" y1="3" x2="12" y2="15" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                  <span>{pdfBusy ? "Membaca PDF..." : "Muat Naik PDF"}</span>
+                </button>
+              </div>
+            </div>
+
             <form action={recordServiceAction} className="space-y-3 text-xs">
               <input type="hidden" name="request" value={reqKey} />
               <input type="hidden" name="asset" value={active.id} />
@@ -376,8 +453,10 @@ export function AssetCardDeck({
                 <div className="space-y-1 font-medium text-slate-700">
                   <span>Tarikh Servis</span>
                   <ModernDatePicker
+                    key={`svc-date-${pdfFillVersion}`}
                     name="date"
-                    defaultValue={today}
+                    defaultValue={serviceDate}
+                    onValueChange={setServiceDate}
                     max={today}
                     required
                     ariaLabel="Tarikh servis"
@@ -387,6 +466,8 @@ export function AssetCardDeck({
                   <span>Bengkel / Pusat Servis</span>
                   <input
                     name="merchant"
+                    value={serviceMerchant}
+                    onChange={(e) => setServiceMerchant(e.target.value)}
                     maxLength={120}
                     placeholder={isVehicle ? "cth: Perodua Service" : "cth: Samsung Malaysia"}
                     className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
@@ -398,6 +479,8 @@ export function AssetCardDeck({
                     <input
                       type="number"
                       name="km"
+                      value={serviceKm}
+                      onChange={(e) => setServiceKm(e.target.value)}
                       min={0}
                       max={10000000}
                       placeholder="cth: 65000"
@@ -407,7 +490,12 @@ export function AssetCardDeck({
                 )}
               </div>
 
-              <ServiceItems isVehicle={isVehicle} />
+              <ServiceItems
+                key={`svc-items-${pdfFillVersion}`}
+                isVehicle={isVehicle}
+                prefillItems={prefillItems}
+                prefillKey={pdfFillVersion}
+              />
 
               <div className="flex justify-end gap-2 pt-1">
                 <button

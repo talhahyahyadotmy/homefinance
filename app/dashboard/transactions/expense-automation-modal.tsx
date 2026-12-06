@@ -190,30 +190,25 @@ export function ExpenseAutomationModalButton({
               </button>
             </div>
 
-            <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4 text-xs">
+            <div className="flex-1 space-y-3.5 overflow-y-auto px-4 py-3.5 sm:px-5 sm:py-4 text-xs">
               {/* Webhook Key status banner (reuses single household key) */}
-              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 sm:p-3.5 space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <p className="font-bold text-slate-800">
-                      Kunci Webhook Zaimu{" "}
-                      <span className="font-normal text-slate-500">
-                        (kongsi kunci yang sama dengan Automasi e-Bil)
-                      </span>
-                    </p>
+                  <div className="min-w-0">
+                    <p className="font-bold text-slate-800">Kunci Webhook Zaimu</p>
                     <p className="mt-0.5 text-[11px] text-slate-500">
                       {effectiveConfigured && effectiveEnabled
-                        ? `Aktif (${status.token_prefix ?? "kunci baharu"}) · Endpoint: ${webhookUrl}`
+                        ? `Aktif (${status.token_prefix ?? "kunci baharu"}) · Kongsi kunci sama dengan e-Bil`
                         : "Belum diaktifkan — jana kunci sekali sahaja di sini."}
                     </p>
                   </div>
                   {isAdmin && (
-                    <form action={keyFormAction}>
+                    <form action={keyFormAction} className="shrink-0">
                       <input type="hidden" name="operation" value="generate" />
                       <button
                         type="submit"
                         disabled={keyPending}
-                        className="rounded-xl bg-slate-900 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+                        className="rounded-xl bg-[#1e3a5f] px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
                       >
                         {keyPending
                           ? "Menjana..."
@@ -226,15 +221,15 @@ export function ExpenseAutomationModalButton({
                 </div>
 
                 {latestToken && (
-                  <div className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 p-2.5">
+                  <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-2.5">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[11px] font-bold text-emerald-800">
-                        Kunci Rahsia Baharu (simpan sekarang — dipapar sekali sahaja):
+                        Kunci Rahsia Baharu (simpan sekarang):
                       </span>
                       <button
                         type="button"
                         onClick={() => copyText("key", latestToken)}
-                        className="rounded-lg bg-emerald-700 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-800"
+                        className="shrink-0 rounded-lg bg-emerald-700 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-800"
                       >
                         {copiedItem === "key" ? "Disalin" : "Salin Kunci"}
                       </button>
@@ -245,135 +240,153 @@ export function ExpenseAutomationModalButton({
                   </div>
                 )}
 
-                <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5">
-                  <code className="truncate font-mono text-[11px] text-slate-700">{webhookUrl}</code>
+                <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5">
+                  <code className="min-w-0 flex-1 truncate font-mono text-[11px] text-slate-700">
+                    {webhookUrl}
+                  </code>
                   <button
                     type="button"
                     onClick={() => copyText("url", webhookUrl)}
-                    className="shrink-0 rounded-md border border-slate-200 px-2 py-0.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                    className="shrink-0 whitespace-nowrap rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
                   >
                     {copiedItem === "url" ? "Disalin" : "Salin URL"}
                   </button>
                 </div>
               </div>
 
-              {/* 3 Device / Channel Tabs */}
-              <div className="flex gap-1.5 rounded-xl bg-slate-100 p-1">
+              {/* 3 Crisp Single-Line Device / Channel Tabs */}
+              <div className="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1">
                 {(
                   [
-                    ["iphone", "iPhone (Apple Pay)"],
-                    ["android", "Android (MacroDroid)"],
-                    ["gmail", "Gmail (Alert Bank)"],
+                    ["iphone", "iPhone", "Apple Pay"],
+                    ["android", "Android", "MacroDroid"],
+                    ["gmail", "Gmail", "Alert Bank"],
                   ] as const
-                ).map(([id, label]) => (
+                ).map(([id, title, sub]) => (
                   <button
                     key={id}
                     type="button"
                     onClick={() => setTab(id)}
-                    className={`flex-1 rounded-lg px-2.5 py-2 text-xs font-semibold transition ${
+                    className={`flex flex-col items-center justify-center rounded-lg px-2 py-2 text-center transition ${
                       tab === id
                         ? "bg-white text-blue-700 shadow-xs"
                         : "text-slate-600 hover:text-slate-900"
                     }`}
                   >
-                    {label}
+                    <span className="text-xs font-bold leading-tight whitespace-nowrap">{title}</span>
+                    <span className="mt-0.5 text-[10px] font-medium text-slate-400 whitespace-nowrap">
+                      {sub}
+                    </span>
                   </button>
                 ))}
               </div>
 
               {tab === "iphone" && (
-                <div className="space-y-3 rounded-xl border border-slate-200 p-4">
+                <div className="space-y-3 rounded-xl border border-slate-200 p-3.5 sm:p-4">
                   <h3 className="font-bold text-slate-900">
-                    Langkah iPhone — Apple Shortcuts (Auto-Detect setiap tap Apple Pay / PayWave)
+                    iPhone — Apple Shortcuts (PayWave / Apple Pay)
                   </h3>
                   <ol className="list-decimal space-y-1.5 pl-4 text-slate-600">
                     <li>
-                      Buka app <strong>Shortcuts</strong> di iPhone → tab <strong>Automation</strong> → tekan <strong>+</strong>.
+                      Buka app <strong>Shortcuts</strong> → tab <strong>Automation</strong> → tekan <strong>+</strong>.
                     </li>
                     <li>
                       Pilih trigger <strong>Transaction</strong> (Wallet) → pilih semua kad PayWave anda → pilih <strong>Run Immediately</strong>.
                     </li>
                     <li>
-                      Tambah tindakan <strong>Get Contents of URL</strong> dengan URL webhook di atas, kaedah <strong>POST</strong>, dan header:
-                      <code className="ml-1 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] text-slate-800">
+                      Tambah tindakan <strong>Get Contents of URL</strong> dengan URL webhook di atas, kaedah <strong>POST</strong>, dan header{" "}
+                      <code className="break-all rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] text-slate-800">
                         Authorization: Bearer &lt;KUNCI_ZAIMU&gt;
                       </code>
                     </li>
                     <li>
-                      Tetapkan Request Body sebagai <strong>JSON</strong> (atau File/Text) dengan medan berikut menggunakan pemboleh ubah <em>Shortcut Input</em> (Merchant, Amount, Card or Pass):
+                      Tetapkan Request Body sebagai <strong>JSON</strong> menggunakan pemboleh ubah <em>Shortcut Input</em> (Merchant, Amount, Card or Pass):
                     </li>
                   </ol>
-                  <div className="relative">
-                    <pre className="overflow-x-auto rounded-xl bg-slate-900 p-3 font-mono text-[11px] text-slate-100">
+                  <div className="overflow-hidden rounded-xl border border-slate-800 bg-slate-900">
+                    <div className="flex items-center justify-between gap-2 border-b border-slate-800 bg-slate-950/70 px-3 py-2">
+                      <span className="text-[11px] font-semibold text-slate-300">Templat JSON iPhone</span>
+                      <button
+                        type="button"
+                        onClick={() => copyText("apple", appleJsonBody)}
+                        className="shrink-0 rounded-lg bg-white/15 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-white/25"
+                      >
+                        {copiedItem === "apple" ? "Disalin" : "Salin JSON"}
+                      </button>
+                    </div>
+                    <pre className="overflow-x-auto p-3 font-mono text-[11px] leading-relaxed text-slate-100">
                       {appleJsonBody}
                     </pre>
-                    <button
-                      type="button"
-                      onClick={() => copyText("apple", appleJsonBody)}
-                      className="absolute top-2 right-2 rounded-lg bg-white/15 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-white/25"
-                    >
-                      {copiedItem === "apple" ? "Disalin" : "Salin JSON"}
-                    </button>
                   </div>
                 </div>
               )}
 
               {tab === "android" && (
-                <div className="space-y-3 rounded-xl border border-slate-200 p-4">
+                <div className="space-y-3 rounded-xl border border-slate-200 p-3.5 sm:p-4">
                   <h3 className="font-bold text-slate-900">
-                    Langkah Android — MacroDroid (Auto-Detect notifikasi MAE, CIMB, Affin, AEON &amp; TnG)
+                    Android — MacroDroid (MAE, CIMB, Affin, AEON &amp; TnG)
                   </h3>
                   <ol className="list-decimal space-y-1.5 pl-4 text-slate-600">
                     <li>
                       Pasang app percuma <strong>MacroDroid</strong> di Play Store &amp; benarkan akses <em>Notification Access</em>.
                     </li>
                     <li>
-                      Cipta Macro baharu → <strong>Trigger</strong>: <em>Device Events → Notification → Notification Received</em> → pilih 5 app: <strong>MAE, CIMB OCTO, AffinAlways, AEON Bank, Touch &apos;n Go eWallet</strong>.
+                      Cipta Macro → <strong>Trigger</strong>: <em>Device Events → Notification Received</em> → pilih: <strong>MAE, CIMB OCTO, AffinAlways, AEON Bank, Touch &apos;n Go eWallet</strong>.
                     </li>
                     <li>
                       <strong>Action</strong>: <em>Web Interactions → HTTP Request</em> → Method <strong>POST</strong> → URL webhook Zaimu di atas.
                     </li>
                     <li>
-                      Di tab <strong>Headers</strong>, tambah <code>Authorization</code> = <code>Bearer &lt;KUNCI_ZAIMU&gt;</code> &amp; <code>Content-Type</code> = <code>application/json</code>.
+                      Di tab <strong>Headers</strong>, tambah{" "}
+                      <code className="break-all rounded bg-slate-100 px-1 py-0.5 font-mono text-[11px]">
+                        Authorization: Bearer &lt;KUNCI_ZAIMU&gt;
+                      </code>{" "}
+                      &amp; <code className="rounded bg-slate-100 px-1 py-0.5 font-mono text-[11px]">Content-Type: application/json</code>.
                     </li>
                     <li>
-                      Di tab <strong>Content Body</strong>, tampal templat JSON MacroDroid ini (Zaimu auto-tapis OTP/TAC &amp; duit masuk):
+                      Di tab <strong>Content Body</strong>, tampal JSON di bawah (OTP/TAC &amp; duit masuk ditapis automatik):
                     </li>
                   </ol>
-                  <div className="relative">
-                    <pre className="overflow-x-auto rounded-xl bg-slate-900 p-3 font-mono text-[11px] text-slate-100">
+                  <div className="overflow-hidden rounded-xl border border-slate-800 bg-slate-900">
+                    <div className="flex items-center justify-between gap-2 border-b border-slate-800 bg-slate-950/70 px-3 py-2">
+                      <span className="text-[11px] font-semibold text-slate-300">Templat JSON MacroDroid</span>
+                      <button
+                        type="button"
+                        onClick={() => copyText("android", androidJsonBody)}
+                        className="shrink-0 rounded-lg bg-white/15 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-white/25"
+                      >
+                        {copiedItem === "android" ? "Disalin" : "Salin JSON"}
+                      </button>
+                    </div>
+                    <pre className="overflow-x-auto p-3 font-mono text-[11px] leading-relaxed text-slate-100">
                       {androidJsonBody}
                     </pre>
-                    <button
-                      type="button"
-                      onClick={() => copyText("android", androidJsonBody)}
-                      className="absolute top-2 right-2 rounded-lg bg-white/15 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-white/25"
-                    >
-                      {copiedItem === "android" ? "Disalin" : "Salin JSON"}
-                    </button>
                   </div>
                 </div>
               )}
 
               {tab === "gmail" && (
-                <div className="space-y-3 rounded-xl border border-slate-200 p-4">
+                <div className="space-y-3 rounded-xl border border-slate-200 p-3.5 sm:p-4">
                   <h3 className="font-bold text-slate-900">
-                    Langkah Gmail — Alert Transaksi Online / FPX / Kad Debit (iPhone &amp; Android)
+                    Gmail — Alert Transaksi Online / FPX / Kad Debit
                   </h3>
                   <p className="text-slate-600">
-                    Pasang di <strong>script.google.com</strong> (sama seperti skrip e-Bil, set Trigger setiap 1 jam) untuk menangkap e-mel alert transaksi Maybank, CIMB, Affin, AEON Bank, TnG &amp; Apple Receipt secara automatik:
+                    Pasang di <strong>script.google.com</strong> (Trigger setiap 1 jam) untuk menangkap e-mel alert transaksi Maybank, CIMB, Affin, AEON Bank, TnG &amp; Apple Receipt:
                   </p>
-                  <div className="relative">
-                    <pre className="max-h-56 overflow-auto rounded-xl bg-slate-900 p-3 font-mono text-[11px] text-slate-100">
+                  <div className="overflow-hidden rounded-xl border border-slate-800 bg-slate-900">
+                    <div className="flex items-center justify-between gap-2 border-b border-slate-800 bg-slate-950/70 px-3 py-2">
+                      <span className="text-[11px] font-semibold text-slate-300">Google Apps Script</span>
+                      <button
+                        type="button"
+                        onClick={() => copyText("gmail", gmailScript)}
+                        className="shrink-0 rounded-lg bg-white/15 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-white/25"
+                      >
+                        {copiedItem === "gmail" ? "Disalin" : "Salin Skrip"}
+                      </button>
+                    </div>
+                    <pre className="max-h-56 overflow-auto p-3 font-mono text-[11px] leading-relaxed text-slate-100">
                       {gmailScript}
                     </pre>
-                    <button
-                      type="button"
-                      onClick={() => copyText("gmail", gmailScript)}
-                      className="absolute top-2 right-2 rounded-lg bg-white/15 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-white/25"
-                    >
-                      {copiedItem === "gmail" ? "Disalin" : "Salin Skrip"}
-                    </button>
                   </div>
                 </div>
               )}

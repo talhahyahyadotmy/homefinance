@@ -368,11 +368,13 @@ export function ShoppingWorkspace({
   lists,
   historyRefs,
   actors,
+  categories = [],
   today,
 }: {
   lists: ShoppingListData[];
   historyRefs: PriceHistoryRef[];
   actors: ActorProfile[];
+  categories?: Array<{ id: string; name: string }>;
   today: string;
 }) {
   const [selectedListId, setSelectedListId] = useState<string>(() => {
@@ -983,7 +985,9 @@ export function ShoppingWorkspace({
                           listId={activeList.id}
                           revision={activeList.revision}
                           today={today}
+                          totalSen={totalEstSen}
                           totalLabel={money(totalEstSen)}
+                          categories={categories}
                         />
                       ) : (
                         <p className="text-xs text-slate-600">

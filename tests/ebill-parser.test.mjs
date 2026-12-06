@@ -139,3 +139,31 @@ test("extractNewBillDetailsFromText accurately parses TNB, Ranhill SAJ, CelcomDi
   assert.equal(reloadPdf.amountRm, "30.00");
   assert.equal(reloadPdf.variable, false);
 });
+
+test("extractNewBillDetailsFromText parses PBT / MPK Cukai Harta payable amount and ignores property valuation", () => {
+  const mpkSample = `
+No. Bil : 20267T06Z4001042571125
+Tarikh Bil : 2026-07-01
+Taksiran Nilaian : RM 166,000.00
+Kadar (%) : 0.18
+Nilai Tahunan : RM 298.80
+No. Akaun : T06Z4001042571
+JULAI - DISEMBER 2026
+Tunggakan (RM) Semasa (RM)
+Cukai Harta 0.00 149.40
+Jumlah 0.00 149.40
+Jumlah Yang Perlu Dibayar (RM) 149.40
+Biller Code: 9936
+Ref-1: T06Z4001042571
+  `;
+  const parsed = extractNewBillDetailsFromText(
+    mpkSample,
+    "MPK_CUKAI_P2-26_EMAIL_T06Z4001042571.pdf",
+  );
+  assert.equal(parsed.amountSen, 14940);
+  assert.equal(parsed.accountRef, "T06Z4001042571");
+  assert.equal(parsed.provider, "Majlis Perbandaran Kluang (MPK)");
+  assert.equal(parsed.suggestedName, "Cukai Harta MPK");
+  assert.equal(parsed.frequency, "half_yearly");
+});
+

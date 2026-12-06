@@ -154,25 +154,28 @@ export function CreateShoppingListForm({ today }: { today: string }) {
     setName("");
     setPlannedDate(today);
     setListId(newUuid());
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new Event("zaimu:close-header-drawer"));
+    }
   });
 
   return (
-    <form action={formAction} className="flex flex-wrap items-end gap-3">
+    <form action={formAction} className="grid grid-cols-1 gap-3 sm:flex sm:flex-wrap sm:items-end">
       <input type="hidden" name="operation" value="create_list" />
       <input type="hidden" name="list" value={listId} />
-      <label className="min-w-[200px] flex-1 space-y-1 text-xs font-medium text-slate-700">
+      <label className="min-w-0 flex-1 space-y-1 text-xs font-semibold text-slate-700">
         <span>Nama Senarai / Kedai</span>
         <input
           name="name"
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder="cth: Belian Dapur Mydin USJ"
+          placeholder="cth: Barang Dapo Kakmin / Lotus's Kluang"
           required
           maxLength={120}
-          className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
+          className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-900"
         />
       </label>
-      <div className="w-full space-y-1 text-xs font-medium text-slate-700 sm:w-48">
+      <div className="w-full space-y-1 text-xs font-semibold text-slate-700 sm:w-48">
         <span>Tarikh dirancang</span>
         <ModernDatePicker
           name="date"
@@ -185,7 +188,7 @@ export function CreateShoppingListForm({ today }: { today: string }) {
       <button
         type="submit"
         disabled={isPending}
-        className="inline-flex min-h-[40px] items-center rounded-xl bg-[#1e3a5f] px-4 py-2 text-xs font-semibold text-white shadow-2xs transition hover:bg-blue-600"
+        className="inline-flex min-h-[42px] w-full items-center justify-center rounded-xl bg-[#1e3a5f] px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-600 sm:w-auto"
       >
         {isPending ? "Menyimpan..." : "Wujudkan Senarai"}
       </button>
@@ -455,29 +458,50 @@ export function CheckoutShoppingListForm({
   listId,
   revision,
   today,
+  totalSen,
   totalLabel,
+  categories = [],
 }: {
   listId: string;
   revision: number | string;
   today: string;
+  totalSen: number;
   totalLabel: string;
+  categories?: Array<{ id: string; name: string }>;
 }) {
   const [requestId, setRequestId] = useState(() => newUuid());
   const [merchant, setMerchant] = useState("");
   const [buyDate, setBuyDate] = useState(today);
-  const [personal, setPersonal] = useState("0");
+  const [fundingMode, setFundingMode] = useState<"joint" | "personal" | "split">("joint");
+  const [splitPersonal, setSplitPersonal] = useState("");
+  const defaultCategoryId = useMemo(() => {
+    if (!categories.length) return "";
+    const dapur = categories.find((c) => /dapur|runcit|grocer/i.test(c.name));
+    return dapur ? dapur.id : categories[0].id;
+  }, [categories]);
+  const [categoryId, setCategoryId] = useState(defaultCategoryId);
+
   const { formAction, isPending } = useToastActionState(shoppingActionState, () => {
     setRequestId(newUuid());
   });
 
+  const computedPersonal =
+    fundingMode === "joint"
+      ? "0"
+      : fundingMode === "personal"
+        ? (totalSen / 100).toFixed(2)
+        : splitPersonal || "0";
+
   return (
-    <form action={formAction} className="mt-3 space-y-3 text-xs">
+    <form action={formAction} className="space-y-3.5 text-xs">
       <input type="hidden" name="operation" value="checkout" />
       <input type="hidden" name="list" value={listId} />
       <input type="hidden" name="request" value={requestId} />
       <input type="hidden" name="revision" value={String(revision)} />
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <label className="block space-y-1 font-medium text-slate-700">
+      {fundingMode !== "split" && <input type="hidden" name="personal" value={computedPersonal} />}
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <label className="block space-y-1 font-semibold text-slate-700">
           <span>Kedai / Pasar</span>
           <input
             name="merchant"
@@ -486,10 +510,10 @@ export function CheckoutShoppingListForm({
             placeholder="cth: Lotus's / Mydin / Watsons"
             required
             maxLength={120}
-            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
+            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-900"
           />
         </label>
-        <div className="space-y-1 font-medium text-slate-700">
+        <div className="space-y-1 font-semibold text-slate-700">
           <span>Tarikh belian</span>
           <ModernDatePicker
             name="date"
@@ -500,28 +524,83 @@ export function CheckoutShoppingListForm({
             ariaLabel="Tarikh belian"
           />
         </div>
-        <label className="block space-y-1 font-medium text-slate-700">
-          <span>Dana peribadi (RM)</span>
-          <input
-            name="personal"
-            inputMode="decimal"
-            value={personal}
-            onChange={(e) => setPersonal(e.target.value)}
-            required
-            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs zaimu-money"
+      </div>
+
+      {categories.length > 0 && (
+        <div className="space-y-1 font-semibold text-slate-700">
+          <span>Kategori Perbelanjaan</span>
+          <ModernSelect
+            name="category_id"
+            defaultValue={categoryId || defaultCategoryId}
+            onValueChange={setCategoryId}
+            options={categories.map((c) => ({ value: c.id, label: c.name }))}
+            ariaLabel="Kategori perbelanjaan checkout"
           />
-        </label>
+        </div>
+      )}
+
+      <div className="space-y-2 rounded-xl border border-slate-200/80 bg-white p-3">
+        <p className="text-[11px] font-bold text-slate-700">Bayar guna duit mana?</p>
+        <div className="grid grid-cols-3 gap-1.5">
+          {(
+            [
+              ["personal", "Duit Sendiri"],
+              ["joint", "Akaun Bersama"],
+              ["split", "Kongsi Dana"],
+            ] as const
+          ).map(([mode, label]) => (
+            <button
+              key={mode}
+              type="button"
+              onClick={() => setFundingMode(mode)}
+              className={`rounded-xl px-2 py-2 text-center text-[11px] font-semibold transition ${
+                fundingMode === mode
+                  ? "bg-[#1e3a5f] text-white shadow-xs"
+                  : "border border-slate-200 bg-slate-50/70 text-slate-700 hover:bg-slate-100"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {fundingMode === "split" ? (
+          <label className="mt-2 block space-y-1 font-medium text-slate-700">
+            <span>Bahagian Duit Sendiri (RM)</span>
+            <div className="flex items-center rounded-xl border border-slate-200 bg-white px-3 py-2 focus-within:border-blue-500">
+              <span className="mr-2 shrink-0 whitespace-nowrap text-xs font-bold text-slate-400">
+                RM
+              </span>
+              <input
+                name="personal"
+                inputMode="decimal"
+                value={splitPersonal}
+                onChange={(e) => setSplitPersonal(e.target.value)}
+                placeholder="0.00"
+                required
+                className="zaimu-money zaimu-bare-input w-full border-0 bg-transparent p-0 text-xs font-bold text-slate-900 outline-none focus:ring-0"
+              />
+            </div>
+            <p className="text-[11px] text-slate-400">
+              Baki daripada {totalLabel} akan diambil automatik daripada Akaun Bersama.
+            </p>
+          </label>
+        ) : (
+          <p className="text-[11px] text-slate-500">
+            {fundingMode === "joint"
+              ? `100% (${totalLabel}) direkodkan daripada Akaun Bersama keluarga.`
+              : `100% (${totalLabel}) direkodkan daripada Duit Sendiri akaun yang sedang log masuk.`}
+          </p>
+        )}
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-        <p className="text-[11px] text-slate-500">Baki bayaran diambil automatik daripada Akaun Bersama.</p>
-        <button
-          type="submit"
-          disabled={isPending}
-          className="inline-flex min-h-[38px] items-center rounded-xl bg-[#1e3a5f] px-4 py-2 text-xs font-semibold text-white transition hover:bg-blue-600"
-        >
-          {isPending ? "Menyimpan..." : `Sahkan bayaran ${totalLabel}`}
-        </button>
-      </div>
+
+      <button
+        type="submit"
+        disabled={isPending}
+        className="inline-flex min-h-[42px] w-full items-center justify-center rounded-xl bg-[#1e3a5f] px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-600 disabled:opacity-50"
+      >
+        {isPending ? "Menyimpan..." : `Sahkan bayaran ${totalLabel}`}
+      </button>
     </form>
   );
 }

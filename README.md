@@ -5,7 +5,7 @@ Manage life. Together.
 Private household finance application. Target: 1 January 2027.
 
 ## Status
-Production is **LIVE with real family data** at `https://myzaimu.vercel.app` (**V2.6**, 6 December 2026 MYT, per **D-020 → D-026**). Admin dummy-data reset has been executed and **permanently locked (`dummy_reset_locked = true`)** — never run dummy seeds, resets, or destructive SQL on Production (`ebtnnltsufoddiovtnya`). Google-only private authentication, strict RLS across all public tables, Web Push partner notifications, and `35/35` Production migrations (`34/35` on Preview) are active at **RM0** hosting cost. See [Decision Log](docs/decision-log.md) and [Development Tracker](docs/development-tracker.md) for full handoff context.
+Production is **LIVE with real family data** at `https://myzaimu.vercel.app` (**V2.10**, 6 December 2026 MYT, per **D-020 → D-028**). Admin dummy-data reset has been executed and **permanently locked (`dummy_reset_locked = true`)** — never run dummy seeds, resets, or destructive SQL on Production (`ebtnnltsufoddiovtnya`). Google-only private authentication, strict RLS across all public tables, Web Push partner notifications (including Shopping List creation alerts), Smart Commitments + PDF/Gmail e-Bill webhook (`/api/webhooks/ebill`), Auto-Detect Expense Drafts Inbox (`/api/webhooks/expense`), isolated public `/demo`, and `39/39` Production migrations (`34/39` on Preview) are active at **RM0** hosting cost. See [Decision Log](docs/decision-log.md) and [Development Tracker](docs/development-tracker.md) for full handoff context.
 
 ## Stack
 Next.js, TypeScript, Tailwind CSS, Supabase, Vercel. MYR, Asia/Kuala_Lumpur, light mode only. No paid services without owner approval.

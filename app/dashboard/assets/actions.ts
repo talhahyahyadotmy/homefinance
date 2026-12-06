@@ -213,3 +213,83 @@ export async function payService(form: FormData) {
   }
   finish(error ? "error" : "paid");
 }
+
+export type ServicePdfParseResult = {
+  ok: boolean;
+  message: string;
+  merchant?: string | null;
+  serviceDate?: string | null;
+  odometerKm?: number | null;
+  totalRm?: string | null;
+  items?: Array<{ name: string; qty: number; amountRm: string }>;
+};
+
+export async function parseServiceReceiptPdfAction(
+  form: FormData,
+): Promise<ServicePdfParseResult> {
+  try {
+    const { sandbox } = await uatContext();
+    if (!sandbox) {
+      return { ok: false, message: "Sila log masuk semula sebelum memuat naik PDF." };
+    }
+    const file = form.get("pdf");
+    if (!(file instanceof File) || file.size === 0) {
+      return { ok: false, message: "Pilih fail PDF invois atau resit servis dahulu." };
+    }
+    if (file.size > 4 * 1024 * 1024) {
+      return { ok: false, message: "Saiz fail PDF melebihi had 4 MB." };
+    }
+    const isPdf =
+      file.type.toLowerCase().includes("pdf") || file.name.toLowerCase().endsWith(".pdf");
+    if (!isPdf) {
+      return { ok: false, message: "Hanya fail format PDF (.pdf) disokong buat masa ini." };
+    }
+
+    const { extractPdfTextFromBytes } = await import("../../../lib/pdf-text");
+    const { parseServiceReceiptText } = await import("../../../lib/service-receipt-parser.mjs");
+
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const extracted = await extractPdfTextFromBytes(bytes);
+    if (!extracted.ok || !extracted.text || extracted.text.trim().length < 8) {
+      return {
+        ok: false,
+        message: "PDF ini kelihatan seperti imbasan gambar tanpa teks. Sila isi butiran secara manual.",
+      };
+    }
+
+    const parsed = parseServiceReceiptText(extracted.text);
+    if (!parsed.ok) {
+      return {
+        ok: false,
+        message: "Tiada butiran servis dapat dikesan daripada PDF ini. Sila isi secara manual.",
+      };
+    }
+
+    const parts: string[] = [];
+    if (parsed.merchant) parts.push(parsed.merchant);
+    if (parsed.totalRm) parts.push(`RM ${parsed.totalRm}`);
+    if (parsed.odometerKm !== null) parts.push(`${parsed.odometerKm.toLocaleString("ms-MY")} km`);
+
+    return {
+      ok: true,
+      message: parts.length
+        ? `Auto-isi berjaya: ${parts.join(" · ")}. Semak sebelum simpan.`
+        : "Butiran PDF berjaya dibaca. Semak sebelum simpan.",
+      merchant: parsed.merchant,
+      serviceDate: parsed.serviceDate,
+      odometerKm: parsed.odometerKm,
+      totalRm: parsed.totalRm,
+      items: parsed.items.map((it) => ({
+        name: it.name,
+        qty: it.qty,
+        amountRm: it.amountRm,
+      })),
+    };
+  } catch {
+    return {
+      ok: false,
+      message: "Gagal membaca fail PDF ini. Pastikan fail tidak berkunci kata laluan.",
+    };
+  }
+}
+
