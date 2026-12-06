@@ -1,6 +1,8 @@
 # Zaimu — Development Tracker (SSOT)
 
-Snapshot: 3 December 2026 MYT. Status is evidence-based: DB tested = rollback SQL checks; deployed = build READY; neither implies browser/SIT/Final UAT. No percentage completion estimate.
+> **Latest Snapshot (6 December 2026 MYT · `main` @ `1bf3e7b`, V2.6):** Production (`https://myzaimu.vercel.app`, Supabase `ebtnnltsufoddiovtnya`) is **LIVE with real family data** — Admin dummy-data reset has been executed and **permanently locked (`dummy_reset_locked = true`)**. Migrations: `35/35` on Production, `34/35` on Preview (`20261205090000_v26_shopping_delete.sql` intentionally Production-only per D-026). Automated tests: **`146/146` PASS** (`npm run build` + `npm run typecheck` clean). See bottom sections (**V2.5 → V2.6 & AI Agent Handoff**) for full details and strict Production guardrails.
+
+Historical baseline (3 December 2026 MYT): Status is evidence-based: DB tested = rollback SQL checks; deployed = build READY; neither implies browser/SIT/Final UAT. No percentage completion estimate.
 
 Last checked Vercel production build READY: dpl_Djbmv8wzpj3yasiknxFEokdM5BEk, commit ebabb51a2ac69c8299317ea62082c6f764edd73e (UI/UX documentation). Transaction manager deployment dpl_42M3ZJqUPb52LDYdDi4ckvjbYXu6 READY. Last database check: 17 migrations, 5 sandbox transactions, 0 real transactions. No new paid subscription initiated; all provider billing not independently verified.
 
@@ -181,4 +183,45 @@ Grouped App Shell and More with active navigation, breadcrumb, existing inbox an
   4. **Aset & Servis (`/dashboard/assets`):** Preserved deep-navy gradient + `IslamicCornerOrnament` selected asset highlight while matching 4-col compact `AssetCreateForm`, slim single-row `ServiceItems`, 2 summary info boxes, amber `Perlu Perhatian` banner, and actor-badged timeline.
 - **Mobile Preview (`V2.5` pending owner approval):** Interactive preview artifact `zaimu-v24-mobile-preview.html` delivered (0 extra deploys) covering `+ Rekod` chooser bottom sheet, redesigned Mobile Kalendar (`Minggu/Bulan` + sticky agenda), and mobile audit enhancements across all other pages.
 - **Deferred to V3:** Shared Notes (BR-063), Smart Receipt OCR (BR-064), Automated Google Drive Backup OAuth/Scheduler (D-008).
+
+## V2.5 — Mobile Revamp, Reports Cleanup & Bil Gaya B Floating Cabinet (`bd378a8`, D-025)
+- **Status:** Committed, pushed, and deployed on Production (`myzaimu.vercel.app`). Migration `20261205044500_v25_commitment_preview_fields.sql` applied (`34/34` on both Preview `gzdabhybuelnbphrgumf` and Production `ebtnnltsufoddiovtnya`).
+- **Mobile Navigation & Layout:** All 5 mobile bottom tabs use icons (`Utama`/Dashboard, `Bil`, `+ Rekod`, `Kalendar`, `Lagi`), replacing `Belanja` with `Dashboard` (`Utama`); removed compact forecast panel on mobile; added `+ Rekod` quick-action chooser sheet.
+- **Bil & Komitmen (`/dashboard/bills` / `/dashboard/uat`):** Replaced flat stacked admin list with **Gaya B** interactive folder-card deck (`app/dashboard/uat/bills-folder-deck.tsx`) + modern floating detail inspector on desktop and bottom sheet on mobile.
+- **Laporan & Sumbangan (`/dashboard/reports`):** Removed the redundant expandable cashflow ledger fold (`Lihat aliran perincian tunai`).
+
+## V2.5.1 — Perbelanjaan Desktop 1:1 & Mobile Video Fixes (`4763b02`, D-026)
+- **Status:** Deployed on Production (`myzaimu.vercel.app`); `npm run build`, `npm run typecheck`, `147/147` tests PASS.
+- **Perbelanjaan Desktop 1:1 (`app/dashboard/transactions/`):** Compact period switcher tucked inside filter bar (`‹ Bulan › | Tahunan | Semua`), 3 KPI anchors, 4-col `Ulang Pantas` strip, compact 2-col slide-down form drawers (`tx-forms.tsx`), 7 counted filter tabs (including `Tong Kitar Semula`), actor switcher, and click-to-expand row actions (zero permanent `Sunting`/`Padam` clutter on collapsed rows).
+- **6 Mobile UX Fixes (from live screen recording):**
+  1. Stacked `.zaimu-module-header` below `640px` + `shrink-0 whitespace-nowrap` on `Tutup` buttons (`globals.css`, `header-action-drawer.tsx`, `debt-card-actions.tsx`).
+  2. Bills sheet `shrink-0` header + `min-h-0` scroll body (`bills-folder-deck.tsx`), plus overpayment guard in `recordPaymentState` (`uat/actions.ts`) and inline warning in `PayBillInlineForm` (`bill-action-forms.tsx`).
+  3. Shopping `ChecklistRow` stacks cleanly into 2 mobile rows `< sm` (`shopping-workspace.tsx`).
+  4. Reports mobile header/toolbar wrapping + clamp negative savings rate display to `0.0%` with `"Lebihan keluar ... melebihi pendapatan"` (`reports/page.tsx`).
+  5. Calendar title formatting (`road_tax`/`insurance`/`warranty`/`unpaid service`) and link routing (`projected_bill` → `/dashboard/bills`, asset docs → `/dashboard/assets`) (`calendar-board.tsx`).
+  6. Malay localization on Reminders & Opening pages.
+
+## V2.5.2, Price Priority & V2.6 (`3fb13aa`, `e6ee5b6`, `1bf3e7b`, D-026)
+- **V2.5.2 (`3fb13aa`):**
+  - Removed `/dashboard/opening` (`Data & Arkib`) page and all sidebar/More/breadcrumb links (DB tables untouched; UI contract test removed from `tests/opening-legacy.test.mjs`, keeping schema/helper tests → **`146/146` tests PASS**).
+  - Fixed `Notifikasi Pasangan` mobile card vertical stacking & plain Malay labels (`app/dashboard/notifications/push-toggle.tsx`).
+  - Simplified `Sandaran & Pemulihan` (`app/dashboard/backup/page.tsx`, `backup-client.tsx`) into plain Bahasa Malaysia without internal jargon (`RPO/RTO`, `PBKDF2`, `dry-run`, `FK`).
+- **Shopping Price Priority (`e6ee5b6`):** `computeLivePriceInsights` (`lib/malaysia-catalog.ts`) now prioritizes the family's own checked-out price history (`shopping_price_history`) over the built-in static catalog (`Lotus's`/`Mydin`/`Watsons`, zero live scraping), and excludes an already-purchased item from comparing against its own history row (`excludeItemId`).
+- **V2.6 (`1bf3e7b`) — Shopping `X` Delete:**
+  - Added minimalist `X` remove button with inline confirmation (`Buang` / `Batal`) for unpurchased shopping items and lists (`app/dashboard/shopping/shopping-workspace.tsx`, `app/dashboard/shopping/actions.ts`). Checked-out lists remain immutable.
+  - Added migration `supabase/migrations/20261205090000_v26_shopping_delete.sql` (`zaimu_private.shopping_delete_uat` + `public.shopping_delete_uat`, audited with `action = 'purge'`).
+  - **Environment note:** Applied to **Production (`ebtnnltsufoddiovtnya`) ONLY** (`35/35`); intentionally skipped on Preview (`gzdabhybuelnbphrgumf`, `34/35`) per owner instruction.
+
+## Current Production & AI Agent Handoff Snapshot (6 December 2026 MYT)
+- **Live URL:** `https://myzaimu.vercel.app` (Next.js 16 App Router + Turbopack, React 19, TypeScript, Tailwind CSS 4, Supabase Singapore, Vercel `sin1`, **RM0**).
+- **Live Data State (CRITICAL):**
+  - Production household (`c0eb9234-6cf0-471e-a260-6c6d505424c3`) has been **reset cleanly** by Admin, **`dummy_reset_locked = true` (permanently locked)**, leftover test list `Lotus Kluang` (RM16.02) removed, and **real family financial data entry is now active**.
+  - **NEVER** run dummy seeds, reset RPCs, or unrequested `DELETE`/`TRUNCATE` queries on Production (`ebtnnltsufoddiovtnya`).
+- **Repo & Build Hygiene for AI Agents:**
+  - Run `npm run build` → `git checkout -- tsconfig.json && rm -f next-env.d.ts` → `npm run typecheck` → `node --experimental-strip-types --test tests/*.test.mjs` (`146/146` expected). Never commit `tsconfig.json` build edits, `next-env.d.ts`, or `package-lock.json`.
+  - **UI Invariants:** Zero native `<select>` or `<input type="date">` in `app/` (use `<ModernSelect />` and `<ModernDatePicker />`); zero classic red/green/yellow emoji dots (`🔴`/`🟢`/`🟡`) in `app/`; light mode only; Bahasa Malaysia user-facing copy; pure white-to-cool-blue canvas (`#ffffff` → `#f8fbff`) with deep navy `#1e3a5f` + Zaimu Blue `#2563eb`.
+  - **Auth & Security Invariants:** Google-only OAuth, strict RLS across all public tables, no login bypass, no secrets in git/chat/stdout.
+  - **Deploy Note:** GitHub push to `main` triggers Vercel auto-deploy (local VM has no `vercel` CLI / `.vercel` link); confirm deployment with owner or Vercel dashboard.
+  - **Deferred V3 Backlog:** Shared Notes (BR-063), Smart Receipt OCR (BR-064), Automated Google Drive Backup OAuth/Scheduler (D-008), full restore-into-DB flow.
+
 
