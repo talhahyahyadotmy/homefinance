@@ -7,8 +7,12 @@ import {
   type HistoryKind,
 } from "../../../lib/history-page.mjs";
 import { uatContext } from "../../../lib/uat-context";
+import { authEnvironment } from "../../../lib/auth-environment";
 import { fetchHouseholdActors } from "../../../lib/household-actors";
+import type { EbillWebhookStatus } from "../uat/ebill-automation-modal";
 import { manageLinkedTransaction, manageTransaction } from "./actions";
+import { ExpenseAutomationModalButton } from "./expense-automation-modal";
+import { ExpenseDraftsInbox, type ExpenseDraftRow } from "./expense-drafts-inbox";
 import type { CategoryOption } from "./tx-forms";
 import { TxWorkspace, type ActorProfile, type TxMeta } from "./tx-workspace";
 
@@ -85,7 +89,7 @@ export default async function Transactions({
   });
   const selectedKind = activeQuery.kind;
 
-  const [activeResult, deletedResult, catResult, resolvedActors] = sandbox
+  const [activeResult, deletedResult, catResult, resolvedActors, draftsRes, webhookStatusRes] = sandbox
     ? await Promise.all([
         db.rpc("uat_transactions_page", {
           p_household: sandbox.id,
@@ -109,8 +113,38 @@ export default async function Transactions({
           .neq("name", "UAT only")
           .order("name"),
         fetchHouseholdActors(db, user.id),
+        db
+          .from("expense_drafts")
+          .select(
+            "id,source,provider,merchant,amount_sen,occurred_on,payment_channel,suggested_category,raw_excerpt,created_at",
+          )
+          .eq("household_id", sandbox.id)
+          .eq("status", "pending")
+          .order("created_at", { ascending: false })
+          .limit(20),
+        db.rpc("get_uat_ebill_webhook_status", { p_household: sandbox.id }),
       ])
-    : [null, null, null, []];
+    : [null, null, null, [], null, null];
+
+  const pendingDrafts: ExpenseDraftRow[] =
+    draftsRes && !draftsRes.error && Array.isArray(draftsRes.data)
+      ? (draftsRes.data as ExpenseDraftRow[])
+      : [];
+
+  const webhookStatus: EbillWebhookStatus =
+    webhookStatusRes && !webhookStatusRes.error && webhookStatusRes.data
+      ? (webhookStatusRes.data as EbillWebhookStatus)
+      : {
+          configured: false,
+          enabled: false,
+          token_prefix: null,
+          updated_at: null,
+          last_received_at: null,
+          last_matched_name: null,
+          total_matched_count: 0,
+          tracked_commitments_count: 0,
+        };
+  const appOrigin = authEnvironment().origin || "https://myzaimu.vercel.app";
 
   let rawCategories = catResult?.data ?? [];
   if (sandbox && !catResult?.error && rawCategories.length < 8) {
@@ -306,6 +340,22 @@ export default async function Transactions({
         <p role="alert">Data tidak lengkap atau tidak dapat dimuatkan.</p>
       ) : (
         <>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs font-medium text-slate-500">
+              {pendingDrafts.length > 0
+                ? `${pendingDrafts.length} draf automatik menunggu semakan anda.`
+                : "Automasi PayWave, kad debit & transaksi online boleh diaktifkan melalui Auto-Detect."}
+            </p>
+            <ExpenseAutomationModalButton
+              status={webhookStatus}
+              isAdmin={member.role === "admin"}
+              originUrl={appOrigin}
+              pendingDraftCount={pendingDrafts.length}
+            />
+          </div>
+
+          <ExpenseDraftsInbox drafts={pendingDrafts} categories={categories} />
+
           <TxWorkspace
             today={today}
             selectedKind={selectedKind}

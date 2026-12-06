@@ -548,93 +548,95 @@ export default async function UatPage({
               )}
             </section>
 
-            {/* Search, Filter, Sort Toolbar + Gaya B Folder Cabinet & Detached Floating Sheet */}
-            <section className="space-y-4" aria-labelledby="bill-list">
-              <div className="zaimu-card p-3.5 sm:p-4 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h2 id="bill-list" className="text-base font-extrabold tracking-tight text-slate-900">
-                      Kabinet Bil &amp; Komitmen
-                    </h2>
-                    <p className="text-[11px] text-slate-500">
-                      {totalPages > 1
-                        ? `Halaman ${currentPage} daripada ${totalPages} · ${pageData.matched_count} bil sepadan`
-                        : `${pageData.total_count} fail bil aktif · Susunan 2 lajur responsif`}
-                    </p>
-                  </div>
-                  <Link
-                    href={buildHistoryHref("/dashboard/bills", {
-                      payOffset: payQuery.offset,
-                      binOffset: binQuery.offset,
-                    })}
-                    prefetch={false}
-                    className="zaimu-secondary text-xs"
-                  >
-                    Reset tapisan
-                  </Link>
-                </div>
+            {/* Gaya B Folder Cabinet & Detached Floating Sheet (filter toolbar hidden unless URL query/filter active) */}
+            <section className="space-y-3.5" aria-labelledby="bill-list">
+              <h2 id="bill-list" className="sr-only">
+                Kabinet Bil &amp; Komitmen
+              </h2>
 
-                <form
-                  key={`${q.q}|${q.filter}|${q.sort}`}
-                  method="get"
-                  action="/dashboard/bills"
-                  className="grid grid-cols-1 gap-2.5 sm:grid-cols-12 sm:items-end"
-                >
-                  {payQuery.offset > 0 && (
-                    <input type="hidden" name="payOffset" value={payQuery.offset} />
-                  )}
-                  {binQuery.offset > 0 && (
-                    <input type="hidden" name="binOffset" value={binQuery.offset} />
-                  )}
-                  <label className="space-y-1 text-xs font-medium text-slate-600 sm:col-span-5">
-                    <span>Cari bil</span>
-                    <input
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-blue-400 focus:outline-none"
-                      name="q"
-                      type="search"
-                      maxLength={120}
-                      defaultValue={q.q}
-                      placeholder="Nama bil atau tarikh (YYYY-MM-DD)"
-                    />
-                  </label>
-                  <div className="space-y-1 text-xs font-medium text-slate-600 sm:col-span-3">
-                    <span>Status</span>
-                    <ModernSelect
-                      name="filter"
-                      ariaLabel="Tapis mengikut status bil"
-                      defaultValue={q.filter}
-                      options={[
-                        { value: "all", label: "Semua status" },
-                        { value: "unpaid", label: "Belum bayar" },
-                        { value: "partial", label: "Bayar separuh" },
-                        { value: "paid", label: "Sudah dibayar" },
-                        { value: "estimate", label: "Anggaran" },
-                      ]}
-                    />
-                  </div>
-                  <div className="space-y-1 text-xs font-medium text-slate-600 sm:col-span-3">
-                    <span>Susun</span>
-                    <ModernSelect
-                      name="sort"
-                      ariaLabel="Susun senarai bil"
-                      defaultValue={q.sort}
-                      options={[
-                        { value: "due", label: "Due Date terdekat" },
-                        { value: "latest", label: "Due Date terbaru" },
-                        { value: "outstanding", label: "Baki tertinggi" },
-                      ]}
-                    />
-                  </div>
-                  <div className="sm:col-span-1">
-                    <button
-                      type="submit"
-                      className="w-full rounded-xl bg-[#1e3a5f] px-3 py-2 text-xs font-semibold text-white transition hover:bg-blue-700"
+              {(q.q !== "" || q.filter !== "all" || q.sort !== "due") && (
+                <div className="zaimu-card p-3.5 sm:p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="text-sm font-bold text-slate-900">Tapisan aktif</p>
+                      <p className="text-[11px] text-slate-500">
+                        {pageData.matched_count} bil sepadan
+                      </p>
+                    </div>
+                    <Link
+                      href={buildHistoryHref("/dashboard/bills", {
+                        payOffset: payQuery.offset,
+                        binOffset: binQuery.offset,
+                      })}
+                      prefetch={false}
+                      className="zaimu-secondary text-xs"
                     >
-                      Tapis
-                    </button>
+                      Reset tapisan
+                    </Link>
                   </div>
-                </form>
-              </div>
+
+                  <form
+                    key={`${q.q}|${q.filter}|${q.sort}`}
+                    method="get"
+                    action="/dashboard/bills"
+                    className="grid grid-cols-1 gap-2.5 sm:grid-cols-12 sm:items-end"
+                  >
+                    {payQuery.offset > 0 && (
+                      <input type="hidden" name="payOffset" value={payQuery.offset} />
+                    )}
+                    {binQuery.offset > 0 && (
+                      <input type="hidden" name="binOffset" value={binQuery.offset} />
+                    )}
+                    <label className="space-y-1 text-xs font-medium text-slate-600 sm:col-span-5">
+                      <span>Cari bil</span>
+                      <input
+                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-blue-400 focus:outline-none"
+                        name="q"
+                        type="search"
+                        maxLength={120}
+                        defaultValue={q.q}
+                        placeholder="Nama bil atau tarikh (YYYY-MM-DD)"
+                      />
+                    </label>
+                    <div className="space-y-1 text-xs font-medium text-slate-600 sm:col-span-3">
+                      <span>Status</span>
+                      <ModernSelect
+                        name="filter"
+                        ariaLabel="Tapis mengikut status bil"
+                        defaultValue={q.filter}
+                        options={[
+                          { value: "all", label: "Semua status" },
+                          { value: "unpaid", label: "Belum bayar" },
+                          { value: "partial", label: "Bayar separuh" },
+                          { value: "paid", label: "Sudah dibayar" },
+                          { value: "estimate", label: "Anggaran" },
+                        ]}
+                      />
+                    </div>
+                    <div className="space-y-1 text-xs font-medium text-slate-600 sm:col-span-3">
+                      <span>Susun</span>
+                      <ModernSelect
+                        name="sort"
+                        ariaLabel="Susun senarai bil"
+                        defaultValue={q.sort}
+                        options={[
+                          { value: "due", label: "Due Date terdekat" },
+                          { value: "latest", label: "Due Date terbaru" },
+                          { value: "outstanding", label: "Baki tertinggi" },
+                        ]}
+                      />
+                    </div>
+                    <div className="sm:col-span-1">
+                      <button
+                        type="submit"
+                        className="w-full rounded-xl bg-[#1e3a5f] px-3 py-2 text-xs font-semibold text-white transition hover:bg-blue-700"
+                      >
+                        Tapis
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              )}
 
               {pageData.rows.length === 0 ? (
                 <div className="zaimu-empty">
@@ -660,39 +662,45 @@ export default async function UatPage({
                 />
               )}
 
-              {(pageData.matched_count > 0 || hasPrev) && (
+              {(hasPrev || hasNext) && (
                 <nav
                   aria-label="Bills pagination"
-                  className="zaimu-card zaimu-row items-center p-3.5 text-xs"
+                  className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200/80 bg-white px-3 py-2 text-xs shadow-xs"
                 >
                   {hasPrev ? (
                     <Link
                       href={billsHref({ offset: prevOffset })}
                       prefetch={false}
                       rel="prev"
-                      className="zaimu-secondary"
+                      className="inline-flex items-center rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-semibold text-slate-700 hover:border-blue-300 hover:text-blue-700"
                     >
-                      ‹ Sebelumnya
+                      ‹ Sebelum
                     </Link>
                   ) : (
-                    <span className="zaimu-secondary opacity-50" aria-disabled="true">
-                      ‹ Sebelumnya
+                    <span
+                      className="inline-flex items-center rounded-lg border border-slate-100 bg-slate-50 px-2.5 py-1.5 font-semibold text-slate-300"
+                      aria-disabled="true"
+                    >
+                      ‹ Sebelum
                     </span>
                   )}
-                  <p className="text-xs font-medium text-slate-600">
-                    Halaman {currentPage} daripada {totalPages} · {pageData.matched_count} sepadan
+                  <p className="text-[11px] font-semibold text-slate-500">
+                    Hal. {currentPage} / {totalPages}
                   </p>
                   {hasNext ? (
                     <Link
                       href={billsHref({ offset: nextOffset })}
                       prefetch={false}
                       rel="next"
-                      className="zaimu-secondary"
+                      className="inline-flex items-center rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-semibold text-slate-700 hover:border-blue-300 hover:text-blue-700"
                     >
                       Seterusnya ›
                     </Link>
                   ) : (
-                    <span className="zaimu-secondary opacity-50" aria-disabled="true">
+                    <span
+                      className="inline-flex items-center rounded-lg border border-slate-100 bg-slate-50 px-2.5 py-1.5 font-semibold text-slate-300"
+                      aria-disabled="true"
+                    >
                       Seterusnya ›
                     </span>
                   )}
@@ -707,39 +715,34 @@ export default async function UatPage({
               binCount={deletedPaymentsPage.total_count}
               auditCount={audit?.count ?? null}
               historySlot={
-                <div id="payment-history" className="space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-                    <p>
-                      {activePaymentsPage.rows.length > 0
-                        ? `Memaparkan ${payRangeStart}–${payRangeEnd} daripada ${activePaymentsPage.total_count} pembayaran aktif.`
-                        : "Rekod pembayaran bil keluarga."}
-                    </p>
-                  </div>
-
+                <div id="payment-history" className="space-y-2.5">
                   {activePaymentsPage.rows.length ? (
-                    <div className="divide-y divide-slate-100">
+                    <div className="space-y-2">
                       {activePaymentsPage.rows.map((t) => (
-                        <div key={t.id} className="py-3 text-sm first:pt-1 last:pb-1">
+                        <div
+                          key={t.id}
+                          className="rounded-xl border border-slate-100 bg-slate-50/60 px-3.5 py-3 text-sm"
+                        >
                           <div className="flex items-start justify-between gap-3">
                             <div className="min-w-0">
                               <p className="truncate font-semibold text-slate-900">
                                 {t.description}
                               </p>
-                              <p className="mt-0.5 text-xs text-slate-500">
+                              <p className="mt-0.5 text-[11px] font-medium text-slate-500">
                                 {t.occurred_on} · {actorLabel(t.paid_by)}
                               </p>
                             </div>
-                            <b className="zaimu-money shrink-0 text-slate-900">
+                            <b className="zaimu-money shrink-0 text-sm font-bold text-slate-900">
                               {money(t.amount)}
                             </b>
                           </div>
-                          <details className="mt-1.5">
-                            <summary className="cursor-pointer text-xs font-semibold text-rose-700 hover:underline">
+                          <details className="mt-2 border-t border-slate-200/60 pt-1.5">
+                            <summary className="cursor-pointer text-[11px] font-semibold text-rose-600 hover:text-rose-700">
                               Padam bayaran
                             </summary>
                             <form
                               action={managePayment}
-                              className="mt-2 rounded-xl border border-rose-100 bg-rose-50/60 p-3"
+                              className="mt-2 rounded-xl border border-rose-100 bg-rose-50/70 p-3"
                             >
                               <input type="hidden" name="transaction" value={t.id} />
                               <input type="hidden" name="operation" value="soft_delete" />
@@ -772,39 +775,45 @@ export default async function UatPage({
                     <p className="py-3 text-xs text-slate-500">Belum ada rekod pembayaran bil.</p>
                   )}
 
-                  {(activePaymentsPage.total_count > 0 || payHasPrev) && (
+                  {(payHasPrev || payHasNext) && (
                     <nav
                       aria-label="Payment history pagination"
-                      className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-xs"
+                      className="flex items-center justify-between gap-2 border-t border-slate-100 pt-3 text-xs"
                     >
                       {payHasPrev ? (
                         <Link
                           href={billsHref({ payOffset: payPrevOffset })}
                           prefetch={false}
                           rel="prev"
-                          className="zaimu-secondary"
+                          className="inline-flex items-center rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-semibold text-slate-700 hover:border-blue-300 hover:text-blue-700"
                         >
-                          ‹ Sebelumnya
+                          ‹ Sebelum
                         </Link>
                       ) : (
-                        <span className="zaimu-secondary opacity-50" aria-disabled="true">
-                          ‹ Sebelumnya
+                        <span
+                          className="inline-flex items-center rounded-lg border border-slate-100 bg-slate-50 px-2.5 py-1.5 font-semibold text-slate-300"
+                          aria-disabled="true"
+                        >
+                          ‹ Sebelum
                         </span>
                       )}
-                      <p className="text-slate-600">
-                        Halaman {payCurrentPage} daripada {payTotalPages} · {activePaymentsPage.total_count} rekod
+                      <p className="text-[11px] font-semibold text-slate-500">
+                        Hal. {payCurrentPage} / {payTotalPages}
                       </p>
                       {payHasNext ? (
                         <Link
                           href={billsHref({ payOffset: payNextOffset })}
                           prefetch={false}
                           rel="next"
-                          className="zaimu-secondary"
+                          className="inline-flex items-center rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-semibold text-slate-700 hover:border-blue-300 hover:text-blue-700"
                         >
                           Seterusnya ›
                         </Link>
                       ) : (
-                        <span className="zaimu-secondary opacity-50" aria-disabled="true">
+                        <span
+                          className="inline-flex items-center rounded-lg border border-slate-100 bg-slate-50 px-2.5 py-1.5 font-semibold text-slate-300"
+                          aria-disabled="true"
+                        >
                           Seterusnya ›
                         </span>
                       )}
@@ -813,27 +822,28 @@ export default async function UatPage({
                 </div>
               }
               binSlot={
-                <div id="recycle-bin" className="space-y-3">
-                  <p className="text-xs text-slate-500">
-                    Rekod dipadam boleh dipulihkan oleh Admin dalam tempoh 14 hari (selagi tidak menyebabkan terlebih bayar).
-                    {deletedPaymentsPage.rows.length > 0 &&
-                      ` Memaparkan ${binRangeStart}–${binRangeEnd} daripada ${deletedPaymentsPage.total_count} rekod.`}
+                <div id="recycle-bin" className="space-y-2.5">
+                  <p className="text-[11px] text-slate-500">
+                    Rekod dipadam boleh dipulihkan oleh Admin dalam tempoh 14 hari.
                   </p>
 
                   {deletedPaymentsPage.rows.length ? (
-                    <div className="divide-y divide-slate-100">
+                    <div className="space-y-2">
                       {deletedPaymentsPage.rows.map((t) => {
                         const deadline = t.restore_expires_at ? Date.parse(t.restore_expires_at) : 0;
                         const expired = !Number.isFinite(deadline) || deadline <= Date.now();
                         return (
-                          <div key={t.id} className="py-3 text-sm first:pt-1 last:pb-1">
+                          <div
+                            key={t.id}
+                            className="rounded-xl border border-slate-100 bg-slate-50/60 px-3.5 py-3 text-sm"
+                          >
                             <div className="flex items-start justify-between gap-3">
                               <span className="font-semibold text-slate-800">{t.description}</span>
-                              <b className="zaimu-money shrink-0 text-slate-900">
+                              <b className="zaimu-money shrink-0 text-sm font-bold text-slate-900">
                                 {money(t.amount)}
                               </b>
                             </div>
-                            <p className="mt-1 text-xs text-slate-500">
+                            <p className="mt-1 text-[11px] text-slate-500">
                               {expired
                                 ? "Tempoh pemulihan tamat"
                                 : "Pulihkan sebelum " +
@@ -872,39 +882,45 @@ export default async function UatPage({
                     <p className="py-3 text-xs text-slate-500">Tong kitar semula kosong.</p>
                   )}
 
-                  {(deletedPaymentsPage.total_count > 0 || binHasPrev) && (
+                  {(binHasPrev || binHasNext) && (
                     <nav
                       aria-label="Recycle bin pagination"
-                      className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-xs"
+                      className="flex items-center justify-between gap-2 border-t border-slate-100 pt-3 text-xs"
                     >
                       {binHasPrev ? (
                         <Link
                           href={billsHref({ binOffset: binPrevOffset })}
                           prefetch={false}
                           rel="prev"
-                          className="zaimu-secondary"
+                          className="inline-flex items-center rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-semibold text-slate-700 hover:border-blue-300 hover:text-blue-700"
                         >
-                          ‹ Sebelumnya
+                          ‹ Sebelum
                         </Link>
                       ) : (
-                        <span className="zaimu-secondary opacity-50" aria-disabled="true">
-                          ‹ Sebelumnya
+                        <span
+                          className="inline-flex items-center rounded-lg border border-slate-100 bg-slate-50 px-2.5 py-1.5 font-semibold text-slate-300"
+                          aria-disabled="true"
+                        >
+                          ‹ Sebelum
                         </span>
                       )}
-                      <p className="text-slate-600">
-                        Halaman {binCurrentPage} daripada {binTotalPages} · {deletedPaymentsPage.total_count} rekod
+                      <p className="text-[11px] font-semibold text-slate-500">
+                        Hal. {binCurrentPage} / {binTotalPages}
                       </p>
                       {binHasNext ? (
                         <Link
                           href={billsHref({ binOffset: binNextOffset })}
                           prefetch={false}
                           rel="next"
-                          className="zaimu-secondary"
+                          className="inline-flex items-center rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-semibold text-slate-700 hover:border-blue-300 hover:text-blue-700"
                         >
                           Seterusnya ›
                         </Link>
                       ) : (
-                        <span className="zaimu-secondary opacity-50" aria-disabled="true">
+                        <span
+                          className="inline-flex items-center rounded-lg border border-slate-100 bg-slate-50 px-2.5 py-1.5 font-semibold text-slate-300"
+                          aria-disabled="true"
+                        >
                           Seterusnya ›
                         </span>
                       )}

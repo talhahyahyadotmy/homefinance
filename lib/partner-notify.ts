@@ -9,18 +9,17 @@ function formatMyr(amountSen: number): string {
 }
 
 /**
- * Non-blocking Web Push dispatcher for Partner B right after Partner A records an outflow.
- * Payment & In-App Notification Inbox are already committed in PostgreSQL before this runs.
+ * Generic non-blocking Web Push dispatcher for Partner B right after Partner A performs
+ * a household activity (e.g., creating a new shopping list or recording a payment).
  */
-export async function notifyPartnerPaymentPush(
+export async function notifyPartnerActivityPush(
   db: SupabaseClient,
   householdId: string,
   opts: {
-    actorName?: string | null;
-    description: string;
-    amountSen: number;
-    categoryLabel: string;
+    title: string;
+    body: string;
     url?: string;
+    tagPrefix?: string;
   },
 ): Promise<void> {
   try {
@@ -45,12 +44,12 @@ export async function notifyPartnerPaymentPush(
 
     if (!subs.length) return;
 
-    const actor = opts.actorName?.trim() || "Pasangan anda";
+    const prefix = opts.tagPrefix?.trim() || "zaimu-activity";
     const result = await sendWebPushToSubscriptions(subs, {
-      title: `Zaimu · ${opts.categoryLabel}`,
-      body: `${actor} merekodkan ${opts.description} (${formatMyr(opts.amountSen)})`,
+      title: opts.title,
+      body: opts.body,
       url: opts.url ?? "/dashboard/notifications",
-      tag: `zaimu-outflow-${householdId.slice(0, 8)}-${Date.now()}`,
+      tag: `${prefix}-${householdId.slice(0, 8)}-${Date.now()}`,
     });
 
     if (result.prunedEndpoints.length > 0) {
@@ -64,6 +63,30 @@ export async function notifyPartnerPaymentPush(
       );
     }
   } catch {
-    // Fail-safe: never block or fail a confirmed financial transaction if push delivery fails.
+    // Fail-safe: never block or fail a confirmed action if push delivery fails.
   }
+}
+
+/**
+ * Non-blocking Web Push dispatcher for Partner B right after Partner A records an outflow.
+ * Payment & In-App Notification Inbox are already committed in PostgreSQL before this runs.
+ */
+export async function notifyPartnerPaymentPush(
+  db: SupabaseClient,
+  householdId: string,
+  opts: {
+    actorName?: string | null;
+    description: string;
+    amountSen: number;
+    categoryLabel: string;
+    url?: string;
+  },
+): Promise<void> {
+  const actor = opts.actorName?.trim() || "Pasangan anda";
+  await notifyPartnerActivityPush(db, householdId, {
+    title: `Zaimu · ${opts.categoryLabel}`,
+    body: `${actor} merekodkan ${opts.description} (${formatMyr(opts.amountSen)})`,
+    url: opts.url ?? "/dashboard/notifications",
+    tagPrefix: "zaimu-outflow",
+  });
 }

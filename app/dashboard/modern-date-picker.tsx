@@ -63,6 +63,7 @@ export function ModernDatePicker({
   const today = useMemo(() => todayMytIso(), []);
   const [value, setValue] = useState(defaultValue);
   const [open, setOpen] = useState(false);
+  const [alignRight, setAlignRight] = useState(false);
 
   const initialRef = defaultValue || today;
   const [initY, initM] = initialRef.split("-").map(Number);
@@ -71,6 +72,23 @@ export function ModernDatePicker({
 
   const rootRef = useRef<HTMLDivElement>(null);
   const hiddenRef = useRef<HTMLInputElement>(null);
+
+  function computeAlignRight(): boolean {
+    const el = rootRef.current;
+    if (!el || typeof window === "undefined") return false;
+    const rect = el.getBoundingClientRect();
+    const popoverWidth = 296;
+    let rightBound = window.innerWidth - 12;
+    let parent: HTMLElement | null = el.parentElement;
+    while (parent && parent !== document.body) {
+      const style = window.getComputedStyle(parent);
+      if (/(auto|scroll|hidden|clip)/.test(`${style.overflowX} ${style.overflowY}`)) {
+        rightBound = Math.min(rightBound, parent.getBoundingClientRect().right - 8);
+      }
+      parent = parent.parentElement;
+    }
+    return rect.left + popoverWidth > rightBound && rect.right - popoverWidth >= 8;
+  }
 
   useEffect(() => {
     setValue(defaultValue);
@@ -143,7 +161,13 @@ export function ModernDatePicker({
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label={ariaLabel ?? placeholder}
-        onClick={() => setOpen((prev) => !prev)}
+        onClick={() => {
+          setOpen((prev) => {
+            const next = !prev;
+            if (next) setAlignRight(computeAlignRight());
+            return next;
+          });
+        }}
         className="zaimu-select-trigger"
       >
         <span className={`truncate text-left ${value ? "font-medium text-slate-900" : "text-slate-400"}`}>
@@ -167,7 +191,12 @@ export function ModernDatePicker({
       </button>
 
       {open && (
-        <div role="dialog" aria-label="Pilih tarikh" className="zaimu-date-popover">
+        <div
+          role="dialog"
+          aria-label="Pilih tarikh"
+          style={alignRight ? { right: 0, left: "auto" } : undefined}
+          className="zaimu-date-popover"
+        >
           {/* Header: Month + Year quick controls */}
           <div className="flex items-center justify-between gap-1.5 pb-2.5 border-b border-slate-100">
             <button

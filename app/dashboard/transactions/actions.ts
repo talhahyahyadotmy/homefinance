@@ -310,3 +310,113 @@ export async function recordTransferState(
     return fail("unknown", "Gagal merekodkan pindahan. Cuba semula.");
   }
 }
+
+function cleanMyrDraft(v: FormDataEntryValue | null): FormDataEntryValue | null {
+  return typeof v === "string" ? v.replace(/,/g, "").trim() : v;
+}
+
+export async function confirmExpenseDraftState(
+  _prev: ActionState | null,
+  form: FormData,
+): Promise<ActionState> {
+  try {
+    const { db, user, sandbox } = await uatContext();
+    const draftId = form.get("draft_id");
+    const description = validateTextLength(form.get("description"), 1, 240);
+    const date = form.get("date");
+    const amount = parseMyrToSen(cleanMyrDraft(form.get("amount")), 7);
+    const personal = optionalSen(cleanMyrDraft(form.get("personal")));
+    const rawCategory = form.get("category_id");
+
+    if (
+      !sandbox ||
+      !isUuid(draftId) ||
+      description === null ||
+      !isIsoDate(date) ||
+      amount === null ||
+      amount <= 0 ||
+      personal === null ||
+      personal > amount
+    ) {
+      return fail("invalid", "Semak butiran, amaun dan tarikh draf perbelanjaan.");
+    }
+
+    const txId = crypto.randomUUID();
+    const { data: savedTxId, error: txErr } = await db.rpc("manual_uat_transaction", {
+      p_household: sandbox.id,
+      p_id: txId,
+      p_action: "create",
+      p_payload: {
+        description,
+        kind: "expense",
+        date,
+        amount_sen: amount,
+        personal_sen: personal,
+        external_sen: 0,
+      },
+    });
+    if (txErr) return mapRpcError(txErr);
+
+    const targetTxId = typeof savedTxId === "string" && isUuid(savedTxId) ? savedTxId : txId;
+
+    if (isUuid(rawCategory)) {
+      await db.rpc("uat_set_transaction_category", {
+        p_household: sandbox.id,
+        p_transaction: targetTxId,
+        p_category: rawCategory,
+      });
+    }
+
+    const { error: resErr } = await db.rpc("uat_resolve_expense_draft", {
+      p_household: sandbox.id,
+      p_draft_id: draftId,
+      p_status: "confirmed",
+      p_transaction_id: targetTxId,
+    });
+    if (resErr) return mapRpcError(resErr);
+
+    const { data: prof } = await db
+      .from("profiles")
+      .select("display_name")
+      .eq("user_id", user.id)
+      .maybeSingle();
+    await notifyPartnerPaymentPush(db, sandbox.id, {
+      actorName: prof?.display_name,
+      description,
+      amountSen: amount,
+      categoryLabel: "Perbelanjaan Disahkan",
+    });
+
+    revalidateTxAll();
+    return okSaved("Draf disahkan & direkodkan ke dalam Perbelanjaan.");
+  } catch (err) {
+    unstable_rethrow(err);
+    return fail("unknown", "Gagal mengesahkan draf perbelanjaan. Cuba semula.");
+  }
+}
+
+export async function dismissExpenseDraftState(
+  _prev: ActionState | null,
+  form: FormData,
+): Promise<ActionState> {
+  try {
+    const { db, sandbox } = await uatContext();
+    const draftId = form.get("draft_id");
+    if (!sandbox || !isUuid(draftId)) {
+      return fail("invalid", "Draf perbelanjaan tidak sah.");
+    }
+    const { error } = await db.rpc("uat_resolve_expense_draft", {
+      p_household: sandbox.id,
+      p_draft_id: draftId,
+      p_status: "dismissed",
+      p_transaction_id: null,
+    });
+    if (error) return mapRpcError(error);
+    revalidateTxAll();
+    return okSaved("Draf dibuang daripada peti masuk.");
+  } catch (err) {
+    unstable_rethrow(err);
+    return fail("unknown", "Gagal membuang draf. Cuba semula.");
+  }
+}
+

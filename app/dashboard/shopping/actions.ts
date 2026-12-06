@@ -4,7 +4,7 @@ import { redirect, unstable_rethrow } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { mapRpcError, type ActionErrorCode, type ActionState } from "../../../lib/action-state";
 import { uatContext } from "../../../lib/uat-context";
-import { notifyPartnerPaymentPush } from "../../../lib/partner-notify";
+import { notifyPartnerActivityPush, notifyPartnerPaymentPush } from "../../../lib/partner-notify";
 
 const fail = (code: ActionErrorCode, message: string): ActionState => ({
   ok: false,
@@ -139,7 +139,24 @@ async function runShoppingCore(form: FormData): Promise<ActionState> {
     return mapRpcError(error);
   }
 
-  if (action === "checkout" && txId) {
+  if (action === "create_list") {
+    const { data: prof } = await db
+      .from("profiles")
+      .select("display_name")
+      .eq("user_id", user.id)
+      .maybeSingle();
+    const actor = prof?.display_name?.trim() || "Pasangan anda";
+    const listName = String(payload.name ?? "Senarai baharu").trim();
+    const plannedDate = String(payload.date ?? "").trim();
+    await notifyPartnerActivityPush(db, sandbox.id, {
+      title: "Zaimu · Senarai Pembelian Baharu",
+      body: plannedDate
+        ? `${actor} cipta senarai pembelian "${listName}" (${plannedDate}).`
+        : `${actor} cipta senarai pembelian "${listName}".`,
+      url: "/dashboard/shopping",
+      tagPrefix: "zaimu-shopping-list",
+    });
+  } else if (action === "checkout" && txId) {
     const [{ data: prof }, { data: tx }] = await Promise.all([
       db.from("profiles").select("display_name").eq("user_id", user.id).maybeSingle(),
       db.from("transactions").select("description,amount_sen").eq("id", txId).maybeSingle(),
@@ -156,7 +173,7 @@ async function runShoppingCore(form: FormData): Promise<ActionState> {
 
   revalidateShopping();
 
-  if (action === "create_list") return okSaved("Senarai belian baharu dicipta.");
+  if (action === "create_list") return okSaved("Senarai belian baharu dicipta & pasangan dimaklumkan.");
   if (action === "add_item") return okSaved("Barang ditambah ke senarai.");
   if (action === "check_item") return okSaved("Item dikemas kini.");
   return okSaved("Checkout berjaya disimpan & pasangan dimaklumkan.");

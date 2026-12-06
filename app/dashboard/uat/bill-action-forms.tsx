@@ -69,7 +69,7 @@ export function ConfirmBillInlineForm({
             required
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
-            className="zaimu-money w-full border-0 bg-transparent p-0 text-base font-bold text-slate-900 outline-none focus:ring-0"
+            className="zaimu-money zaimu-bare-input w-full border-0 bg-transparent p-0 text-base font-bold text-slate-900 outline-none focus:ring-0"
           />
         </div>
       </div>
@@ -191,7 +191,7 @@ export function PayBillInlineForm({
             placeholder={outstandingLabel}
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
-            className="zaimu-money w-full border-0 bg-transparent p-0 text-base font-extrabold text-slate-900 placeholder:text-slate-300 outline-none focus:ring-0"
+            className="zaimu-money zaimu-bare-input w-full border-0 bg-transparent p-0 text-base font-extrabold text-slate-900 placeholder:text-slate-300 outline-none focus:ring-0"
           />
         </div>
         {exceedsBalance && (
@@ -249,7 +249,7 @@ export function PayBillInlineForm({
                 required
                 value={personal}
                 onChange={(e) => setPersonal(e.target.value)}
-                className="zaimu-money w-full border-0 bg-transparent p-0 text-sm font-bold text-slate-900 outline-none focus:ring-0"
+                className="zaimu-money zaimu-bare-input w-full border-0 bg-transparent p-0 text-sm font-bold text-slate-900 outline-none focus:ring-0"
               />
             </div>
           </div>
@@ -490,7 +490,7 @@ export function CreateCommitmentInlineForm({
               onChange={(e) => setAmount(e.target.value)}
               required
               placeholder="0.00"
-              className="zaimu-money w-full border-0 bg-transparent p-0 text-sm font-bold text-slate-900 outline-none focus:ring-0"
+              className="zaimu-money zaimu-bare-input w-full border-0 bg-transparent p-0 text-sm font-bold text-slate-900 outline-none focus:ring-0"
             />
           </div>
         </label>
