@@ -181,90 +181,116 @@ export default async function Calendar({
         </p>
       ) : (
         <>
-          {/* Mobile Deep-Navy Forecast Hero */}
-          <section
-            aria-label="Ringkasan unjuran mudah alih"
-            className="sm:hidden rounded-2xl border border-blue-200/70 bg-gradient-to-br from-[#1e3a5f] via-[#204473] to-[#1d4ed8] p-3.5 text-white shadow-sm"
-          >
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-blue-200">
-                  Perlu Bayar ({pageData.days} Hari)
-                </p>
-                <p className="zaimu-money mt-0.5 text-2xl font-extrabold tracking-tight">
-                  {money(pageData.summary.known)}
-                </p>
-              </div>
-              {pageData.summary.priorDateKnown > 0 ? (
-                <Link
-                  href="/dashboard/bills?tab=overdue"
-                  prefetch={false}
-                  className="inline-flex items-center gap-1 rounded-full bg-rose-500/90 px-2.5 py-0.5 text-[10px] font-bold text-white"
-                >
-                  <svg viewBox="0 0 16 16" width={11} height={11} fill="none" stroke="currentColor" strokeWidth={2.2} aria-hidden="true">
-                    <circle cx="8" cy="8" r="6" />
-                    <path d="M8 5v3.5M8 11h.01" />
-                  </svg>
-                  {money(pageData.summary.priorDateKnown)} lewat
-                </Link>
-              ) : (
-                <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-semibold text-blue-100">
-                  {pageData.matchedCount} acara
-                </span>
-              )}
-            </div>
-            <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-white/15 pt-2 text-[11px] text-blue-100">
-              <span>Disahkan <strong className="zaimu-money text-white">{money(pageData.summary.confirmed)}</strong></span>
-              <span aria-hidden="true">·</span>
-              <span>Angg. <strong className="zaimu-money text-white">{money(pageData.summary.estimated)}</strong></span>
-            </div>
-          </section>
+          {(() => {
+            let debtConfirmedSen = 0;
+            let debtOverdueSen = 0;
+            let debtUnknownCount = 0;
+            for (const row of debtCalendarRows) {
+              if (row.amount === null) {
+                debtUnknownCount += 1;
+              } else if (row.date_status === "past_date") {
+                debtOverdueSen += row.amount;
+              } else {
+                debtConfirmedSen += row.amount;
+              }
+            }
+            const totalKnown = pageData.summary.known + debtConfirmedSen + debtOverdueSen;
+            const totalConfirmed = pageData.summary.confirmed + debtConfirmedSen;
+            const totalOverdue = pageData.summary.priorDateKnown + debtOverdueSen;
+            const totalUnknown = pageData.summary.unknownCount + debtUnknownCount;
+            const totalEvents = pageData.matchedCount + debtCalendarRows.length;
 
-          {/* Desktop 4-KPI Forecast Strip */}
-          <section className="hidden sm:grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <div className="zaimu-card min-w-0 p-4">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                Keperluan tunai ({pageData.days} hari)
-              </p>
-              <p className="zaimu-money mt-1 whitespace-nowrap text-xl font-bold text-slate-900 xl:text-2xl">
-                {money(pageData.summary.known)}
-              </p>
-              <p className="mt-1 text-[11px] text-slate-500">Hingga {pageData.until}</p>
-            </div>
-            <div className="zaimu-card min-w-0 p-4">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                Amaun disahkan
-              </p>
-              <p className="zaimu-money mt-1 whitespace-nowrap text-xl font-bold text-slate-900 xl:text-2xl">
-                {money(pageData.summary.confirmed)}
-              </p>
-              <p className="mt-1 text-[11px] text-slate-500">Bil &amp; komitmen muktamad</p>
-            </div>
-            <div className="zaimu-card min-w-0 p-4">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                Bil anggaran &amp; rancangan
-              </p>
-              <p className="zaimu-money mt-1 whitespace-nowrap text-xl font-bold text-slate-900 xl:text-2xl">
-                {money(pageData.summary.estimated)}
-              </p>
-              <p className="mt-1 text-[11px] text-slate-500">
-                {pageData.summary.unknownCount > 0
-                  ? `Anggaran awal · +${pageData.summary.unknownCount} belum ada harga`
-                  : "Bil belum muktamad & senarai belian"}
-              </p>
-            </div>
-            <div className="zaimu-card min-w-0 p-4">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                Lewat tarikh
-              </p>
-              <p className="zaimu-money mt-1 whitespace-nowrap text-xl font-bold text-rose-700 xl:text-2xl">
-                {money(pageData.summary.priorDateKnown)}
-              </p>
-              <p className="mt-1 text-[11px] text-slate-500">
-                {pageData.matchedCount + debtCalendarRows.length} jumlah acara · {pageData.summary.noncashReminderCount} peringatan
-              </p>
-            </div>
-          </section>
+            return (
+              <>
+                {/* Mobile Deep-Navy Forecast Hero */}
+                <section
+                  aria-label="Ringkasan unjuran mudah alih"
+                  className="sm:hidden rounded-2xl border border-blue-200/70 bg-gradient-to-br from-[#1e3a5f] via-[#204473] to-[#1d4ed8] p-3.5 text-white shadow-sm"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="text-[10px] font-semibold uppercase tracking-wider text-blue-200">
+                        Perlu Bayar ({pageData.days} Hari)
+                      </p>
+                      <p className="zaimu-money mt-0.5 text-2xl font-extrabold tracking-tight">
+                        {money(totalKnown)}
+                      </p>
+                    </div>
+                    {totalOverdue > 0 ? (
+                      <Link
+                        href="/dashboard/bills?tab=overdue"
+                        prefetch={false}
+                        className="inline-flex items-center gap-1 rounded-full bg-rose-500/90 px-2.5 py-0.5 text-[10px] font-bold text-white"
+                      >
+                        <svg viewBox="0 0 16 16" width={11} height={11} fill="none" stroke="currentColor" strokeWidth={2.2} aria-hidden="true">
+                          <circle cx="8" cy="8" r="6" />
+                          <path d="M8 5v3.5M8 11h.01" />
+                        </svg>
+                        {money(totalOverdue)} lewat
+                      </Link>
+                    ) : (
+                      <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-semibold text-blue-100">
+                        {totalEvents} acara
+                      </span>
+                    )}
+                  </div>
+                  <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-white/15 pt-2 text-[11px] text-blue-100">
+                    <span>Disahkan <strong className="zaimu-money text-white">{money(totalConfirmed)}</strong></span>
+                    <span aria-hidden="true">·</span>
+                    <span>Angg. <strong className="zaimu-money text-white">{money(pageData.summary.estimated)}</strong></span>
+                  </div>
+                </section>
+
+                {/* Desktop 4-KPI Forecast Strip */}
+                <section className="hidden sm:grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                  <div className="zaimu-card min-w-0 p-4">
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                      Keperluan tunai ({pageData.days} hari)
+                    </p>
+                    <p className="zaimu-money mt-1 whitespace-nowrap text-xl font-bold text-slate-900 xl:text-2xl">
+                      {money(totalKnown)}
+                    </p>
+                    <p className="mt-1 text-[11px] text-slate-500">
+                      Hingga {pageData.until}{debtConfirmedSen + debtOverdueSen > 0 ? " · termasuk hutang/BNPL" : ""}
+                    </p>
+                  </div>
+                  <div className="zaimu-card min-w-0 p-4">
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                      Amaun disahkan
+                    </p>
+                    <p className="zaimu-money mt-1 whitespace-nowrap text-xl font-bold text-slate-900 xl:text-2xl">
+                      {money(totalConfirmed)}
+                    </p>
+                    <p className="mt-1 text-[11px] text-slate-500">Bil, komitmen &amp; ansuran hutang</p>
+                  </div>
+                  <div className="zaimu-card min-w-0 p-4">
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                      Bil anggaran &amp; rancangan
+                    </p>
+                    <p className="zaimu-money mt-1 whitespace-nowrap text-xl font-bold text-slate-900 xl:text-2xl">
+                      {money(pageData.summary.estimated)}
+                    </p>
+                    <p className="mt-1 text-[11px] text-slate-500">
+                      {totalUnknown > 0
+                        ? `Anggaran awal · +${totalUnknown} belum ada harga`
+                        : "Bil belum muktamad & senarai belian"}
+                    </p>
+                  </div>
+                  <div className="zaimu-card min-w-0 p-4">
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                      Lewat tarikh
+                    </p>
+                    <p className="zaimu-money mt-1 whitespace-nowrap text-xl font-bold text-rose-700 xl:text-2xl">
+                      {money(totalOverdue)}
+                    </p>
+                    <p className="mt-1 text-[11px] text-slate-500">
+                      {totalEvents} jumlah acara · {pageData.summary.noncashReminderCount} peringatan
+                    </p>
+                  </div>
+                </section>
+              </>
+            );
+          })()}
 
           {/* Interactive Modern Monthly Calendar Grid + Actionable Agenda */}
           <CalendarBoard asOf={pageData.asOf} rows={mergedRows} />

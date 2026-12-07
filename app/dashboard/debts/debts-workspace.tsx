@@ -286,12 +286,21 @@ export function DebtsWorkspace({
                   <div className="flex items-center justify-between gap-2 text-xs">
                     <span className="text-slate-500">
                       {d.monthlyInstallmentSen && d.monthlyInstallmentSen > 0 ? (
-                        <>
-                          Ansuran:{" "}
-                          <strong className="zaimu-money text-slate-800">
-                            {money(d.monthlyInstallmentSen)}/bln
-                          </strong>
-                        </>
+                        d.debtCategory === "paylater" || d.debtCategory === "credit_card" ? (
+                          <>
+                            Bil bulan ini:{" "}
+                            <strong className="zaimu-money text-slate-800">
+                              {money(d.monthlyInstallmentSen)}
+                            </strong>
+                          </>
+                        ) : (
+                          <>
+                            Ansuran:{" "}
+                            <strong className="zaimu-money text-slate-800">
+                              {money(d.monthlyInstallmentSen)}/bln
+                            </strong>
+                          </>
+                        )
                       ) : (
                         <>
                           Selesai:{" "}

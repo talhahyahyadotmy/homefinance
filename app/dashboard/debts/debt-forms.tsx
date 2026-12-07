@@ -190,7 +190,11 @@ export function CreateDebtForm({
         </label>
 
         <label className="block space-y-1 font-medium text-slate-700">
-          <span>Ansuran Bulanan (RM)</span>
+          <span>
+            {category === "paylater" || category === "credit_card"
+              ? "Bil Bulan Ini / Anggaran (RM)"
+              : "Ansuran Bulanan (RM)"}
+          </span>
           <input
             name="monthly"
             inputMode="decimal"
@@ -199,7 +203,7 @@ export function CreateDebtForm({
               setMonthly(e.target.value);
               onUserEdit(["monthly"]);
             }}
-            placeholder="580.00"
+            placeholder={category === "paylater" || category === "credit_card" ? "cth: 218.50 (pilihan)" : "580.00"}
             aria-invalid={Boolean(fieldErrors.monthly)}
             aria-describedby={fieldErrors.monthly ? monthlyErrId : undefined}
             className={`${compactInput} zaimu-money`}
@@ -613,13 +617,17 @@ export function EditDebtMetaForm({
         </label>
 
         <label className="block space-y-1 font-medium text-slate-700">
-          <span>Ansuran Bulanan (RM)</span>
+          <span>
+            {category === "paylater" || category === "credit_card"
+              ? "Bil Bulan Ini / Anggaran (RM)"
+              : "Ansuran Bulanan (RM)"}
+          </span>
           <input
             name="monthly"
             inputMode="decimal"
             value={monthly}
             onChange={(e) => setMonthly(e.target.value)}
-            placeholder="580.00"
+            placeholder={category === "paylater" || category === "credit_card" ? "cth: 218.50" : "580.00"}
             className={`${compactInput} zaimu-money`}
           />
         </label>

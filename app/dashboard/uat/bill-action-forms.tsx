@@ -101,6 +101,7 @@ export function PayBillInlineForm({
 }) {
   const [requestId, setRequestId] = useState(() => newUuid());
   const [amount, setAmount] = useState("");
+  const [advanceMonths, setAdvanceMonths] = useState<number>(1);
   const [fundingMode, setFundingMode] = useState<"joint" | "personal" | "split">("joint");
   const [personal, setPersonal] = useState("0");
   const [state, formAction, isPending] = useActionState<ActionState | null, FormData>(
@@ -119,6 +120,7 @@ export function PayBillInlineForm({
     );
     if (state.ok) {
       setAmount("");
+      setAdvanceMonths(1);
       setPersonal("0");
       setFundingMode("joint");
       setRequestId(newUuid());
@@ -132,7 +134,15 @@ export function PayBillInlineForm({
       : Math.round((Number.parseFloat(outstandingLabel) || 0) * 100);
   const halfLabel = baseSen > 0 ? (Math.round(baseSen / 2) / 100).toFixed(2) : "";
   const draftSen = Math.round((Number.parseFloat(amount) || 0) * 100);
-  const exceedsBalance = !isEstimate && baseSen > 0 && draftSen > baseSen;
+  const maxAllowedSen = advanceMonths > 1 ? baseSen * advanceMonths : baseSen;
+  const exceedsBalance = !isEstimate && baseSen > 0 && advanceMonths === 1 && draftSen > maxAllowedSen;
+
+  function selectMonths(months: number) {
+    setAdvanceMonths(months);
+    if (baseSen > 0) {
+      setAmount(((baseSen * months) / 100).toFixed(2));
+    }
+  }
 
   const submittedPersonal =
     fundingMode === "personal" ? amount.trim() || "0" : fundingMode === "joint" ? "0" : personal;
@@ -141,6 +151,7 @@ export function PayBillInlineForm({
     <form action={formAction} className="space-y-4 text-xs">
       <input type="hidden" name="instance" value={instanceId} />
       <input type="hidden" name="request" value={requestId} />
+      <input type="hidden" name="advance_months" value={String(advanceMonths)} />
 
       {isEstimate && (
         <p className="rounded-2xl border border-sky-200/80 bg-sky-50/75 px-3.5 py-2.5 leading-relaxed text-sky-950">
@@ -148,22 +159,65 @@ export function PayBillInlineForm({
         </p>
       )}
 
+      {/* Advance Prepayment (Bayaran Awal) Selector */}
+      {baseSen > 0 && (
+        <div className="space-y-1.5 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-semibold text-slate-700">Tempoh bayaran</span>
+            <span className="text-[10.5px] text-slate-400">
+              {advanceMonths === 1 ? "Bulan ini sahaja" : `Bayaran awal ${advanceMonths} bulan`}
+            </span>
+          </div>
+          <div className="grid grid-cols-4 gap-1.5">
+            {[1, 3, 6, 12].map((m) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => selectMonths(m)}
+                className={`rounded-xl border px-2 py-1.5 text-[11px] font-semibold transition ${
+                  advanceMonths === m
+                    ? m > 1
+                      ? "border-emerald-600 bg-emerald-600 text-white shadow-xs"
+                      : "border-[#1e3a5f] bg-[#1e3a5f] text-white shadow-xs"
+                    : "border-slate-200 bg-white text-slate-700 hover:border-blue-300 hover:bg-blue-50/50"
+                }`}
+              >
+                {m === 1 ? "1 bln" : `${m} bln`}
+              </button>
+            ))}
+          </div>
+          {advanceMonths > 1 && (
+            <p className="rounded-xl border border-emerald-200/80 bg-emerald-50/80 px-2.5 py-1.5 text-[11px] leading-snug text-emerald-900">
+              <strong>Bayaran Awal {advanceMonths} bulan:</strong> 1 transaksi tunai hari ini (RM{" "}
+              {((baseSen * advanceMonths) / 100).toFixed(2)}), dan {advanceMonths} bulan bil terus bertanda <strong>Selesai</strong> tanpa kiraan berganda.
+            </p>
+          )}
+        </div>
+      )}
+
       <div className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <label htmlFor={`pay-amt-${instanceId}`} className="font-semibold text-slate-700">
-            {isEstimate ? "Amaun bil sebenar & bayaran" : "Amaun bayaran"}
+            {advanceMonths > 1
+              ? `Jumlah bayaran awal (${advanceMonths} bulan)`
+              : isEstimate
+                ? "Amaun bil sebenar & bayaran"
+                : "Amaun bayaran"}
           </label>
           <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
-              onClick={() => setAmount(outstandingLabel)}
+              onClick={() => {
+                setAdvanceMonths(1);
+                setAmount(outstandingLabel);
+              }}
               className="rounded-full border border-blue-200 bg-blue-50/80 px-2.5 py-1 text-[11px] font-semibold text-blue-700 transition hover:bg-blue-100"
             >
               {isEstimate
                 ? `Ikut Anggaran (RM ${outstandingLabel})`
                 : `Bayar Penuh (RM ${outstandingLabel})`}
             </button>
-            {halfLabel && !isEstimate && (
+            {halfLabel && !isEstimate && advanceMonths === 1 && (
               <button
                 type="button"
                 onClick={() => setAmount(halfLabel)}

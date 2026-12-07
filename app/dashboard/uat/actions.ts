@@ -152,6 +152,11 @@ export async function recordPaymentState(
     const rawBillTotal = form.get("bill_total");
     const explicitBillTotal =
       typeof rawBillTotal === "string" && rawBillTotal.trim() ? sen(rawBillTotal) : null;
+    const rawAdvanceMonths = form.get("advance_months");
+    const advanceMonths =
+      typeof rawAdvanceMonths === "string" && /^\d{1,2}$/.test(rawAdvanceMonths.trim())
+        ? Number(rawAdvanceMonths.trim())
+        : 1;
 
     if (
       !sandbox ||
@@ -161,9 +166,11 @@ export async function recordPaymentState(
       amount <= 0 ||
       personal === null ||
       personal < 0 ||
-      personal > amount
+      personal > amount ||
+      advanceMonths < 1 ||
+      advanceMonths > 12
     ) {
-      return fail("invalid", "Semak amaun bayaran dan dana peribadi (tidak boleh melebihi bayaran).");
+      return fail("invalid", "Semak amaun bayaran, tempoh bulan dan dana peribadi (tidak boleh melebihi bayaran).");
     }
 
     const { data: bal } = await db
@@ -177,27 +184,6 @@ export async function recordPaymentState(
       return fail("invalid", "Rekod bil tidak ditemui.");
     }
 
-    // Fasa 2: 1-Step Confirm + Pay for Estimate bills (auto-confirms bill to actual amount before paying)
-    if (bal.is_estimate) {
-      const confirmedTotalSen =
-        explicitBillTotal !== null && explicitBillTotal >= amount ? explicitBillTotal : amount;
-      const { error: confirmErr } = await db.rpc("confirm_uat_bill", {
-        p_household: sandbox.id,
-        p_instance: id,
-        p_amount_sen: confirmedTotalSen,
-      });
-      if (confirmErr) return mapRpcError(confirmErr);
-    } else {
-      const outstanding = Number(bal.outstanding_sen);
-      if (Number.isFinite(outstanding) && amount > outstanding) {
-        const rmMax = new Intl.NumberFormat("ms-MY", {
-          style: "currency",
-          currency: "MYR",
-        }).format(outstanding / 100);
-        return fail("invalid", `Amaun bayaran tidak boleh melebihi baki bil semasa (${rmMax}).`);
-      }
-    }
-
     const { data: sources, error: sourceError } = await db
       .from("funding_sources")
       .select("id,owner_kind,owner_user_id")
@@ -207,19 +193,65 @@ export async function recordPaymentState(
     const own = sources.find((s) => s.owner_kind === "member" && s.owner_user_id === user.id);
     const joint = sources.find((s) => s.owner_kind === "joint");
     if (!own || !joint) return fail("unknown", "Sila tekan Segerak data dahulu untuk menyediakan sumber dana.");
-    const funding: Record<string, number> = {};
-    if (personal > 0) funding[own.id] = personal;
-    if (amount - personal > 0) funding[joint.id] = amount - personal;
-    const { error } = await db.rpc("record_payment", {
-      p_household_id: sandbox.id,
-      p_instance_id: id,
-      p_request_id: request,
-      p_amount_sen: amount,
-      p_occurred_on: todayKL(),
-      p_paid_by: user.id,
-      p_funding: funding,
-    });
-    if (error) return mapRpcError(error);
+
+    if (advanceMonths >= 2) {
+      const perMonthSen = Math.round(amount / advanceMonths);
+      if (perMonthSen <= 0 || perMonthSen * advanceMonths !== amount) {
+        return fail(
+          "invalid",
+          `Amaun bayaran awal mesti boleh dibahagi tepat dengan ${advanceMonths} bulan (cth: RM ${((Math.max(1, perMonthSen) * advanceMonths) / 100).toFixed(2)}).`,
+        );
+      }
+      const funding: Record<string, number> = {};
+      if (personal > 0) funding[own.id] = personal;
+      if (amount - personal > 0) funding[joint.id] = amount - personal;
+      const { error: advErr } = await db.rpc("record_advance_bill_payment", {
+        p_household_id: sandbox.id,
+        p_instance_id: id,
+        p_request_id: request,
+        p_per_month_sen: perMonthSen,
+        p_months: advanceMonths,
+        p_occurred_on: todayKL(),
+        p_paid_by: user.id,
+        p_funding: funding,
+      });
+      if (advErr) return mapRpcError(advErr);
+    } else {
+      // Fasa 2: 1-Step Confirm + Pay for Estimate bills (auto-confirms bill to actual amount before paying)
+      if (bal.is_estimate) {
+        const confirmedTotalSen =
+          explicitBillTotal !== null && explicitBillTotal >= amount ? explicitBillTotal : amount;
+        const { error: confirmErr } = await db.rpc("confirm_uat_bill", {
+          p_household: sandbox.id,
+          p_instance: id,
+          p_amount_sen: confirmedTotalSen,
+        });
+        if (confirmErr) return mapRpcError(confirmErr);
+      } else {
+        const outstanding = Number(bal.outstanding_sen);
+        if (Number.isFinite(outstanding) && amount > outstanding) {
+          const rmMax = new Intl.NumberFormat("ms-MY", {
+            style: "currency",
+            currency: "MYR",
+          }).format(outstanding / 100);
+          return fail("invalid", `Amaun bayaran tidak boleh melebihi baki bil semasa (${rmMax}).`);
+        }
+      }
+
+      const funding: Record<string, number> = {};
+      if (personal > 0) funding[own.id] = personal;
+      if (amount - personal > 0) funding[joint.id] = amount - personal;
+      const { error } = await db.rpc("record_payment", {
+        p_household_id: sandbox.id,
+        p_instance_id: id,
+        p_request_id: request,
+        p_amount_sen: amount,
+        p_occurred_on: todayKL(),
+        p_paid_by: user.id,
+        p_funding: funding,
+      });
+      if (error) return mapRpcError(error);
+    }
 
     const [{ data: prof }, { data: comm }] = await Promise.all([
       db.from("profiles").select("display_name").eq("user_id", user.id).maybeSingle(),
@@ -229,12 +261,19 @@ export async function recordPaymentState(
     ]);
     await notifyPartnerPaymentPush(db, sandbox.id, {
       actorName: prof?.display_name,
-      description: comm?.name || "bayaran bil komitmen",
+      description:
+        advanceMonths >= 2
+          ? `${comm?.name || "bil komitmen"} (Bayaran Awal ${advanceMonths} bulan)`
+          : comm?.name || "bayaran bil komitmen",
       amountSen: amount,
-      categoryLabel: "Bayaran Bil",
+      categoryLabel: advanceMonths >= 2 ? "Bayaran Awal Bil" : "Bayaran Bil",
     });
     revalidateBillsAll();
-    return okSaved("Bayaran bil berjaya direkodkan & pasangan dimaklumkan.");
+    return okSaved(
+      advanceMonths >= 2
+        ? `Bayaran awal ${advanceMonths} bulan berjaya direkodkan dalam 1 transaksi.`
+        : "Bayaran bil berjaya direkodkan & pasangan dimaklumkan.",
+    );
   } catch (err) {
     unstable_rethrow(err);
     return fail("unknown", "Gagal merekodkan bayaran bil. Cuba semula.");
