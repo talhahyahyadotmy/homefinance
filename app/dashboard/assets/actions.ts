@@ -169,6 +169,7 @@ export async function recordService(form: FormData) {
       interval_km: mileage,
     });
   }
+  const isHistorical = form.get("is_historical") === "on";
   const { error } = await db.rpc("record_uat_service", {
     p_household: sandbox.id,
     p_asset: asset,
@@ -177,6 +178,33 @@ export async function recordService(form: FormData) {
     p_km: km,
     p_merchant: merchant,
     p_items: items,
+    p_is_historical: isHistorical,
+  });
+  finish(error ? "error" : "service");
+}
+
+export async function updateServiceMeta(form: FormData) {
+  const { db, sandbox } = await uatContext();
+  const service = form.get("service");
+  const serviced = form.get("date");
+  const km = integer(form.get("km"), 10000000);
+  const merchant = form.get("merchant");
+  if (
+    !sandbox ||
+    !uuid(service) ||
+    !date(serviced) ||
+    km === undefined ||
+    typeof merchant !== "string" ||
+    merchant.length > 120
+  ) {
+    finish("invalid");
+  }
+  const { error } = await db.rpc("update_uat_service_meta", {
+    p_household: sandbox.id,
+    p_service: service,
+    p_date: serviced,
+    p_km: km,
+    p_merchant: merchant.trim(),
   });
   finish(error ? "error" : "service");
 }

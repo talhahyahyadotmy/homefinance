@@ -3,7 +3,7 @@ import { HeaderActionDrawer } from "../header-action-drawer";
 import { SandboxEmpty } from "../module-ui";
 import { fetchHouseholdActors } from "../../../lib/household-actors";
 import { uatContext } from "../../../lib/uat-context";
-import { createAsset, recordService, payService } from "./actions";
+import { createAsset, recordService, payService, updateServiceMeta } from "./actions";
 import { AssetCreateForm } from "./asset-create-form";
 import {
   AssetCardDeck,
@@ -94,7 +94,7 @@ export default async function Assets({
   const assetById = new Map(rows.map((a) => [a.id, a]));
 
   for (const s of serviceRows) {
-    if (!s.transaction_id && Number(s.invoice_total_sen) > 0) {
+    if (!s.transaction_id && !s.is_historical && Number(s.invoice_total_sen) > 0) {
       const a = assetById.get(s.asset_id);
       urgents.push({
         title: "Invois Servis Belum Bayar",
@@ -256,6 +256,7 @@ export default async function Assets({
             today={today}
             recordServiceAction={recordService}
             payServiceAction={payService}
+            updateServiceMetaAction={updateServiceMeta}
           />
         </>
       )}

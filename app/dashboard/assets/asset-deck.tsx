@@ -38,6 +38,7 @@ export type ServiceRecord = {
   merchant: string | null;
   invoice_total_sen: number | string;
   transaction_id: string | null;
+  is_historical?: boolean | null;
   created_by?: string | null;
 };
 
@@ -114,6 +115,7 @@ export function AssetCardDeck({
   today,
   recordServiceAction,
   payServiceAction,
+  updateServiceMetaAction,
 }: {
   assets: AssetRecord[];
   dueList: MaintenanceDueRecord[];
@@ -123,6 +125,7 @@ export function AssetCardDeck({
   today: string;
   recordServiceAction: (formData: FormData) => void | Promise<void>;
   payServiceAction: (formData: FormData) => void | Promise<void>;
+  updateServiceMetaAction?: (formData: FormData) => void | Promise<void>;
 }) {
   const [selectedId, setSelectedId] = useState<string>(assets[0]?.id ?? "");
   const [showServiceForm, setShowServiceForm] = useState(false);
@@ -449,46 +452,64 @@ export function AssetCardDeck({
             <form action={recordServiceAction} className="space-y-3 text-xs">
               <input type="hidden" name="request" value={reqKey} />
               <input type="hidden" name="asset" value={active.id} />
-              <div className={`grid grid-cols-1 gap-2.5 ${isVehicle ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
-                <div className="space-y-1 font-medium text-slate-700">
-                  <span>Tarikh Servis</span>
-                  <ModernDatePicker
-                    key={`svc-date-${pdfFillVersion}`}
-                    name="date"
-                    defaultValue={serviceDate}
-                    onValueChange={setServiceDate}
-                    max={today}
-                    required
-                    ariaLabel="Tarikh servis"
-                  />
-                </div>
-                <label className="block space-y-1 font-medium text-slate-700">
+
+              <div className="space-y-2.5">
+                <label className="block space-y-1 font-semibold text-slate-700">
                   <span>Bengkel / Pusat Servis</span>
                   <input
                     name="merchant"
                     value={serviceMerchant}
                     onChange={(e) => setServiceMerchant(e.target.value)}
                     maxLength={120}
-                    placeholder={isVehicle ? "cth: Perodua Service" : "cth: Samsung Malaysia"}
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
+                    placeholder={isVehicle ? "cth: Perodua Subang Jaya / ServAuto" : "cth: Samsung Malaysia"}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-900"
                   />
                 </label>
-                {isVehicle && (
-                  <label className="block space-y-1 font-medium text-slate-700">
-                    <span>Mileage Semasa (km)</span>
-                    <input
-                      type="number"
-                      name="km"
-                      value={serviceKm}
-                      onChange={(e) => setServiceKm(e.target.value)}
-                      min={0}
-                      max={10000000}
-                      placeholder="cth: 65000"
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs zaimu-money"
+
+                <div className={`grid gap-2.5 ${isVehicle ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1"}`}>
+                  <div className="space-y-1 font-semibold text-slate-700">
+                    <span>Tarikh Servis</span>
+                    <ModernDatePicker
+                      key={`svc-date-${pdfFillVersion}`}
+                      name="date"
+                      defaultValue={serviceDate}
+                      onValueChange={setServiceDate}
+                      max={today}
+                      required
+                      ariaLabel="Tarikh servis"
                     />
-                  </label>
-                )}
+                  </div>
+                  {isVehicle && (
+                    <label className="block space-y-1 font-semibold text-slate-700">
+                      <span>Mileage Semasa (km)</span>
+                      <input
+                        type="number"
+                        name="km"
+                        value={serviceKm}
+                        onChange={(e) => setServiceKm(e.target.value)}
+                        min={0}
+                        max={10000000}
+                        placeholder="cth: 114540 (pilihan)"
+                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs zaimu-money"
+                      />
+                    </label>
+                  )}
+                </div>
               </div>
+
+              <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-slate-200/90 bg-white px-3 py-2.5 text-xs">
+                <input
+                  type="checkbox"
+                  name="is_historical"
+                  className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 accent-[#1e3a5f]"
+                />
+                <span className="leading-snug text-slate-700">
+                  <strong className="font-semibold text-slate-900">Rekod sejarah lama sahaja</strong>{" "}
+                  <span className="text-slate-500">
+                    — simpan dalam garis masa &amp; jumlah kos selenggara tanpa jadi status Belum Bayar atau masuk Perbelanjaan.
+                  </span>
+                </span>
+              </label>
 
               <ServiceItems
                 key={`svc-items-${pdfFillVersion}`}
@@ -565,9 +586,20 @@ export function AssetCardDeck({
 
         {/* Vertical Service Timeline (1:1 Preview) */}
         <div className="space-y-3">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-            Garis Masa Servis &amp; Penyelenggaraan
-          </h3>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+              Garis Masa Servis &amp; Penyelenggaraan
+            </h3>
+            {activeServices.length > 0 && (
+              <span className="zaimu-money rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-bold text-blue-800">
+                Jumlah selenggara:{" "}
+                {money(
+                  activeServices.reduce((sum, s) => sum + Number(s.invoice_total_sen || 0), 0),
+                )}{" "}
+                · {activeServices.length} rekod
+              </span>
+            )}
+          </div>
           {activeServices.length === 0 ? (
             <p className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 p-4 text-center text-xs text-slate-500">
               Belum ada sejarah servis bagi aset ini.
@@ -576,7 +608,8 @@ export function AssetCardDeck({
             <div className="relative space-y-3 pl-5 before:absolute before:left-[7px] before:top-2 before:bottom-2 before:w-0.5 before:bg-blue-100">
               {activeServices.map((s) => {
                 const serviceItems = items.filter((i) => i.service_id === s.id);
-                const unpaid = !s.transaction_id && Number(s.invoice_total_sen) > 0;
+                const isHistorical = Boolean(s.is_historical);
+                const unpaid = !s.transaction_id && !isHistorical && Number(s.invoice_total_sen) > 0;
                 const totalNum = Number(s.invoice_total_sen);
                 const actor = resolveActor(actors, s.created_by);
                 const headline =
@@ -589,7 +622,11 @@ export function AssetCardDeck({
                     key={s.id}
                     className="relative rounded-xl border border-slate-100 bg-white p-3.5 shadow-2xs transition hover:border-blue-200 hover:bg-slate-50/60"
                   >
-                    <span className="absolute -left-[21px] top-4 h-3 w-3 rounded-full border-2 border-white bg-blue-600 shadow-xs" />
+                    <span
+                      className={`absolute -left-[21px] top-4 h-3 w-3 rounded-full border-2 border-white shadow-xs ${
+                        isHistorical ? "bg-slate-400" : "bg-blue-600"
+                      }`}
+                    />
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div className="min-w-0 flex-1">
                         <p className="text-[11px] font-semibold text-blue-700">
@@ -609,6 +646,11 @@ export function AssetCardDeck({
                         </span>
                         <div className="flex flex-wrap items-center justify-end gap-1.5">
                           {actor && <ActorBadge name={actor.name} variant={actor.variant} />}
+                          {isHistorical && (
+                            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                              Sejarah Lama
+                            </span>
+                          )}
                           {unpaid && (
                             <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-semibold text-rose-700">
                               Belum bayar
@@ -635,6 +677,57 @@ export function AssetCardDeck({
                             </li>
                           ))}
                         </ul>
+                      </details>
+                    )}
+
+                    {updateServiceMetaAction && (
+                      <details className="mt-2.5 border-t border-slate-100 pt-2 text-xs">
+                        <summary className="cursor-pointer font-semibold text-slate-600 hover:text-blue-700">
+                          Sunting tarikh / mileage / bengkel
+                        </summary>
+                        <form action={updateServiceMetaAction} className="mt-2.5 space-y-2.5">
+                          <input type="hidden" name="service" value={s.id} />
+                          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                            <div className="space-y-1 text-[11px] font-medium text-slate-600">
+                              <span>Tarikh Servis</span>
+                              <ModernDatePicker
+                                name="date"
+                                defaultValue={s.serviced_on}
+                                max={today}
+                                required
+                                ariaLabel="Sunting tarikh servis"
+                              />
+                            </div>
+                            <label className="block space-y-1 text-[11px] font-medium text-slate-600">
+                              <span>Mileage (km)</span>
+                              <input
+                                type="number"
+                                name="km"
+                                min={0}
+                                max={10000000}
+                                defaultValue={s.odometer_km ?? ""}
+                                placeholder="cth: 120500"
+                                className="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs zaimu-money"
+                              />
+                            </label>
+                            <label className="block space-y-1 text-[11px] font-medium text-slate-600">
+                              <span>Bengkel</span>
+                              <input
+                                name="merchant"
+                                maxLength={120}
+                                defaultValue={s.merchant ?? ""}
+                                placeholder="Nama bengkel"
+                                className="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                              />
+                            </label>
+                          </div>
+                          <button
+                            type="submit"
+                            className="rounded-lg bg-[#1e3a5f] px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-600"
+                          >
+                            Simpan perubahan
+                          </button>
+                        </form>
                       </details>
                     )}
 

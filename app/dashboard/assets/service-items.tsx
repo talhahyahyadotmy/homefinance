@@ -33,81 +33,81 @@ export default function ServiceItems({
         <span className="text-[11px] text-slate-400">Amaun ialah jumlah baris</span>
       </div>
 
-      <div className="space-y-2">
+      <div className="space-y-2.5">
         {Array.from({ length: count }, (_, i) => {
           const pre = prefillItems?.[i];
           return (
-          <div
-            key={`${prefillKey}-${i}`}
-            className="grid grid-cols-1 gap-2 rounded-xl border border-slate-200/80 bg-white p-2.5 sm:grid-cols-12"
-          >
-            <label
-              className={`block space-y-1 text-[11px] font-medium text-slate-600 ${
-                isVehicle ? "sm:col-span-4" : "sm:col-span-6"
-              }`}
+            <div
+              key={`${prefillKey}-${i}`}
+              className="space-y-2 rounded-xl border border-slate-200/80 bg-white p-3"
             >
-              <span>Item {i + 1}</span>
-              <input
-                name={"name" + i}
-                required
-                maxLength={120}
-                defaultValue={pre?.name ?? ""}
-                placeholder={isVehicle ? "cth: Minyak Enjin" : "cth: Servis Cuci Kimia"}
-                className={cellInput}
-              />
-            </label>
+              <div className="grid grid-cols-12 gap-2">
+                <label className="col-span-9 block space-y-1 text-[11px] font-semibold text-slate-700">
+                  <span>Item {i + 1}</span>
+                  <input
+                    name={"name" + i}
+                    required
+                    maxLength={120}
+                    defaultValue={pre?.name ?? ""}
+                    placeholder={isVehicle ? "cth: Minyak Enjin 0W-20" : "cth: Servis Cuci Kimia"}
+                    className={cellInput}
+                  />
+                </label>
 
-            <label className="block space-y-1 text-[11px] font-medium text-slate-600 sm:col-span-2">
-              <span>Qty</span>
-              <input
-                type="number"
-                min={1}
-                max={1000}
-                name={"qty" + i}
-                defaultValue={pre?.qty ?? 1}
-                required
-                className={`${cellInput} zaimu-money`}
-              />
-            </label>
+                <label className="col-span-3 block space-y-1 text-[11px] font-semibold text-slate-700">
+                  <span>Qty</span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={1000}
+                    name={"qty" + i}
+                    defaultValue={pre?.qty ?? 1}
+                    required
+                    className={`${cellInput} zaimu-money`}
+                  />
+                </label>
+              </div>
 
-            <label className="block space-y-1 text-[11px] font-medium text-slate-600 sm:col-span-2">
-              <span>Kos (RM)</span>
-              <input
-                name={"amount" + i}
-                inputMode="decimal"
-                defaultValue={pre?.amountRm ?? ""}
-                placeholder="180.00"
-                required
-                className={`${cellInput} zaimu-money`}
-              />
-            </label>
+              <div className={`grid gap-2 ${isVehicle ? "grid-cols-3" : "grid-cols-2"}`}>
+                <label className="block space-y-1 text-[11px] font-medium text-slate-600">
+                  <span>Kos (RM)</span>
+                  <input
+                    name={"amount" + i}
+                    inputMode="decimal"
+                    defaultValue={pre?.amountRm ?? ""}
+                    placeholder="180.00"
+                    required
+                    className={`${cellInput} zaimu-money`}
+                  />
+                </label>
 
-            <label className="block space-y-1 text-[11px] font-medium text-slate-600 sm:col-span-2">
-              <span>Ulang (hari)</span>
-              <input
-                name={"days" + i}
-                type="number"
-                min={1}
-                max={36500}
-                placeholder="180"
-                className={`${cellInput} zaimu-money`}
-              />
-            </label>
+                <label className="block space-y-1 text-[11px] font-medium text-slate-600">
+                  <span>Ulang (hari)</span>
+                  <input
+                    name={"days" + i}
+                    type="number"
+                    min={1}
+                    max={36500}
+                    placeholder="180"
+                    className={`${cellInput} zaimu-money`}
+                  />
+                </label>
 
-            {isVehicle && (
-              <label className="block space-y-1 text-[11px] font-medium text-slate-600 sm:col-span-2">
-                <span>Ulang (km)</span>
-                <input
-                  name={"mileage" + i}
-                  type="number"
-                  min={1}
-                  max={1000000}
-                  placeholder="10000"
-                  className={`${cellInput} zaimu-money`}
-                />
-              </label>
-            )}
-          </div>
+                {isVehicle && (
+                  <label className="block space-y-1 text-[11px] font-medium text-slate-600">
+                    <span>Ulang (km)</span>
+                    <input
+                      name={"mileage" + i}
+                      type="number"
+                      min={1}
+                      max={1000000}
+                      placeholder="10000"
+                      className={`${cellInput} zaimu-money`}
+                    />
+                  </label>
+                )}
+              </div>
+            </div>
           );
         })}
       </div>
