@@ -543,6 +543,8 @@ export function CheckoutShoppingListForm({
             name="category_id"
             defaultValue={categoryId || defaultCategoryId}
             onValueChange={setCategoryId}
+            searchable
+            searchPlaceholder="Cari kategori..."
             options={categories.map((c) => ({ value: c.id, label: c.name }))}
             ariaLabel="Kategori perbelanjaan checkout"
           />

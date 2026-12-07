@@ -678,6 +678,14 @@ export function TxWorkspace({
                 today={today}
                 categories={categories}
                 creditCards={creditCards}
+                historyHints={activeRows
+                  .filter((r) => !r.deleted_at && r.kind === "expense")
+                  .slice(0, 120)
+                  .map((r) => ({
+                    description: r.description,
+                    categoryId: txMetaMap[r.id]?.categoryId ?? "",
+                  }))
+                  .filter((h) => Boolean(h.categoryId))}
                 prefill={prefill}
                 onCancel={() => {
                   setDrawer("none");

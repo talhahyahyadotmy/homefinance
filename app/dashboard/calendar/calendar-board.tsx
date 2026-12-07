@@ -46,18 +46,36 @@ function formatCalendarTitle(title: string): string {
 
 function eventVisual(row: CalendarRow) {
   if (row.date_status === "past_date" || row.date_status === "unpaid_invoice") {
+    const isDebt = row.event_type === "paylater_due" || row.event_type === "debt_installment";
     return {
       pill: "bg-rose-50 text-rose-700 border-rose-200",
       dot: "bg-rose-500",
       badgeBg: "bg-rose-50 text-rose-700",
-      tag: row.event_type === "bill" ? "Bil tertunggak" : "Perlu tindakan",
-      actionLabel: row.event_type === "bill" ? "Bayar bil ›" : "Semak ›",
-      actionHref:
-        row.event_type === "bill"
+      tag: isDebt
+        ? row.event_type === "paylater_due"
+          ? "PayLater lewat"
+          : "Ansuran lewat"
+        : row.event_type === "bill"
+          ? "Bil tertunggak"
+          : "Perlu tindakan",
+      actionLabel: isDebt ? "Bayar hutang ›" : row.event_type === "bill" ? "Bayar bil ›" : "Semak ›",
+      actionHref: isDebt
+        ? "/dashboard/debts"
+        : row.event_type === "bill"
           ? row.date_status === "past_date"
             ? "/dashboard/bills?tab=overdue"
             : "/dashboard/bills"
           : "/dashboard/assets",
+    };
+  }
+  if (row.event_type === "paylater_due" || row.event_type === "debt_installment") {
+    return {
+      pill: "bg-violet-50 text-violet-700 border-violet-200",
+      dot: "bg-violet-500",
+      badgeBg: "bg-violet-50 text-violet-700",
+      tag: row.event_type === "paylater_due" ? "PayLater / Kredit" : "Ansuran hutang",
+      actionLabel: "Bayar hutang ›",
+      actionHref: "/dashboard/debts",
     };
   }
   if (row.event_type === "shopping") {
@@ -550,6 +568,7 @@ export function CalendarBoard({
         <div className="mt-3.5 flex flex-wrap items-center gap-3 border-t border-slate-100 pt-3 text-[11px] text-slate-500">
           <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-rose-500" />Tunggakan</span>
           <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-blue-600" />Bil semasa</span>
+          <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-violet-500" />Hutang / PayLater</span>
           <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-emerald-500" />Belian</span>
           <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-amber-500" />Servis / Peringatan</span>
         </div>

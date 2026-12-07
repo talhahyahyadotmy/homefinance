@@ -8,6 +8,7 @@ import {
   normalizeCalendarQuery,
   parseCalendarPage,
 } from "../../../lib/calendar-page.mjs";
+import { buildDebtCalendarRows } from "../../../lib/debt-calendar.mjs";
 import ForecastSimulator from "./forecast-simulator";
 import { CalendarBoard } from "./calendar-board";
 
@@ -28,23 +29,71 @@ export default async function Calendar({
   const params = await searchParams;
   const q = normalizeCalendarQuery(params);
 
+  const today = new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "Asia/Kuala_Lumpur",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+  const monthStart = `${today.slice(0, 7)}-01`;
+
   if (sandbox) {
     await db.rpc("ensure_uat_current_month_bills", { p_household: sandbox.id });
   }
 
-  const pageRes = sandbox
-    ? await db.rpc("uat_calendar_page", {
-        p_household: sandbox.id,
-        p_days: q.days,
-        p_offset: q.offset,
-        p_limit: DEFAULT_CALENDAR_LIMIT,
-      })
-    : null;
+  const [pageRes, dueDebtsRes, debtSettlementsRes] = sandbox
+    ? await Promise.all([
+        db.rpc("uat_calendar_page", {
+          p_household: sandbox.id,
+          p_days: q.days,
+          p_offset: q.offset,
+          p_limit: DEFAULT_CALENDAR_LIMIT,
+        }),
+        db
+          .from("debt_balances")
+          .select("id,name,opening_on,remaining_principal_sen,monthly_installment_sen,due_day,debt_category")
+          .eq("household_id", sandbox.id)
+          .eq("direction", "payable")
+          .gt("remaining_principal_sen", 0)
+          .not("due_day", "is", null),
+        db
+          .from("debt_settlements")
+          .select("debt_id,transactions!inner(occurred_on,deleted_at)")
+          .eq("household_id", sandbox.id)
+          .is("transactions.deleted_at", null)
+          .gte("transactions.occurred_on", monthStart),
+      ])
+    : [null, null, null];
 
   const pageData =
     sandbox && pageRes && !pageRes.error
       ? parseCalendarPage(pageRes.data, q.days)
       : null;
+
+  const settledByMonth = new Set<string>();
+  for (const row of debtSettlementsRes?.data ?? []) {
+    const tx = Array.isArray(row.transactions) ? row.transactions[0] : row.transactions;
+    const occurredOn = tx && typeof tx === "object" && "occurred_on" in tx ? String(tx.occurred_on) : "";
+    if (occurredOn.length >= 7) {
+      settledByMonth.add(`${String(row.debt_id)}:${occurredOn.slice(0, 7)}`);
+    }
+  }
+
+  const debtCalendarRows =
+    pageData && pageData.offset === 0 && dueDebtsRes?.data?.length
+      ? buildDebtCalendarRows({
+          debts: dueDebtsRes.data,
+          settledByMonth,
+          asOf: pageData.asOf,
+          until: pageData.until,
+        })
+      : [];
+
+  const mergedRows = pageData
+    ? [...pageData.rows, ...debtCalendarRows].sort((a, b) =>
+        a.due_on.localeCompare(b.due_on) || a.title.localeCompare(b.title),
+      )
+    : [];
 
   const hasPrev = Boolean(pageData && pageData.offset > 0);
   const hasNext = Boolean(
@@ -212,13 +261,13 @@ export default async function Calendar({
                 {money(pageData.summary.priorDateKnown)}
               </p>
               <p className="mt-1 text-[11px] text-slate-500">
-                {pageData.matchedCount} jumlah acara · {pageData.summary.noncashReminderCount} peringatan
+                {pageData.matchedCount + debtCalendarRows.length} jumlah acara · {pageData.summary.noncashReminderCount} peringatan
               </p>
             </div>
           </section>
 
           {/* Interactive Modern Monthly Calendar Grid + Actionable Agenda */}
-          <CalendarBoard asOf={pageData.asOf} rows={pageData.rows} />
+          <CalendarBoard asOf={pageData.asOf} rows={mergedRows} />
 
           {/* Pagination bar (shown cleanly when multi-page) */}
           {(hasPrev || hasNext) && (

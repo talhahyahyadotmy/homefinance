@@ -3,6 +3,11 @@
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useRef, useState } from "react";
 import type { ActionState } from "../../../lib/action-state";
+import {
+  pickDefaultCategoryId,
+  suggestCategoryId,
+  type CategoryHistoryHint,
+} from "../../../lib/category-matcher.mjs";
 import type { HistoryKind, HistoryPageRow } from "../../../lib/history-page.mjs";
 import { parseMyrDraftToSen } from "../../../lib/malaysia-catalog";
 import { emitActionToast } from "../action-toast";
@@ -154,6 +159,7 @@ export function TransactionInlineForm({
   externalSen = 0,
   categories = [],
   creditCards = [],
+  historyHints = [],
   initialCategoryId = "",
   prefill = null,
   onCancel,
@@ -163,15 +169,21 @@ export function TransactionInlineForm({
   externalSen?: number;
   categories?: readonly CategoryOption[];
   creditCards?: readonly CreditCardOption[];
+  historyHints?: readonly CategoryHistoryHint[];
   initialCategoryId?: string;
   prefill?: TxPrefill | null;
   onCancel?: () => void;
 }) {
+  const defaultCategoryId = pickDefaultCategoryId(categories);
   const [txId, setTxId] = useState(() => row?.id ?? newUuid());
   const [kind, setKind] = useState<string>(row?.kind ?? prefill?.kind ?? "expense");
   const [categoryId, setCategoryId] = useState<string>(
-    initialCategoryId || prefill?.categoryId || categories[0]?.id || "",
+    initialCategoryId || prefill?.categoryId || defaultCategoryId,
   );
+  const [manualCategoryPicked, setManualCategoryPicked] = useState<boolean>(
+    Boolean(row || initialCategoryId || prefill?.categoryId),
+  );
+  const [autoDetectedSource, setAutoDetectedSource] = useState<"history" | "keyword" | null>(null);
   const [description, setDescription] = useState(row?.description ?? prefill?.description ?? "");
   const [amount, setAmount] = useState(
     row ? (row.amount / 100).toFixed(2) : (prefill?.amount ?? ""),
@@ -196,13 +208,21 @@ export function TransactionInlineForm({
     setKind(prefill.kind === "income" ? "income" : "expense");
     setDescription(prefill.description);
     setAmount(prefill.amount);
-    if (prefill.categoryId) setCategoryId(prefill.categoryId);
+    if (prefill.categoryId) {
+      setCategoryId(prefill.categoryId);
+      setManualCategoryPicked(true);
+      setAutoDetectedSource(null);
+    } else {
+      setCategoryId(defaultCategoryId);
+      setManualCategoryPicked(false);
+      setAutoDetectedSource(null);
+    }
     if (prefill.fundingMode) setFundingMode(prefill.fundingMode);
     setPersonal("0");
     setExternal("0");
     setDate(today);
     setTxId(newUuid());
-  }, [prefill, row, today]);
+  }, [prefill, row, today, defaultCategoryId]);
 
   const [state, formAction, isPending] = useActionState<ActionState | null, FormData>(
     manageTransactionState,
@@ -225,12 +245,32 @@ export function TransactionInlineForm({
         setPersonal("0");
         setExternal("0");
         setFundingMode("joint");
+        setCategoryId(defaultCategoryId);
+        setManualCategoryPicked(false);
+        setAutoDetectedSource(null);
         setDate(today);
         setTxId(newUuid());
       }
       onCancel?.();
     }
-  }, [state, row, today, onCancel]);
+  }, [state, row, today, onCancel, defaultCategoryId]);
+
+  function handleDescriptionChange(nextDesc: string) {
+    setDescription(nextDesc);
+    if (row || manualCategoryPicked || categories.length === 0) return;
+    const suggestion = suggestCategoryId({
+      description: nextDesc,
+      categories,
+      historyHints,
+    });
+    if (suggestion) {
+      setCategoryId(suggestion.categoryId);
+      setAutoDetectedSource(suggestion.source);
+    } else {
+      setCategoryId(defaultCategoryId);
+      setAutoDetectedSource(null);
+    }
+  }
 
   const isExpense = kind === "expense";
   const hasCreditCards = !row && creditCards.length > 0;
@@ -311,6 +351,8 @@ export function TransactionInlineForm({
             name="category_id"
             defaultValue={categoryId}
             onValueChange={setCategoryId}
+            searchable
+            searchPlaceholder="Cari kategori..."
             ariaLabel="Pilih kategori perbelanjaan"
             options={categories.map((c) => ({ value: c.id, label: c.name }))}
           />
@@ -323,9 +365,9 @@ export function TransactionInlineForm({
           name="description"
           required
           maxLength={240}
-          placeholder="Contoh: Minyak petrol Petronas / Taska Anak"
+          placeholder="Contoh: Ayam Gunting / Petronas Setel / Taska Anak"
           value={description}
-          onChange={(e) => setDescription(e.target.value)}
+          onChange={(e) => handleDescriptionChange(e.target.value)}
           className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-blue-600"
         />
       </label>
@@ -345,11 +387,24 @@ export function TransactionInlineForm({
 
       {!row && categories.length > 0 && (
         <div className="space-y-1 font-medium text-slate-700">
-          <span>Kategori</span>
+          <div className="flex items-center justify-between gap-2">
+            <span>Kategori</span>
+            {autoDetectedSource && !manualCategoryPicked && (
+              <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-semibold text-blue-700">
+                {autoDetectedSource === "history" ? "Auto · Sejarah" : "Auto"}
+              </span>
+            )}
+          </div>
           <ModernSelect
             name="category_id"
             defaultValue={categoryId}
-            onValueChange={setCategoryId}
+            onValueChange={(val) => {
+              setCategoryId(val);
+              setManualCategoryPicked(true);
+              setAutoDetectedSource(null);
+            }}
+            searchable
+            searchPlaceholder="Cari kategori..."
             ariaLabel="Pilih kategori perbelanjaan"
             options={categories.map((c) => ({ value: c.id, label: c.name }))}
           />

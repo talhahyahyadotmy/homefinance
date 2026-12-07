@@ -204,7 +204,7 @@ export function ExpenseAutomationModalButton({
                   </div>
                   {isAdmin && (
                     <form action={keyFormAction} className="shrink-0">
-                      <input type="hidden" name="operation" value="generate" />
+                      <input type="hidden" name="op" value="rotate" />
                       <button
                         type="submit"
                         disabled={keyPending}
