@@ -320,6 +320,10 @@ export function CreateDebtForm({
         </div>
       </div>
 
+      <p className="rounded-xl border border-slate-200/80 bg-slate-50/80 px-3 py-2 text-[11px] leading-relaxed text-slate-600">
+        <strong>Tip:</strong> Masukkan baki terkini pada tarikh pembukaan. Jika tarikh ansuran bulan ini sudah lepas sebelum tarikh pembukaan, peringatan ansuran pertama akan bermula bulan hadapan.
+      </p>
+
       <div className="flex justify-end gap-2 pt-1">
         <button
           type="submit"

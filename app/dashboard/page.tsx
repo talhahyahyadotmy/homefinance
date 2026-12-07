@@ -136,7 +136,7 @@ export default async function Dashboard({
     sandbox
       ? db
           .from("debt_balances")
-          .select("id,name,direction,remaining_principal_sen,monthly_installment_sen,due_day")
+          .select("id,name,direction,opening_on,remaining_principal_sen,monthly_installment_sen,due_day")
           .eq("household_id", sandbox.id)
           .eq("direction", "payable")
           .gt("remaining_principal_sen", 0)
@@ -145,7 +145,7 @@ export default async function Dashboard({
     sandbox
       ? db
           .from("debt_settlements")
-          .select("debt_account_id,transactions!inner(occurred_on,deleted_at)")
+          .select("debt_id,transactions!inner(occurred_on,deleted_at)")
           .eq("household_id", sandbox.id)
           .is("transactions.deleted_at", null)
           .gte("transactions.occurred_on", monthStart)
@@ -167,7 +167,7 @@ export default async function Dashboard({
 
   // Merge upcoming/overdue unpaid Debt installments (within 7 days or past due this month) into Attention
   const settledDebtIdsThisMonth = new Set(
-    (monthDebtSettlementsRes?.data ?? []).map((r) => String(r.debt_account_id)),
+    (monthDebtSettlementsRes?.data ?? []).map((r) => String(r.debt_id)),
   );
   const debtAlertRows: Array<{
     event_id: string;
@@ -184,6 +184,9 @@ export default async function Dashboard({
     const yr = Number(yrStr);
     const mo = Number(moStr);
     const daysInMonth = new Date(Date.UTC(yr, mo, 0)).getUTCDate();
+    const nextYr = mo === 12 ? yr + 1 : yr;
+    const nextMo = mo === 12 ? 1 : mo + 1;
+    const daysInNextMonth = new Date(Date.UTC(nextYr, nextMo, 0)).getUTCDate();
     const asOfDate = new Date(`${asOf}T00:00:00Z`);
     const horizonEnd = new Date(asOfDate.getTime() + 7 * 86_400_000).toISOString().slice(0, 10);
 
@@ -192,8 +195,15 @@ export default async function Dashboard({
       if (settledDebtIdsThisMonth.has(id)) continue;
       const rawDay = Number(d.due_day);
       if (!Number.isInteger(rawDay) || rawDay < 1 || rawDay > 31) continue;
+      const openingOn = typeof d.opening_on === "string" ? d.opening_on : null;
       const clampedDay = Math.min(rawDay, daysInMonth);
-      const dueIso = `${yrStr}-${moStr}-${String(clampedDay).padStart(2, "0")}`;
+      let dueIso = `${yrStr}-${moStr}-${String(clampedDay).padStart(2, "0")}`;
+      // If the opening balance was recorded AFTER this month's due date, the opening balance already
+      // reflects that month's installment — roll the first reminder forward to next month.
+      if (openingOn && dueIso < openingOn) {
+        const nextClamped = Math.min(rawDay, daysInNextMonth);
+        dueIso = `${nextYr}-${String(nextMo).padStart(2, "0")}-${String(nextClamped).padStart(2, "0")}`;
+      }
       if (dueIso <= horizonEnd) {
         const instSen = Number(d.monthly_installment_sen ?? 0);
         debtAlertRows.push({
