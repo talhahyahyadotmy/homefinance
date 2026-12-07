@@ -15,7 +15,12 @@ export type CategoryOption = {
   name: string;
 };
 
-type FundingMode = "joint" | "personal" | "split";
+export type CreditCardOption = {
+  id: string;
+  name: string;
+};
+
+type FundingMode = "joint" | "personal" | "split" | "credit";
 
 function money(sen: number): string {
   return new Intl.NumberFormat("ms-MY", { style: "currency", currency: "MYR" }).format(sen / 100);
@@ -148,6 +153,7 @@ export function TransactionInlineForm({
   today,
   externalSen = 0,
   categories = [],
+  creditCards = [],
   initialCategoryId = "",
   prefill = null,
   onCancel,
@@ -156,6 +162,7 @@ export function TransactionInlineForm({
   today: string;
   externalSen?: number;
   categories?: readonly CategoryOption[];
+  creditCards?: readonly CreditCardOption[];
   initialCategoryId?: string;
   prefill?: TxPrefill | null;
   onCancel?: () => void;
@@ -180,6 +187,7 @@ export function TransactionInlineForm({
     : (prefill?.fundingMode ?? "joint");
 
   const [fundingMode, setFundingMode] = useState<FundingMode>(initialMode);
+  const [creditDebtId, setCreditDebtId] = useState<string>(creditCards[0]?.id ?? "");
   const [personal, setPersonal] = useState(row ? (row.personal / 100).toFixed(2) : "0");
   const [external, setExternal] = useState(row ? (externalSen / 100).toFixed(2) : "0");
 
@@ -225,26 +233,40 @@ export function TransactionInlineForm({
   }, [state, row, today, onCancel]);
 
   const isExpense = kind === "expense";
+  const hasCreditCards = !row && creditCards.length > 0;
   const amountSen = parseMyrDraftToSen(amount) ?? 0;
   const personalSen =
     !isExpense
       ? 0
       : fundingMode === "personal"
         ? amountSen
-        : fundingMode === "joint"
+        : fundingMode === "joint" || fundingMode === "credit"
           ? 0
           : (parseMyrDraftToSen(personal) ?? 0);
-  const extSen = !isExpense || fundingMode !== "split" ? 0 : (parseMyrDraftToSen(external) ?? 0);
+  const extSen =
+    !isExpense
+      ? 0
+      : fundingMode === "credit"
+        ? amountSen
+        : fundingMode === "split"
+          ? (parseMyrDraftToSen(external) ?? 0)
+          : 0;
   const jointSen = Math.max(0, amountSen - personalSen - extSen);
 
   const submittedPersonal = !isExpense
     ? "0"
     : fundingMode === "personal"
       ? amount.trim() || "0"
-      : fundingMode === "joint"
+      : fundingMode === "joint" || fundingMode === "credit"
         ? "0"
         : personal;
-  const submittedExternal = !isExpense || fundingMode !== "split" ? "0" : external;
+  const submittedExternal = !isExpense
+    ? "0"
+    : fundingMode === "credit"
+      ? amount.trim() || "0"
+      : fundingMode === "split"
+        ? external
+        : "0";
 
   return (
     <form action={formAction} className="mt-4 grid gap-3 sm:grid-cols-2 text-xs">
@@ -334,17 +356,28 @@ export function TransactionInlineForm({
         </div>
       )}
 
-      {/* 3 Quick-Pick Funding Source Buttons (auto-hidden when Jenis = Pendapatan) */}
+      {/* Quick-Pick Funding Source Buttons (auto-hidden when Jenis = Pendapatan) */}
       {isExpense ? (
-        <div className="space-y-2 rounded-xl border border-slate-200/80 bg-white/80 p-3.5 sm:col-span-2">
+        <div className="space-y-2.5 rounded-xl border border-slate-200/80 bg-white/80 p-3.5 sm:col-span-2">
           <span className="block font-medium text-slate-700">Bayar guna duit mana?</span>
-          <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Sumber dana bayaran">
+          <div
+            className={`grid gap-2 ${hasCreditCards ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3"}`}
+            role="radiogroup"
+            aria-label="Sumber dana bayaran"
+          >
             {(
-              [
-                ["personal", "Duit Sendiri"],
-                ["joint", "Akaun Bersama"],
-                ["split", "Kongsi Dana"],
-              ] as const
+              hasCreditCards
+                ? ([
+                    ["personal", "Duit Sendiri"],
+                    ["joint", "Akaun Bersama"],
+                    ["split", "Kongsi Dana"],
+                    ["credit", "Kredit / PayLater"],
+                  ] as const)
+                : ([
+                    ["personal", "Duit Sendiri"],
+                    ["joint", "Akaun Bersama"],
+                    ["split", "Kongsi Dana"],
+                  ] as const)
             ).map(([mode, label]) => {
               const active = fundingMode === mode;
               return (
@@ -356,7 +389,9 @@ export function TransactionInlineForm({
                   onClick={() => setFundingMode(mode)}
                   className={`rounded-xl border px-2 py-2 text-xs font-semibold transition ${
                     active
-                      ? "border-[#1e3a5f] bg-[#1e3a5f] text-white shadow-xs"
+                      ? mode === "credit"
+                        ? "border-violet-700 bg-violet-700 text-white shadow-xs"
+                        : "border-[#1e3a5f] bg-[#1e3a5f] text-white shadow-xs"
                       : "border-slate-200 bg-white text-slate-700 hover:border-blue-300 hover:bg-blue-50/50"
                   }`}
                 >
@@ -366,7 +401,25 @@ export function TransactionInlineForm({
             })}
           </div>
 
-          {fundingMode === "split" ? (
+          {fundingMode === "credit" && hasCreditCards ? (
+            <div className="space-y-2 pt-1">
+              <input type="hidden" name="personal" value={submittedPersonal} />
+              <input type="hidden" name="external" value={submittedExternal} />
+              <div className="space-y-1 font-medium text-slate-700">
+                <span>Pilih Kad Kredit / PayLater</span>
+                <ModernSelect
+                  name="credit_debt_id"
+                  defaultValue={creditDebtId || creditCards[0].id}
+                  onValueChange={setCreditDebtId}
+                  ariaLabel="Pilih kad kredit atau PayLater"
+                  options={creditCards.map((c) => ({ value: c.id, label: c.name }))}
+                />
+              </div>
+              <p className="text-[11px] text-violet-700">
+                Baki hutang kad ini akan bertambah automatik (+RM). Bayar balik di halaman <strong>Hutang &amp; Pinjaman</strong> (tiada kiraan 2 kali).
+              </p>
+            </div>
+          ) : fundingMode === "split" ? (
             <div className="space-y-2 pt-1">
               <div className="grid gap-2.5 sm:grid-cols-2">
                 <label className="block space-y-1 font-medium text-slate-700">

@@ -461,6 +461,7 @@ export function CheckoutShoppingListForm({
   totalSen,
   totalLabel,
   categories = [],
+  creditCards = [],
 }: {
   listId: string;
   revision: number | string;
@@ -468,12 +469,14 @@ export function CheckoutShoppingListForm({
   totalSen: number;
   totalLabel: string;
   categories?: Array<{ id: string; name: string }>;
+  creditCards?: ReadonlyArray<{ id: string; name: string; category?: string }>;
 }) {
   const [requestId, setRequestId] = useState(() => newUuid());
   const [merchant, setMerchant] = useState("");
   const [buyDate, setBuyDate] = useState(today);
-  const [fundingMode, setFundingMode] = useState<"joint" | "personal" | "split">("joint");
+  const [fundingMode, setFundingMode] = useState<"joint" | "personal" | "split" | "credit">("joint");
   const [splitPersonal, setSplitPersonal] = useState("");
+  const [creditDebtId, setCreditDebtId] = useState(() => creditCards[0]?.id ?? "");
   const defaultCategoryId = useMemo(() => {
     if (!categories.length) return "";
     const dapur = categories.find((c) => /dapur|runcit|grocer/i.test(c.name));
@@ -486,11 +489,18 @@ export function CheckoutShoppingListForm({
   });
 
   const computedPersonal =
-    fundingMode === "joint"
+    fundingMode === "joint" || fundingMode === "credit"
       ? "0"
       : fundingMode === "personal"
         ? (totalSen / 100).toFixed(2)
         : splitPersonal || "0";
+
+  const fundingOptions: Array<readonly ["personal" | "joint" | "split" | "credit", string]> = [
+    ["personal", "Duit Sendiri"],
+    ["joint", "Akaun Bersama"],
+    ["split", "Kongsi Dana"],
+    ...(creditCards.length > 0 ? ([["credit", "Kredit / PayLater"]] as const) : []),
+  ];
 
   return (
     <form action={formAction} className="space-y-3.5 text-xs">
@@ -541,21 +551,17 @@ export function CheckoutShoppingListForm({
 
       <div className="space-y-2 rounded-xl border border-slate-200/80 bg-white p-3">
         <p className="text-[11px] font-bold text-slate-700">Bayar guna duit mana?</p>
-        <div className="grid grid-cols-3 gap-1.5">
-          {(
-            [
-              ["personal", "Duit Sendiri"],
-              ["joint", "Akaun Bersama"],
-              ["split", "Kongsi Dana"],
-            ] as const
-          ).map(([mode, label]) => (
+        <div className={`grid gap-1.5 ${creditCards.length > 0 ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3"}`}>
+          {fundingOptions.map(([mode, label]) => (
             <button
               key={mode}
               type="button"
               onClick={() => setFundingMode(mode)}
               className={`rounded-xl px-2 py-2 text-center text-[11px] font-semibold transition ${
                 fundingMode === mode
-                  ? "bg-[#1e3a5f] text-white shadow-xs"
+                  ? mode === "credit"
+                    ? "bg-amber-600 text-white shadow-xs"
+                    : "bg-[#1e3a5f] text-white shadow-xs"
                   : "border border-slate-200 bg-slate-50/70 text-slate-700 hover:bg-slate-100"
               }`}
             >
@@ -585,6 +591,22 @@ export function CheckoutShoppingListForm({
               Baki daripada {totalLabel} akan diambil automatik daripada Akaun Bersama.
             </p>
           </label>
+        ) : fundingMode === "credit" && creditCards.length > 0 ? (
+          <div className="mt-2 space-y-1.5 rounded-xl border border-amber-200/80 bg-amber-50/60 p-2.5">
+            <span className="block text-[11px] font-semibold text-amber-900">
+              Pilih Kad / PayLater
+            </span>
+            <ModernSelect
+              name="credit_debt_id"
+              defaultValue={creditDebtId || creditCards[0].id}
+              onValueChange={setCreditDebtId}
+              options={creditCards.map((c) => ({ value: c.id, label: c.name }))}
+              ariaLabel="Pilih kad atau PayLater"
+            />
+            <p className="text-[11px] text-amber-800">
+              Baki hutang kad ini akan bertambah {totalLabel} secara automatik tanpa menolak tunai sekarang.
+            </p>
+          </div>
         ) : (
           <p className="text-[11px] text-slate-500">
             {fundingMode === "joint"

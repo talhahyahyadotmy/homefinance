@@ -33,6 +33,7 @@ const CATEGORY_LABELS: Record<string, string> = {
   vehicle: "Kenderaan",
   education: "Pendidikan",
   credit_card: "Kad Kredit",
+  paylater: "PayLater / Kredit",
   personal: "Peribadi",
   other: "Pinjaman",
 };

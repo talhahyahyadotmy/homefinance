@@ -165,6 +165,18 @@ async function runShoppingCore(form: FormData): Promise<ActionState> {
         p_category: rawCategory,
       });
     }
+    const rawCreditDebtId = form.get("credit_debt_id");
+    if (uuid(rawCreditDebtId)) {
+      const { error: creditErr } = await db.rpc("uat_link_transaction_credit_debt", {
+        p_household: sandbox.id,
+        p_transaction: String(txId),
+        p_debt_id: rawCreditDebtId,
+      });
+      if (creditErr) {
+        return mapRpcError(creditErr);
+      }
+      revalidatePath("/dashboard/debts");
+    }
     const [{ data: prof }, { data: tx }] = await Promise.all([
       db.from("profiles").select("display_name").eq("user_id", user.id).maybeSingle(),
       db.from("transactions").select("description,amount_sen").eq("id", txId).maybeSingle(),

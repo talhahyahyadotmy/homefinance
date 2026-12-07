@@ -27,7 +27,7 @@ export default async function Shopping({
     day: "2-digit",
   }).format(new Date());
 
-  const [lists, prices, actors, catRes] = sandbox
+  const [lists, prices, actors, catRes, creditDebtRes] = sandbox
     ? await Promise.all([
         db
           .from("shopping_lists")
@@ -49,12 +49,24 @@ export default async function Shopping({
           .is("archived_at", null)
           .neq("name", "UAT only")
           .order("name"),
+        db
+          .from("debt_accounts")
+          .select("id,name,debt_category")
+          .eq("household_id", sandbox.id)
+          .eq("direction", "payable")
+          .in("debt_category", ["credit_card", "paylater"])
+          .order("name"),
       ])
-    : [null, null, [], null];
+    : [null, null, [], null, null];
 
   const categories = (catRes?.data ?? []).map((c) => ({
     id: String(c.id),
     name: String(c.name),
+  }));
+  const creditCards = (creditDebtRes?.data ?? []).map((d) => ({
+    id: String(d.id),
+    name: String(d.name),
+    category: String(d.debt_category ?? "paylater"),
   }));
 
   const failed = lists?.error || prices?.error || (lists && lists.count !== lists.data?.length);
@@ -135,6 +147,7 @@ export default async function Shopping({
           historyRefs={historyRefs}
           actors={actors}
           categories={categories}
+          creditCards={creditCards}
           today={today}
         />
       )}

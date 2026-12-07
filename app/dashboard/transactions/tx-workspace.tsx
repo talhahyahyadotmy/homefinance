@@ -8,6 +8,7 @@ import {
   TransactionInlineForm,
   TransferInlineForm,
   type CategoryOption,
+  type CreditCardOption,
   type TxPrefill,
 } from "./tx-forms";
 
@@ -156,6 +157,7 @@ export function TxWorkspace({
   deletedRows,
   deletedTotalCount,
   categories,
+  creditCards = [],
   actors,
   externalMap,
   txMetaMap,
@@ -169,6 +171,7 @@ export function TxWorkspace({
   deletedRows: HistoryPageRow[];
   deletedTotalCount: number;
   categories: readonly CategoryOption[];
+  creditCards?: readonly CreditCardOption[];
   actors: ActorProfile[];
   externalMap: Record<string, number>;
   txMetaMap: Record<string, TxMeta>;
@@ -674,6 +677,7 @@ export function TxWorkspace({
               <TransactionInlineForm
                 today={today}
                 categories={categories}
+                creditCards={creditCards}
                 prefill={prefill}
                 onCancel={() => {
                   setDrawer("none");

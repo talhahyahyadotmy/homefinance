@@ -89,7 +89,15 @@ export default async function Transactions({
   });
   const selectedKind = activeQuery.kind;
 
-  const [activeResult, deletedResult, catResult, resolvedActors, draftsRes, webhookStatusRes] = sandbox
+  const [
+    activeResult,
+    deletedResult,
+    catResult,
+    resolvedActors,
+    draftsRes,
+    webhookStatusRes,
+    creditCardsRes,
+  ] = sandbox
     ? await Promise.all([
         db.rpc("uat_transactions_page", {
           p_household: sandbox.id,
@@ -123,8 +131,21 @@ export default async function Transactions({
           .order("created_at", { ascending: false })
           .limit(20),
         db.rpc("get_uat_ebill_webhook_status", { p_household: sandbox.id }),
+        db
+          .from("debt_accounts")
+          .select("id,name")
+          .eq("household_id", sandbox.id)
+          .eq("direction", "payable")
+          .in("debt_category", ["credit_card", "paylater"])
+          .order("name"),
       ])
-    : [null, null, null, [], null, null];
+    : [null, null, null, [], null, null, null];
+
+  const creditCards =
+    creditCardsRes && !creditCardsRes.error && Array.isArray(creditCardsRes.data)
+      ? creditCardsRes.data.map((c) => ({ id: String(c.id), name: String(c.name) }))
+      : [];
+  const creditCardNameById = new Map(creditCards.map((c) => [c.id, c.name]));
 
   const pendingDrafts: ExpenseDraftRow[] =
     draftsRes && !draftsRes.error && Array.isArray(draftsRes.data)
@@ -181,6 +202,7 @@ export default async function Transactions({
   let externalFailed = false;
   const externalMap: Record<string, number> = {};
   const txCategoryIdMap: Record<string, string> = {};
+  const txCreditDebtIdMap: Record<string, string> = {};
 
   if (sandbox && activePage && deletedPage && !activeResult?.error && !deletedResult?.error) {
     const allTxIds = [
@@ -190,13 +212,29 @@ export default async function Transactions({
     if (allTxIds.length > 0) {
       const txCatsRes = await db
         .from("transactions")
-        .select("id,category_id")
+        .select("id,category_id,credit_debt_id")
         .eq("household_id", sandbox.id)
         .in("id", allTxIds);
       if (!txCatsRes.error && txCatsRes.data) {
         for (const row of txCatsRes.data) {
           if (row.category_id) {
             txCategoryIdMap[String(row.id)] = String(row.category_id);
+          }
+          if (row.credit_debt_id) {
+            txCreditDebtIdMap[String(row.id)] = String(row.credit_debt_id);
+          }
+        }
+      } else if (txCatsRes.error) {
+        const fallbackCats = await db
+          .from("transactions")
+          .select("id,category_id")
+          .eq("household_id", sandbox.id)
+          .in("id", allTxIds);
+        if (!fallbackCats.error && fallbackCats.data) {
+          for (const row of fallbackCats.data) {
+            if (row.category_id) {
+              txCategoryIdMap[String(row.id)] = String(row.category_id);
+            }
           }
         }
       }
@@ -255,8 +293,13 @@ export default async function Transactions({
         (rawCatId && categoryNameById.get(rawCatId)) ||
         fallbackCategoryByKind[r.kind] ||
         "Perbelanjaan Umum";
+      const linkedCreditName = txCreditDebtIdMap[r.id]
+        ? creditCardNameById.get(txCreditDebtIdMap[r.id])
+        : undefined;
       let fundingLabel = "Akaun Bersama";
-      if (r.kind === "savings" || r.kind === "transfer") {
+      if (linkedCreditName) {
+        fundingLabel = linkedCreditName;
+      } else if (r.kind === "savings" || r.kind === "transfer") {
         fundingLabel = "Akaun Bersama";
       } else if (r.kind === "income" || r.kind === "receivable_collection") {
         fundingLabel = "Duit Masuk";
@@ -363,6 +406,7 @@ export default async function Transactions({
             deletedRows={deletedPage.rows}
             deletedTotalCount={deletedPage.total_count}
             categories={categories}
+            creditCards={creditCards}
             actors={actors}
             externalMap={externalMap}
             txMetaMap={txMetaMap}

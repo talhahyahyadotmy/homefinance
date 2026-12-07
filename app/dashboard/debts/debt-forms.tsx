@@ -280,6 +280,7 @@ export function CreateDebtForm({
               { value: "vehicle", label: "Kenderaan" },
               { value: "education", label: "Pendidikan" },
               { value: "credit_card", label: "Kad Kredit" },
+              { value: "paylater", label: "PayLater / Kredit (TikTok, RYT, SPay)" },
               { value: "personal", label: "Peribadi" },
               { value: "other", label: "Lain-lain" },
             ]}
@@ -646,6 +647,7 @@ export function EditDebtMetaForm({
               { value: "vehicle", label: "Kenderaan" },
               { value: "education", label: "Pendidikan" },
               { value: "credit_card", label: "Kad Kredit" },
+              { value: "paylater", label: "PayLater / Kredit (TikTok, RYT, SPay)" },
               { value: "personal", label: "Peribadi" },
               { value: "other", label: "Lain-lain" },
             ]}

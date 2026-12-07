@@ -216,13 +216,24 @@ export async function manageTransactionState(
     if (error) return mapRpcError(error);
 
     const rawCategory = form.get("category_id");
+    const targetTxId = typeof savedTxId === "string" && isUuid(savedTxId) ? savedTxId : id;
     if ((operation === "create" || operation === "edit") && isUuid(rawCategory)) {
-      const targetTxId = typeof savedTxId === "string" && isUuid(savedTxId) ? savedTxId : id;
       await db.rpc("uat_set_transaction_category", {
         p_household: sandbox.id,
         p_transaction: targetTxId,
         p_category: rawCategory,
       });
+    }
+
+    const rawCreditDebtId = form.get("credit_debt_id");
+    if (operation === "create" && payload.kind === "expense" && isUuid(rawCreditDebtId)) {
+      const { error: creditErr } = await db.rpc("uat_link_transaction_credit_debt", {
+        p_household: sandbox.id,
+        p_transaction: targetTxId,
+        p_debt_id: rawCreditDebtId,
+      });
+      if (creditErr) return mapRpcError(creditErr);
+      revalidatePath("/dashboard/debts");
     }
 
     if (operation === "create" && payload.kind === "expense" && typeof payload.amount_sen === "number") {
@@ -235,10 +246,13 @@ export async function manageTransactionState(
         actorName: prof?.display_name,
         description: String(payload.description ?? "perbelanjaan"),
         amountSen: payload.amount_sen,
-        categoryLabel: "Perbelanjaan Baharu",
+        categoryLabel: isUuid(rawCreditDebtId) ? "Perbelanjaan PayLater / Kredit" : "Perbelanjaan Baharu",
       });
     }
     revalidateTxAll();
+    if (operation === "soft_delete" || operation === "restore") {
+      revalidatePath("/dashboard/debts");
+    }
     if (operation === "create") return okSaved("Perbelanjaan baharu berjaya direkodkan.");
     if (operation === "edit") return okSaved("Perubahan rekod disimpan.");
     if (operation === "soft_delete") return okSaved("Rekod dipindahkan ke Tong Kitar Semula.");

@@ -15,7 +15,7 @@ import {
 
 const path = "/dashboard/debts";
 const MAX_DEBT_SEN = 1_000_000_000_000;
-const DEBT_CATEGORIES = new Set(["home", "vehicle", "education", "credit_card", "personal", "other"]);
+const DEBT_CATEGORIES = new Set(["home", "vehicle", "education", "credit_card", "paylater", "personal", "other"]);
 
 const uuid = (v: unknown): v is string =>
   typeof v === "string" &&
@@ -232,9 +232,17 @@ export async function createDebtState(
     fieldErrors.direction = "Pilih jenis hutang yang sah.";
   }
 
+  const rawCategoryStr = typeof form.get("category") === "string" ? String(form.get("category")).trim() : "";
+  const isRevolving = rawCategoryStr === "credit_card" || rawCategoryStr === "paylater";
   const principal = parseMyrToSen(cleanMyr(form.get("principal")));
-  if (principal === null || principal <= 0 || principal > MAX_DEBT_SEN) {
-    fieldErrors.principal = "Masukkan baki semasa melebihi RM 0.00 (cth: 158163.48).";
+  if (
+    principal === null ||
+    (isRevolving ? principal < 0 : principal <= 0) ||
+    principal > MAX_DEBT_SEN
+  ) {
+    fieldErrors.principal = isRevolving
+      ? "Masukkan baki semasa RM 0.00 atau lebih (cth: 0.00 atau 250.00)."
+      : "Masukkan baki semasa melebihi RM 0.00 (cth: 158163.48).";
   }
 
   const rawOpening = form.get("opening");
