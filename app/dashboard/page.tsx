@@ -547,7 +547,7 @@ export default async function Dashboard({
               className="order-2 lg:order-1 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4"
             >
             {/* KPI 1: Perlu dibayar */}
-            <article className="zaimu-card flex flex-col justify-between p-3.5 sm:p-5">
+            <article className="zaimu-card flex min-w-0 flex-col justify-between p-3.5 sm:p-5">
               <div className="flex items-start justify-between gap-2">
                 <span className="zaimu-squircle bg-blue-50 text-blue-700">
                   <Icon path="M5 3h14v18l-3-2-4 2-4-2-3 2z M8 8h8 M8 12h6" />
@@ -565,7 +565,7 @@ export default async function Dashboard({
                 <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                   Perlu dibayar
                 </p>
-                <p className="zaimu-money mt-1 text-lg font-bold tracking-tight text-slate-900 sm:text-2xl">
+                <p className="zaimu-money mt-1 whitespace-nowrap text-lg font-bold tracking-tight text-slate-900 xl:text-2xl">
                   {money(k?.required)}
                 </p>
                 {k ? (
@@ -585,7 +585,7 @@ export default async function Dashboard({
             </article>
 
             {/* KPI 2: Bil diselesaikan */}
-            <article className="zaimu-card flex flex-col justify-between p-3.5 sm:p-5">
+            <article className="zaimu-card flex min-w-0 flex-col justify-between p-3.5 sm:p-5">
               <div className="flex items-start justify-between gap-2">
                 <span className="zaimu-squircle bg-emerald-50 text-emerald-700">
                   <Icon path="M20 6L9 17l-5-5" />
@@ -603,7 +603,7 @@ export default async function Dashboard({
                 <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                   Bil diselesaikan
                 </p>
-                <p className="zaimu-money mt-1 text-lg font-bold tracking-tight text-slate-900 sm:text-2xl">
+                <p className="zaimu-money mt-1 whitespace-nowrap text-lg font-bold tracking-tight text-slate-900 xl:text-2xl">
                   {money(k?.paid)}
                 </p>
                 {k && k.progress != null ? (
@@ -633,7 +633,7 @@ export default async function Dashboard({
             </article>
 
             {/* KPI 3: Tunggakan lampau -> links directly to overdue filter! */}
-            <article className="zaimu-card flex flex-col justify-between p-3.5 sm:p-5">
+            <article className="zaimu-card flex min-w-0 flex-col justify-between p-3.5 sm:p-5">
               <div className="flex items-start justify-between gap-2">
                 <span
                   className={`zaimu-squircle ${
@@ -655,7 +655,7 @@ export default async function Dashboard({
                 <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                   Tunggakan lampau
                 </p>
-                <p className="zaimu-money mt-1 text-lg font-bold tracking-tight text-slate-900 sm:text-2xl">
+                <p className="zaimu-money mt-1 whitespace-nowrap text-lg font-bold tracking-tight text-slate-900 xl:text-2xl">
                   {money(k?.arrears)}
                 </p>
                 <p className="mt-1.5 text-[11px] leading-relaxed text-slate-600 sm:text-xs">
@@ -669,7 +669,7 @@ export default async function Dashboard({
             </article>
 
             {/* KPI 4: Aliran keluar bulan ini */}
-            <article className="zaimu-card-tint flex flex-col justify-between p-3.5 sm:p-5">
+            <article className="zaimu-card-tint flex min-w-0 flex-col justify-between p-3.5 sm:p-5">
               <div className="flex items-start justify-between gap-2">
                 <span className="zaimu-squircle bg-white/85 text-blue-700 shadow-xs">
                   <Icon path="M4 20V10 M10 20V4 M16 20V14 M22 20H2" />
@@ -687,7 +687,7 @@ export default async function Dashboard({
                 <p className="text-[11px] font-semibold uppercase tracking-wide text-blue-900/75">
                   Aliran keluar · {monthLabel.split(" ")[0]}
                 </p>
-                <p className="zaimu-money mt-1 text-lg font-bold tracking-tight text-blue-950 sm:text-2xl">
+                <p className="zaimu-money mt-1 whitespace-nowrap text-lg font-bold tracking-tight text-blue-950 xl:text-2xl">
                   {money(c?.sum)}
                 </p>
                 <p className="mt-1.5 text-[11px] leading-relaxed text-blue-900/75 sm:text-xs">
@@ -747,11 +747,11 @@ export default async function Dashboard({
                       return (
                         <li
                           key={event.event_id}
-                          className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm"
+                          className="flex items-start justify-between gap-3 py-3 text-sm"
                         >
-                          <div className="flex min-w-0 items-center gap-3">
+                          <div className="flex min-w-0 flex-1 items-start gap-3">
                             <span
-                              className={`zaimu-squircle ${st.bg}`}
+                              className={`zaimu-squircle shrink-0 ${st.bg}`}
                               style={{ width: "2.1rem", height: "2.1rem", borderRadius: ".65rem" }}
                             >
                               <Icon
@@ -763,10 +763,10 @@ export default async function Dashboard({
                                 size={15}
                               />
                             </span>
-                            <div className="min-w-0">
+                            <div className="min-w-0 flex-1">
                               <p className="truncate font-semibold text-slate-900">{event.title}</p>
                               <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
-                                <span>{formatHumanDate(event.due_on)}</span>
+                                <span className="whitespace-nowrap">{formatHumanDate(event.due_on)}</span>
                                 <span aria-hidden="true">·</span>
                                 <span className="zaimu-status" data-kind={st.kind}>
                                   {st.label}
@@ -779,7 +779,7 @@ export default async function Dashboard({
                               </div>
                             </div>
                           </div>
-                          <b className="zaimu-money text-sm font-bold text-slate-900">
+                          <b className="zaimu-money shrink-0 whitespace-nowrap pt-0.5 text-right text-sm font-bold text-slate-900">
                             {event.date_status === "noncash_reminder"
                               ? "Peringatan"
                               : event.amount === null

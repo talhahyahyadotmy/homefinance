@@ -3,7 +3,7 @@ import { HeaderActionDrawer } from "../header-action-drawer";
 import { SandboxEmpty } from "../module-ui";
 import { fetchHouseholdActors } from "../../../lib/household-actors";
 import { uatContext } from "../../../lib/uat-context";
-import { createAsset, recordService, payService, updateServiceMeta } from "./actions";
+import { createAsset, updateAssetMeta, recordService, payService, updateServiceMeta } from "./actions";
 import { AssetCreateForm } from "./asset-create-form";
 import {
   AssetCardDeck,
@@ -20,6 +20,7 @@ const msgs: Record<string, string> = {
   invalid: "Semak input, amaun dan tarikh.",
   error: "Operasi tidak berjaya. Semak butiran, sumber dana atau rekod sedia ada.",
   asset: "Aset baharu berjaya disimpan.",
+  asset_updated: "Maklumat aset berjaya dikemas kini.",
   service: "Rekod servis disimpan tanpa mencipta pembayaran.",
   paid: "Invois servis berjaya dibayar dalam satu transaksi.",
 };
@@ -119,7 +120,7 @@ export default async function Assets({
   for (const a of rows) {
     const checks: Array<[string, string | null]> = [
       ["Roadtax Tamat", a.road_tax_until],
-      ["Insurans Tamat", a.insurance_until],
+      ["Takaful Tamat", a.insurance_until],
       ["Waranti Tamat", a.warranty_until],
     ];
     for (const [label, dt] of checks) {
@@ -142,7 +143,7 @@ export default async function Assets({
       <HeaderActionDrawer
         eyebrow="Inventori & Penyelenggaraan"
         title="Aset & Servis"
-        subtitle="Pantau servis kenderaan, roadtax serta tempoh waranti peralatan elektronik rumah."
+        subtitle="Pantau servis kenderaan, roadtax, takaful serta tempoh waranti peralatan elektronik rumah."
         actionLabel="Daftar Aset"
         drawerTitle="Daftar Aset Keluarga Baharu"
         drawerHint="Medan borang bertukar pintar mengikut jenis aset (Kenderaan vs Elektronik/Waranti)."
@@ -257,6 +258,7 @@ export default async function Assets({
             recordServiceAction={recordService}
             payServiceAction={payService}
             updateServiceMetaAction={updateServiceMeta}
+            updateAssetMetaAction={updateAssetMeta}
           />
         </>
       )}

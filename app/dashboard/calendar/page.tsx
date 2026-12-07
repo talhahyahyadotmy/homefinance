@@ -173,40 +173,42 @@ export default async function Calendar({
 
           {/* Desktop 4-KPI Forecast Strip */}
           <section className="hidden sm:grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <div className="zaimu-card p-4">
+            <div className="zaimu-card min-w-0 p-4">
               <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                 Keperluan tunai ({pageData.days} hari)
               </p>
-              <p className="zaimu-money mt-1 text-2xl font-bold text-slate-900">
+              <p className="zaimu-money mt-1 whitespace-nowrap text-xl font-bold text-slate-900 xl:text-2xl">
                 {money(pageData.summary.known)}
               </p>
               <p className="mt-1 text-[11px] text-slate-500">Hingga {pageData.until}</p>
             </div>
-            <div className="zaimu-card p-4">
+            <div className="zaimu-card min-w-0 p-4">
               <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                 Amaun disahkan
               </p>
-              <p className="zaimu-money mt-1 text-2xl font-bold text-slate-900">
+              <p className="zaimu-money mt-1 whitespace-nowrap text-xl font-bold text-slate-900 xl:text-2xl">
                 {money(pageData.summary.confirmed)}
               </p>
               <p className="mt-1 text-[11px] text-slate-500">Bil &amp; komitmen muktamad</p>
             </div>
-            <div className="zaimu-card p-4">
+            <div className="zaimu-card min-w-0 p-4">
               <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                Anggaran &amp; belian
+                Bil anggaran &amp; rancangan
               </p>
-              <p className="zaimu-money mt-1 text-2xl font-bold text-slate-900">
+              <p className="zaimu-money mt-1 whitespace-nowrap text-xl font-bold text-slate-900 xl:text-2xl">
                 {money(pageData.summary.estimated)}
               </p>
               <p className="mt-1 text-[11px] text-slate-500">
-                +{pageData.summary.unknownCount} item tanpa amaun (bukan RM0)
+                {pageData.summary.unknownCount > 0
+                  ? `Anggaran awal · +${pageData.summary.unknownCount} belum ada harga`
+                  : "Bil belum muktamad & senarai belian"}
               </p>
             </div>
-            <div className="zaimu-card p-4">
+            <div className="zaimu-card min-w-0 p-4">
               <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                 Lewat tarikh
               </p>
-              <p className="zaimu-money mt-1 text-2xl font-bold text-rose-700">
+              <p className="zaimu-money mt-1 whitespace-nowrap text-xl font-bold text-rose-700 xl:text-2xl">
                 {money(pageData.summary.priorDateKnown)}
               </p>
               <p className="mt-1 text-[11px] text-slate-500">

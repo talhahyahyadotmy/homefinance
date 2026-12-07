@@ -114,11 +114,11 @@ export function DebtsWorkspace({
           </div>
 
           <div className="grid grid-cols-2 gap-3 lg:col-span-5">
-            <div className="rounded-xl border border-white/15 bg-white/10 p-3.5">
+            <div className="min-w-0 rounded-xl border border-white/15 bg-white/10 p-3.5">
               <p className="text-[11px] font-semibold uppercase tracking-wide text-blue-200">
                 Komitmen Bulanan
               </p>
-              <p className="zaimu-money mt-1 text-lg font-extrabold">
+              <p className="zaimu-money mt-1 whitespace-nowrap text-base font-extrabold xl:text-lg">
                 {totalMonthlyCommitment > 0
                   ? money(totalMonthlyCommitment)
                   : totalReceivable !== null && totalReceivable > 0
@@ -135,11 +135,11 @@ export function DebtsWorkspace({
                     : "Isi ansuran bulanan"}
               </p>
             </div>
-            <div className="rounded-xl border border-white/15 bg-white/10 p-3.5">
+            <div className="min-w-0 rounded-xl border border-white/15 bg-white/10 p-3.5">
               <p className="text-[11px] font-semibold uppercase tracking-wide text-blue-200">
                 Disahkan Bulan Ini
               </p>
-              <p className="zaimu-money mt-1 text-lg font-extrabold">
+              <p className="zaimu-money mt-1 whitespace-nowrap text-base font-extrabold xl:text-lg">
                 {verifiedCount} / {rows.length}
               </p>
               <p className="mt-0.5 text-[11px] text-blue-200/90">Baki sepadan penyata</p>

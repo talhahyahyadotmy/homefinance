@@ -118,6 +118,52 @@ export async function createAsset(form: FormData) {
   finish(error ? "error" : "asset");
 }
 
+export async function updateAssetMeta(form: FormData) {
+  const { db, sandbox } = await uatContext();
+  const asset = form.get("asset");
+  const name = form.get("name");
+  const km = integer(form.get("km"), 10000000);
+  const road = optDate(form.get("road"));
+  const insurance = optDate(form.get("insurance"));
+  const warranty = optDate(form.get("warranty"));
+  const serialNo = optText(form.get("serial_no"), 120);
+  const plateNo = optText(form.get("plate_no"), 40);
+  const merchant = optText(form.get("merchant"), 120);
+
+  if (
+    !sandbox ||
+    !uuid(asset) ||
+    typeof name !== "string" ||
+    !name.trim() ||
+    name.length > 120 ||
+    km === undefined ||
+    road === undefined ||
+    insurance === undefined ||
+    warranty === undefined ||
+    serialNo === undefined ||
+    plateNo === undefined ||
+    merchant === undefined
+  ) {
+    finish("invalid");
+  }
+
+  const { error } = await db.rpc("update_uat_asset_meta", {
+    p_household: sandbox.id,
+    p_asset: asset,
+    p_name: name.trim(),
+    p_km: km,
+    p_road_tax: road,
+    p_insurance: insurance,
+    p_warranty: warranty,
+    p_plate_no: plateNo,
+    p_serial_no: serialNo,
+    p_merchant: merchant,
+  });
+  revalidatePath("/dashboard/calendar");
+  revalidatePath("/dashboard");
+  finish(error ? "error" : "asset_updated");
+}
+
 export async function recordService(form: FormData) {
   const { db, sandbox } = await uatContext();
   const req = form.get("request");

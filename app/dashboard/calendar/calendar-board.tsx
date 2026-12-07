@@ -39,7 +39,7 @@ function buildWeekStrip(asOf: string) {
 function formatCalendarTitle(title: string): string {
   return title
     .replace(/ · road_tax$/i, " · Cukai Jalan")
-    .replace(/ · insurance$/i, " · Insurans")
+    .replace(/ · insurance$/i, " · Takaful")
     .replace(/ · warranty$/i, " · Waranti")
     .replace(/ · unpaid service$/i, " · Invois Servis");
 }
@@ -81,7 +81,7 @@ function eventVisual(row: CalendarRow) {
       row.event_type === "road_tax"
         ? "Cukai jalan"
         : row.event_type === "insurance"
-          ? "Insurans aset"
+          ? "Takaful aset"
           : row.event_type === "warranty" || row.date_status === "noncash_reminder"
             ? "Waranti aset"
             : "Servis aset";

@@ -113,11 +113,11 @@ export function AssetCreateForm({
               />
             </div>
             <div className="space-y-1 font-medium text-slate-700">
-              <span>Due Date Insurans</span>
+              <span>Due Date Takaful</span>
               <ModernDatePicker
                 name="insurance"
                 placeholder="Pilih tarikh"
-                ariaLabel="Due Date insurans"
+                ariaLabel="Due Date takaful"
               />
             </div>
           </>

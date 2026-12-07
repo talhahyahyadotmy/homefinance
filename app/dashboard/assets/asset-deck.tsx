@@ -116,6 +116,7 @@ export function AssetCardDeck({
   recordServiceAction,
   payServiceAction,
   updateServiceMetaAction,
+  updateAssetMetaAction,
 }: {
   assets: AssetRecord[];
   dueList: MaintenanceDueRecord[];
@@ -126,9 +127,11 @@ export function AssetCardDeck({
   recordServiceAction: (formData: FormData) => void | Promise<void>;
   payServiceAction: (formData: FormData) => void | Promise<void>;
   updateServiceMetaAction?: (formData: FormData) => void | Promise<void>;
+  updateAssetMetaAction?: (formData: FormData) => void | Promise<void>;
 }) {
   const [selectedId, setSelectedId] = useState<string>(assets[0]?.id ?? "");
   const [showServiceForm, setShowServiceForm] = useState(false);
+  const [showEditAsset, setShowEditAsset] = useState(false);
   const [reqKey, setReqKey] = useState(() =>
     typeof crypto !== "undefined" && "randomUUID" in crypto
       ? crypto.randomUUID()
@@ -230,11 +233,11 @@ export function AssetCardDeck({
         ? `${active.merchant}${activePrice ? ` · ${activePrice}` : ""}`
         : "Resit & waranti digital";
 
-  const statusHeading = isVehicle ? "Roadtax & Insurans" : "Status Waranti";
+  const statusHeading = isVehicle ? "Roadtax & Takaful" : "Status Waranti";
   const vehicleDocSummary = (() => {
     const parts: string[] = [];
     if (active.road_tax_until) parts.push(`Roadtax: ${active.road_tax_until}`);
-    if (active.insurance_until) parts.push(`Insurans: ${active.insurance_until}`);
+    if (active.insurance_until) parts.push(`Takaful: ${active.insurance_until}`);
     if (active.warranty_until) parts.push(`Waranti: ${active.warranty_until}`);
     return parts.length > 0 ? parts.join(" · ") : "Belum direkodkan";
   })();
@@ -398,17 +401,169 @@ export function AssetCardDeck({
             <p className="mt-0.5 text-xs text-slate-500">{purchaseSubtitle}</p>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setShowServiceForm((v) => !v)}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#1e3a5f] px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-600"
-          >
-            <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
-              {showServiceForm ? <path d="M5 10h10" /> : <path d="M10 4v12M4 10h12" />}
-            </svg>
-            <span>{showServiceForm ? "Tutup Borang" : "Rekod Servis"}</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {updateAssetMetaAction && (
+              <button
+                type="button"
+                onClick={() => {
+                  setShowEditAsset((v) => !v);
+                  setShowServiceForm(false);
+                }}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-blue-300 hover:bg-blue-50/50 hover:text-blue-800"
+              >
+                <span>{showEditAsset ? "Tutup Sunting" : "Sunting Aset"}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setShowServiceForm((v) => !v);
+                setShowEditAsset(false);
+              }}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#1e3a5f] px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-600"
+            >
+              <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+                {showServiceForm ? <path d="M5 10h10" /> : <path d="M10 4v12M4 10h12" />}
+              </svg>
+              <span>{showServiceForm ? "Tutup Borang" : "Rekod Servis"}</span>
+            </button>
+          </div>
         </div>
+
+        {/* Inline Edit Asset Metadata Form (Roadtax, Takaful, Waranti, Plat, Mileage) */}
+        {showEditAsset && updateAssetMetaAction && (
+          <section className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/80 p-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-bold text-slate-900">
+                Sunting Maklumat Aset
+              </p>
+              <span className="text-[11px] text-slate-500">
+                Kemas kini tarikh Roadtax, Takaful, Waranti atau mileage
+              </span>
+            </div>
+            <form
+              key={`edit-asset-${active.id}`}
+              action={updateAssetMetaAction}
+              className="space-y-3 text-xs"
+            >
+              <input type="hidden" name="asset" value={active.id} />
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <label className="block space-y-1 font-semibold text-slate-700">
+                  <span>Nama Aset</span>
+                  <input
+                    name="name"
+                    defaultValue={active.name}
+                    required
+                    maxLength={120}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-900"
+                  />
+                </label>
+                <label className="block space-y-1 font-semibold text-slate-700">
+                  <span>Penjual / Pusat Servis</span>
+                  <input
+                    name="merchant"
+                    defaultValue={active.merchant ?? ""}
+                    maxLength={120}
+                    placeholder="cth: Perodua Sale Kluang"
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-900"
+                  />
+                </label>
+              </div>
+
+              {isVehicle ? (
+                <>
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    <label className="block space-y-1 font-semibold text-slate-700">
+                      <span>No. Plat</span>
+                      <input
+                        name="plate_no"
+                        defaultValue={active.plate_no ?? ""}
+                        maxLength={40}
+                        placeholder="cth: JUK 7156"
+                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-900"
+                      />
+                    </label>
+                    <label className="block space-y-1 font-semibold text-slate-700">
+                      <span>Mileage Semasa (km)</span>
+                      <input
+                        type="number"
+                        name="km"
+                        defaultValue={active.odometer_km !== null ? String(active.odometer_km) : ""}
+                        min={0}
+                        max={10000000}
+                        placeholder="cth: 114540"
+                        className="zaimu-money w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-900"
+                      />
+                    </label>
+                  </div>
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    <div className="space-y-1 font-semibold text-slate-700">
+                      <span>Due Date Roadtax</span>
+                      <ModernDatePicker
+                        name="road"
+                        defaultValue={active.road_tax_until ?? ""}
+                        placeholder="Pilih tarikh"
+                        ariaLabel="Due Date roadtax"
+                      />
+                    </div>
+                    <div className="space-y-1 font-semibold text-slate-700">
+                      <span>Due Date Takaful</span>
+                      <ModernDatePicker
+                        name="insurance"
+                        defaultValue={active.insurance_until ?? ""}
+                        placeholder="Pilih tarikh"
+                        ariaLabel="Due Date takaful"
+                      />
+                    </div>
+                  </div>
+                  <input type="hidden" name="warranty" value={active.warranty_until ?? ""} />
+                  <input type="hidden" name="serial_no" value={active.serial_no ?? ""} />
+                </>
+              ) : (
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  <label className="block space-y-1 font-semibold text-slate-700">
+                    <span>No. Siri / Model</span>
+                    <input
+                      name="serial_no"
+                      defaultValue={active.serial_no ?? ""}
+                      maxLength={120}
+                      placeholder="cth: SM-510RT-8821"
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-900"
+                    />
+                  </label>
+                  <div className="space-y-1 font-semibold text-slate-700">
+                    <span>Due Date Waranti</span>
+                    <ModernDatePicker
+                      name="warranty"
+                      defaultValue={active.warranty_until ?? ""}
+                      placeholder="Pilih tarikh"
+                      ariaLabel="Due Date waranti"
+                    />
+                  </div>
+                  <input type="hidden" name="road" value={active.road_tax_until ?? ""} />
+                  <input type="hidden" name="insurance" value={active.insurance_until ?? ""} />
+                  <input type="hidden" name="plate_no" value={active.plate_no ?? ""} />
+                </div>
+              )}
+
+              <div className="flex justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setShowEditAsset(false)}
+                  className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  className="rounded-lg bg-[#1e3a5f] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-blue-600"
+                >
+                  Simpan Perubahan
+                </button>
+              </div>
+            </form>
+          </section>
+        )}
 
         {/* Inline Quick Record Service Form (Compact Preview Layout) */}
         {showServiceForm && (
@@ -630,43 +785,48 @@ export function AssetCardDeck({
                           isHistorical ? "bg-slate-400" : "bg-blue-600"
                         }`}
                       />
-                      <div className="flex flex-wrap items-start justify-between gap-2">
-                        <div className="min-w-0 flex-1 space-y-1.5">
+                      <div className="space-y-1.5">
+                        {/* Row 1: Date & Mileage pills + Price */}
+                        <div className="flex items-start justify-between gap-2">
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="inline-flex items-center rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-700 ring-1 ring-blue-100">
+                            <span className="inline-flex items-center whitespace-nowrap rounded-full bg-blue-50 px-2 py-0.5 text-[10.5px] font-bold text-blue-700 ring-1 ring-blue-100">
                               {s.serviced_on}
                             </span>
                             {isVehicle &&
                               (s.odometer_km !== null ? (
-                                <span className="zaimu-money inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-700">
+                                <span className="zaimu-money inline-flex items-center whitespace-nowrap rounded-full bg-slate-100 px-2 py-0.5 text-[10.5px] font-bold text-slate-700">
                                   {s.odometer_km.toLocaleString("ms-MY")} km
                                 </span>
                               ) : (
-                                <span className="inline-flex items-center rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700 ring-1 ring-amber-200/80">
+                                <span className="inline-flex items-center whitespace-nowrap rounded-full bg-amber-50 px-2 py-0.5 text-[10.5px] font-semibold text-amber-700 ring-1 ring-amber-200/80">
                                   Kemas kini mileage
                                 </span>
                               ))}
                           </div>
-                          <p className="line-clamp-2 text-xs font-bold leading-snug text-slate-900">
-                            {headline}
-                          </p>
-                          <p className="text-[11px] text-slate-500">
-                            {s.merchant || "Pusat Servis"}
-                          </p>
-                        </div>
-                        <div className="flex shrink-0 flex-col items-end gap-1">
-                          <span className="zaimu-money text-xs font-extrabold text-slate-900">
+                          <span className="zaimu-money shrink-0 whitespace-nowrap pt-0.5 text-sm font-extrabold text-slate-900">
                             {totalNum > 0 ? money(totalNum) : "Percuma / Waranti"}
                           </span>
-                          <div className="flex flex-wrap items-center justify-end gap-1.5">
+                        </div>
+
+                        {/* Row 2: Full-width concise headline */}
+                        <p className="line-clamp-2 text-[13px] font-bold leading-snug text-slate-900">
+                          {headline}
+                        </p>
+
+                        {/* Row 3: Workshop + Actor & Status badges */}
+                        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
+                          <p className="min-w-0 text-[11.5px] font-medium text-slate-500">
+                            {s.merchant || "Pusat Servis"}
+                          </p>
+                          <div className="flex flex-wrap items-center gap-1.5">
                             {actor && <ActorBadge name={actor.name} variant={actor.variant} />}
                             {isHistorical && (
-                              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                              <span className="whitespace-nowrap rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
                                 Sejarah Lama
                               </span>
                             )}
                             {unpaid && (
-                              <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-semibold text-rose-700">
+                              <span className="whitespace-nowrap rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-semibold text-rose-700">
                                 Belum bayar
                               </span>
                             )}
