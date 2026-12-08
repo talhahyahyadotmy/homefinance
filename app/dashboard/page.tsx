@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ForecastPanel, type HorizonForecast } from "./forecast-panel";
+import { KpiCarousel, type KpiCarouselItem } from "./kpi-carousel";
 import { IslamicCornerOrnament } from "./islamic-motifs";
 import { DashboardAttentionMobile } from "./dashboard-attention-mobile";
 import { uatContext } from "../../lib/uat-context";
@@ -14,8 +14,6 @@ const money = (v: number | null | undefined) =>
   v == null || sen(v) === null
     ? "—"
     : new Intl.NumberFormat("ms-MY", { style: "currency", currency: "MYR" }).format(v / 100);
-
-const horizons = [7, 14, 30, 90];
 
 const contributionMeta: Record<string, { label: string; color: string; dot: string }> = {
   you: { label: "Dana peribadi anda", color: "#1e3a5f", dot: "bg-[#1e3a5f]" },
@@ -109,14 +107,9 @@ function eventStatusMeta(dateStatus: string, eventType: string, dueOn: string, t
   return { label: "Akan datang", kind: "neutral", bg: "bg-slate-100 text-slate-700" };
 }
 
-export default async function Dashboard({
-  searchParams,
-}: {
-  searchParams: Promise<{ days?: string }>;
-}) {
+export default async function Dashboard() {
   const { db, user, member, sandbox } = await uatContext();
-  const { days: raw } = await searchParams;
-  const days = horizons.includes(Number(raw)) ? Number(raw) : 30;
+  const days = 30;
   const today = new Intl.DateTimeFormat("sv-SE", {
     timeZone: "Asia/Kuala_Lumpur",
     year: "numeric",
@@ -234,27 +227,6 @@ export default async function Dashboard({
         }
       : null;
 
-  const forecasts: Record<number, HorizonForecast | null> = {};
-  for (const d of horizons) {
-    const ov =
-      sandbox && result && !result.error ? parseOverview(result.data, sandbox.id, user.id, d) : null;
-    if (ov?.f) {
-      const endDate = new Date(`${asOf}T00:00:00Z`);
-      endDate.setUTCDate(endDate.getUTCDate() + d - 1);
-      forecasts[d] = {
-        days: d,
-        until: endDate.toISOString().slice(0, 10),
-        confirmed: ov.f.confirmed,
-        estimate: ov.f.estimate,
-        known: ov.f.known,
-        unknown: ov.f.unknown,
-        reminders: ov.f.reminders,
-      };
-    } else {
-      forecasts[d] = null;
-    }
-  }
-
   const period = asOf.slice(0, 7);
   const monthLabel = formatMonthLabel(period);
   const shortMonth = monthLabel.split(" ")[0] || period;
@@ -275,11 +247,116 @@ export default async function Dashboard({
   const progressPct = Math.min(100, Math.max(0, k?.progress ?? 0));
   const activeContributions = c ? c.groups.filter((item) => item.amount > 0) : [];
 
+  // Derive scheduled Debt / PayLater summary for KPI carousel (zero extra DB roundtrip)
+  const activeScheduledDebts = dueDebtsRes?.data ?? [];
+  const nextDebtAlert = debtAlertRows[0] ?? null;
+  const totalMonthlyDebtSen = activeScheduledDebts.reduce(
+    (sum, d) => sum + Math.max(0, Number(d.monthly_installment_sen ?? 0)),
+    0,
+  );
+  const youContribution = c?.groups.find((g) => g.key === "you")?.amount ?? 0;
+  const partnerContribution = c?.groups.find((g) => g.key === "partner")?.amount ?? 0;
+  const jointContribution = c?.groups.find((g) => g.key === "joint")?.amount ?? 0;
+  const contribTotal = c?.sum ?? 0;
+  const youPct = contribTotal > 0 ? Math.round((youContribution / contribTotal) * 100) : 0;
+  const partnerPct = contribTotal > 0 ? Math.round((partnerContribution / contribTotal) * 100) : 0;
+
+  const kpiCards: KpiCarouselItem[] = [
+    {
+      id: "required",
+      tag: "Perlu Dibayar",
+      value: money(k?.required),
+      sub: k ? `Sah ${money(k.confirmed)} · Angg. ${money(k.estimate)}` : "Data bil tidak tersedia.",
+      badge:
+        coverage && coverage.unissuedScheduledCount > 0
+          ? `+${coverage.unissuedScheduledCount} belum dijana`
+          : k && k.required > 0
+            ? "Bil aktif"
+            : "Selesai",
+      href: "/dashboard/bills",
+      hrefLabel: "Buka Bil & Komitmen",
+      tone: "blue",
+      iconPath: "M5 3h14v18l-3-2-4 2-4-2-3 2z M8 8h8 M8 12h6",
+    },
+    {
+      id: "paid",
+      tag: "Bil Diselesaikan",
+      value: money(k?.paid),
+      sub: payments
+        ? `Tunai dialokasi: ${money(payments.actualMonthAllocated)}`
+        : "Kemajuan bayaran bil bulan ini.",
+      badge: k && k.progress != null ? `${k.progress}% selesai` : "Bulan ini",
+      href: "/dashboard/bills?tab=paid",
+      hrefLabel: "Semak bil yang telah diselesaikan",
+      tone: "emerald",
+      iconPath: "M20 6L9 17l-5-5",
+      progressPct: k && k.progress != null ? progressPct : null,
+    },
+    {
+      id: "outflow",
+      tag: `Aliran Keluar · ${shortMonth}`,
+      value: money(c?.sum),
+      sub: c ? "Semua perbelanjaan & bil bulan ini." : "Belum tersedia.",
+      badge: monthLabel,
+      href: `/dashboard/reports?period=${period}`,
+      hrefLabel: "Buka Laporan Kewangan",
+      tone: "indigo",
+      iconPath: "M4 20V10 M10 20V4 M16 20V14 M22 20H2",
+    },
+    {
+      id: "debts",
+      tag: "Ansuran & PayLater",
+      value: nextDebtAlert?.amount != null ? money(nextDebtAlert.amount) : money(totalMonthlyDebtSen),
+      sub: nextDebtAlert
+        ? `${nextDebtAlert.title} · ${formatHumanDate(nextDebtAlert.due_on)}`
+        : activeScheduledDebts.length > 0
+          ? `Jumlah ansuran bulanan berjadual (${activeScheduledDebts.length} akaun)`
+          : "Tiada ansuran berjadual aktif.",
+      badge:
+        activeScheduledDebts.length > 0 ? `${activeScheduledDebts.length} akaun aktif` : "Bebas hutang",
+      href: "/dashboard/debts",
+      hrefLabel: "Buka Hutang & Pinjaman",
+      tone: "violet",
+      iconPath: "M2 7h20v10H2z M2 11h20",
+    },
+    {
+      id: "arrears",
+      tag: "Tunggakan Lampau",
+      value: money(k?.arrears),
+      sub:
+        k == null
+          ? "Tidak tersedia."
+          : k.arrears > 0
+            ? "Klik anak panah untuk semak bil tertunggak."
+            : "Alhamdulillah, tiada tunggakan.",
+      badge: k && k.arrears > 0 ? "Perlu semak" : "Bersih",
+      href: "/dashboard/bills?tab=overdue",
+      hrefLabel: "Semak bil tertunggak",
+      tone: k && k.arrears > 0 ? "rose" : "emerald",
+      iconPath: "M12 8v4l3 3 M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z",
+    },
+    {
+      id: "contrib",
+      tag: "Sumbangan Keluarga",
+      value: partnerName ? `${youPct}% / ${partnerPct}%` : money(contribTotal),
+      sub: partnerName
+        ? `${selfName} ${money(youContribution)} · ${partnerName} ${money(partnerContribution)}`
+        : `${selfName} ${money(youContribution)}`,
+      extraLine: jointContribution > 0 ? `Akaun Bersama: ${money(jointContribution)}` : null,
+      badge: shortMonth,
+      href: `/dashboard/reports?period=${period}`,
+      hrefLabel: "Lihat nisbah sumbangan",
+      tone: "amber",
+      iconPath: "M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2 M9 7a4 4 0 1 0 0-8 4 4 0 0 0 0 8z",
+    },
+  ];
+
   return (
     <main className="mx-auto max-w-7xl space-y-4 px-3.5 py-3.5 sm:space-y-5 sm:px-6 sm:py-5 lg:px-8 lg:py-7">
-      {/* Desktop Editorial Greeting Header */}
-      <header className="hidden lg:flex flex-wrap items-end justify-between gap-3">
-        <div className="min-w-0">
+      {/* Desktop Editorial Greeting Header with subtle Islamic Geometric Ornament */}
+      <header className="relative hidden overflow-hidden rounded-2xl border border-slate-200/80 bg-gradient-to-r from-white via-white to-blue-50/60 px-6 py-5 shadow-xs lg:flex flex-wrap items-center justify-between gap-3">
+        <IslamicCornerOrnament className="pointer-events-none absolute -top-10 -right-8 h-40 w-40 opacity-55" />
+        <div className="relative z-10 min-w-0">
           <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-blue-700">
             Urus kehidupan, bersama ✦
           </p>
@@ -297,7 +374,7 @@ export default async function Dashboard({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="relative z-10 flex flex-wrap items-center gap-2">
           <Link href="/dashboard/transactions#rekod" prefetch={false} className="zaimu-action text-sm">
             <Icon path="M12 5v14 M5 12h14" size={16} />
             <span>Rekod transaksi</span>
@@ -551,161 +628,8 @@ export default async function Dashboard({
 
           {/* DESKTOP DASHBOARD */}
           <div className="hidden lg:flex lg:flex-col lg:gap-5">
-            {/* 4 Editorial KPI Cards: 4-column on lg/desktop */}
-            <section
-              aria-label="Ringkasan kewangan utama"
-              className="order-2 lg:order-1 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4"
-            >
-            {/* KPI 1: Perlu dibayar */}
-            <article className="zaimu-card flex min-w-0 flex-col justify-between p-3.5 sm:p-5">
-              <div className="flex items-start justify-between gap-2">
-                <span className="zaimu-squircle bg-blue-50 text-blue-700">
-                  <Icon path="M5 3h14v18l-3-2-4 2-4-2-3 2z M8 8h8 M8 12h6" />
-                </span>
-                <Link
-                  href="/dashboard/bills"
-                  prefetch={false}
-                  aria-label="Buka Bil & Komitmen"
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-blue-700"
-                >
-                  <ArrowUpRightIcon />
-                </Link>
-              </div>
-              <div className="mt-3">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                  Perlu dibayar
-                </p>
-                <p className="zaimu-money mt-1 whitespace-nowrap text-lg font-bold tracking-tight text-slate-900 xl:text-2xl">
-                  {money(k?.required)}
-                </p>
-                {k ? (
-                  <p className="mt-1.5 text-[11px] leading-relaxed text-slate-600 sm:text-xs">
-                    Sah <span className="zaimu-money font-semibold text-slate-800">{money(k.confirmed)}</span>
-                    {" · "}Angg. <span className="zaimu-money font-semibold text-slate-800">{money(k.estimate)}</span>
-                  </p>
-                ) : (
-                  <p className="mt-1.5 text-[11px] text-slate-500">Data bil tidak tersedia.</p>
-                )}
-                {coverage && coverage.unissuedScheduledCount > 0 && (
-                  <p className="mt-1.5 inline-flex rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-semibold text-blue-800">
-                    +{coverage.unissuedScheduledCount} belum dijana
-                  </p>
-                )}
-              </div>
-            </article>
-
-            {/* KPI 2: Bil diselesaikan */}
-            <article className="zaimu-card flex min-w-0 flex-col justify-between p-3.5 sm:p-5">
-              <div className="flex items-start justify-between gap-2">
-                <span className="zaimu-squircle bg-emerald-50 text-emerald-700">
-                  <Icon path="M20 6L9 17l-5-5" />
-                </span>
-                <Link
-                  href="/dashboard/bills?tab=paid"
-                  prefetch={false}
-                  aria-label="Semak bil yang telah diselesaikan"
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-emerald-700"
-                >
-                  <ArrowUpRightIcon />
-                </Link>
-              </div>
-              <div className="mt-3">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                  Bil diselesaikan
-                </p>
-                <p className="zaimu-money mt-1 whitespace-nowrap text-lg font-bold tracking-tight text-slate-900 xl:text-2xl">
-                  {money(k?.paid)}
-                </p>
-                {k && k.progress != null ? (
-                  <div className="mt-2">
-                    <div className="flex items-center justify-between text-[11px] text-slate-600">
-                      <span>{k.progress}% selesai</span>
-                    </div>
-                    <progress
-                      aria-label="Kemajuan pembayaran bil bulan ini"
-                      className="mt-1 h-1.5 w-full overflow-hidden rounded-full accent-emerald-600"
-                      value={k.progress}
-                      max={100}
-                    />
-                  </div>
-                ) : (
-                  <p className="mt-1.5 text-[11px] text-slate-500">Kemajuan belum tersedia.</p>
-                )}
-                {payments && (
-                  <p className="mt-1.5 hidden text-[11px] text-slate-500 sm:block">
-                    Tunai dialokasi bulan ini:{" "}
-                    <span className="zaimu-money font-semibold text-slate-700">
-                      {money(payments.actualMonthAllocated)}
-                    </span>
-                  </p>
-                )}
-              </div>
-            </article>
-
-            {/* KPI 3: Tunggakan lampau -> links directly to overdue filter! */}
-            <article className="zaimu-card flex min-w-0 flex-col justify-between p-3.5 sm:p-5">
-              <div className="flex items-start justify-between gap-2">
-                <span
-                  className={`zaimu-squircle ${
-                    k && k.arrears > 0 ? "bg-rose-50 text-rose-700" : "bg-slate-100 text-slate-600"
-                  }`}
-                >
-                  <Icon path="M12 8v4l3 3 M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z" />
-                </span>
-                <Link
-                  href="/dashboard/bills?tab=overdue"
-                  prefetch={false}
-                  aria-label="Semak bil tertunggak"
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-rose-700"
-                >
-                  <ArrowUpRightIcon />
-                </Link>
-              </div>
-              <div className="mt-3">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                  Tunggakan lampau
-                </p>
-                <p className="zaimu-money mt-1 whitespace-nowrap text-lg font-bold tracking-tight text-slate-900 xl:text-2xl">
-                  {money(k?.arrears)}
-                </p>
-                <p className="mt-1.5 text-[11px] leading-relaxed text-slate-600 sm:text-xs">
-                  {k == null
-                    ? "Tidak tersedia."
-                    : k.arrears > 0
-                      ? "Klik anak panah untuk lihat bil tertunggak."
-                      : "Alhamdulillah, tiada tunggakan."}
-                </p>
-              </div>
-            </article>
-
-            {/* KPI 4: Aliran keluar bulan ini */}
-            <article className="zaimu-card-tint flex min-w-0 flex-col justify-between p-3.5 sm:p-5">
-              <div className="flex items-start justify-between gap-2">
-                <span className="zaimu-squircle bg-white/85 text-blue-700 shadow-xs">
-                  <Icon path="M4 20V10 M10 20V4 M16 20V14 M22 20H2" />
-                </span>
-                <Link
-                  href={`/dashboard/reports?period=${period}`}
-                  prefetch={false}
-                  aria-label="Buka Laporan Kewangan"
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-blue-700/70 transition hover:bg-white/70 hover:text-blue-900"
-                >
-                  <ArrowUpRightIcon />
-                </Link>
-              </div>
-              <div className="mt-3">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-blue-900/75">
-                  Aliran keluar · {monthLabel.split(" ")[0]}
-                </p>
-                <p className="zaimu-money mt-1 whitespace-nowrap text-lg font-bold tracking-tight text-blue-950 xl:text-2xl">
-                  {money(c?.sum)}
-                </p>
-                <p className="mt-1.5 text-[11px] leading-relaxed text-blue-900/75 sm:text-xs">
-                  {c ? "Semua perbelanjaan bulan ini." : "Belum tersedia."}
-                </p>
-              </div>
-            </article>
-          </section>
+            {/* Interactive Clean Focus KPI Carousel (6 cards + subtle Islamic geometric watermark) */}
+            <KpiCarousel items={kpiCards} />
 
           {/* Priority Row on Mobile (order-1 mobile, order-2 lg): Perlu Perhatian + Sumbangan Keluarga */}
           <section className="order-1 lg:order-2 grid min-w-0 gap-5 lg:grid-cols-12">
@@ -905,98 +829,6 @@ export default async function Dashboard({
               </div>
             </div>
           </section>
-
-          {/* Instant Zero-Reload Forecast & Simulator Row */}
-          <ForecastPanel initialDays={days} forecasts={forecasts} />
-
-          {/* Collapsible Coverage & Completeness Disclosure */}
-          <details className="order-4 zaimu-card p-5">
-            <summary className="cursor-pointer text-sm font-bold text-slate-900">
-              Ketelusan &amp; Had Liputan Data
-            </summary>
-            <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
-              Pendedahan perkara yang belum mempunyai bil atau amaun muktamad. Angka di bawah ialah penunjuk liputan, bukan jumlah tunai tambahan.
-            </p>
-            {coverage ? (
-              <>
-                <dl className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-                  <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5">
-                    <dt className="text-xs font-semibold text-slate-700">Bil berjadual belum dijana</dt>
-                    <dd className="zaimu-money mt-1 text-lg font-bold text-slate-900">
-                      {coverage.unissuedScheduledCount} bil
-                    </dd>
-                    <p className="mt-1 text-[11px] text-slate-500">
-                      Anggaran {money(coverage.unissuedScheduledEstimate)} (diunjurkan berasingan).
-                    </p>
-                  </div>
-                  <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5">
-                    <dt className="text-xs font-semibold text-slate-700">Komitmen fleksibel</dt>
-                    <dd className="zaimu-money mt-1 text-lg font-bold text-slate-900">
-                      {coverage.unissuedFlexibleCount}
-                    </dd>
-                    <p className="mt-1 text-[11px] text-slate-500">
-                      Belum mempunyai bil bulan ini; tiada amaun diandaikan.
-                    </p>
-                  </div>
-                  <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5">
-                    <dt className="text-xs font-semibold text-slate-700">Servis ikut jarak (km)</dt>
-                    <dd className="zaimu-money mt-1 text-lg font-bold text-slate-900">
-                      {coverage.mileageOnlyCount}
-                    </dd>
-                    <p className="mt-1 text-[11px] text-slate-500">
-                      Tiba masa: <strong>{coverage.mileageDueNowCount}</strong> · Belum pasti:{" "}
-                      <strong>{coverage.mileageUnknownCount}</strong>.
-                    </p>
-                  </div>
-                  <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5">
-                    <dt className="text-xs font-semibold text-slate-700">Hutang tanpa jadual</dt>
-                    <dd className="zaimu-money mt-1 text-lg font-bold text-slate-900">
-                      {coverage.unscheduledPayableDebtCount}
-                    </dd>
-                    <p className="mt-1 text-[11px] text-slate-500">
-                      Prinsipal penuh tidak dimasukkan ke unjuran automatik.
-                    </p>
-                  </div>
-                  <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5">
-                    <dt className="text-xs font-semibold text-slate-700">Senarai belian tanpa tarikh</dt>
-                    <dd className="zaimu-money mt-1 text-lg font-bold text-slate-900">
-                      {coverage.undatedShoppingCount}
-                    </dd>
-                    <p className="mt-1 text-[11px] text-slate-500">
-                      Belum dijadualkan ke dalam kalendar tunai.
-                    </p>
-                  </div>
-                </dl>
-
-                <ul className="mt-4 list-disc space-y-1 rounded-xl border border-blue-100 bg-blue-50/50 p-3.5 pl-8 text-xs text-slate-700">
-                  <li>
-                    {coverage.requiredFundsGeneratedOnly
-                      ? `Jumlah "Perlu dibayar" hanya merangkumi bil yang sudah dijana; ${coverage.unissuedScheduledCount} bil berjadual belum dijana (anggaran ${money(coverage.unissuedScheduledEstimate)}) dipaparkan secara berasingan.`
-                      : "Jumlah Perlu dibayar merangkumi rekod bil semasa."}
-                  </li>
-                  <li>
-                    {coverage.forecastComplete
-                      ? "Liputan unjuran ditanda lengkap bagi rekod yang diketahui."
-                      : "Unjuran hanya merangkumi rekod yang sudah dimasukkan; item tanpa amaun tidak dikira RM 0.00."}
-                  </li>
-                  <li>
-                    {coverage.arbitraryPlannedSpendSupported
-                      ? "Perbelanjaan terancang bebas disokong dalam unjuran."
-                      : "Perbelanjaan terancang bebas belum dimasukkan dalam unjuran automatik."}
-                  </li>
-                  <li>
-                    {coverage.debtScheduleSupported
-                      ? "Jadual ansuran hutang disokong dalam unjuran."
-                      : "Hutang tanpa jadual ansuran kekal diurus dalam modul Hutang & Pinjaman."}
-                  </li>
-                </ul>
-              </>
-            ) : (
-              <div className="mt-3">
-                <Unavailable>Maklumat liputan data tidak tersedia buat masa ini.</Unavailable>
-              </div>
-            )}
-          </details>
           </div>
         </>
       )}

@@ -100,3 +100,36 @@ export function IslamicCornerOrnament({ className = "" }: { className?: string }
     </svg>
   );
 }
+
+export function IslamicStarWatermark({ className = "" }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 160 160"
+      fill="none"
+      aria-hidden="true"
+      className={className}
+    >
+      <g transform="translate(80 80)" stroke="currentColor" strokeWidth="1.1">
+        {/* 8-pointed Rub el Hizb geometric lattice */}
+        <rect x="-48" y="-48" width="96" height="96" rx="6" fill="currentColor" fillOpacity="0.06" />
+        <rect
+          x="-48"
+          y="-48"
+          width="96"
+          height="96"
+          rx="6"
+          transform="rotate(45)"
+          fill="currentColor"
+          fillOpacity="0.05"
+        />
+        <rect x="-32" y="-32" width="64" height="64" rx="4" transform="rotate(22.5)" />
+        <rect x="-32" y="-32" width="64" height="64" rx="4" transform="rotate(67.5)" />
+        <circle r="22" strokeOpacity="0.7" />
+        <rect x="-12" y="-12" width="24" height="24" rx="2" />
+        <rect x="-12" y="-12" width="24" height="24" rx="2" transform="rotate(45)" />
+        <circle r="3.5" fill="currentColor" fillOpacity="0.45" stroke="none" />
+      </g>
+    </svg>
+  );
+}
+
