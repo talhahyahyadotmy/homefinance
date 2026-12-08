@@ -239,7 +239,7 @@ button:active:not(:disabled), .zaimu-action:active, .zaimu-secondary:active { tr
 .zaimu-danger-action:hover { background:#fef2f2; }
 .zaimu-module [role=alert] { border:1px solid #fecaca; border-radius:.75rem; background:#fef2f2; color:#991b1b; padding:.7rem .9rem; font-size:.82rem; }
 .zaimu-module [role=status]:not(.zaimu-skeleton) { overflow-wrap:anywhere; }
-.zaimu-status { display:inline-flex; align-items:center; gap:.32rem; border-radius:999px; padding:.2rem .6rem; font-size:.71rem; font-weight:600; background:#f1f5f9; color:#334155; }
+.zaimu-status { display:inline-flex; align-items:center; gap:.32rem; border-radius:999px; padding:.2rem .6rem; font-size:.71rem; font-weight:600; background:#f1f5f9; color:#334155; white-space:nowrap; flex-shrink:0; }
 .zaimu-status[data-kind=paid] { background:#dcfce7; color:#166534; }
 .zaimu-status[data-kind=estimate], .zaimu-status[data-kind=partial] { background:#fef3c7; color:#92400e; }
 .zaimu-status[data-kind=unpaid] { background:#fee2e2; color:#991b1b; }

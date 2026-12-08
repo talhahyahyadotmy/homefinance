@@ -209,7 +209,7 @@ export function TransactionInlineForm({
 
   const [fundingMode, setFundingMode] = useState<FundingMode>(initialMode);
   const [creditDebtId, setCreditDebtId] = useState<string>(creditCards[0]?.id ?? "");
-  const [personal, setPersonal] = useState(row ? (row.personal / 100).toFixed(2) : "0");
+  const [personal, setPersonal] = useState(row ? (row.personal / 100).toFixed(2) : "");
   const [external, setExternal] = useState(row ? (externalSen / 100).toFixed(2) : "0");
 
   useEffect(() => {
@@ -227,7 +227,7 @@ export function TransactionInlineForm({
       setAutoDetectedSource(null);
     }
     if (prefill.fundingMode) setFundingMode(prefill.fundingMode);
-    setPersonal("0");
+    setPersonal("");
     setExternal("0");
     setDate(today);
     setTxId(newUuid());
@@ -251,7 +251,7 @@ export function TransactionInlineForm({
       if (!row) {
         setDescription("");
         setAmount("");
-        setPersonal("0");
+        setPersonal("");
         setExternal("0");
         setFundingMode("joint");
         setCategoryId(defaultCategoryId);
@@ -592,33 +592,34 @@ export function TransactionInlineForm({
                   />
                 </>
               )}
-              <div className={`grid gap-2.5 ${partnerActor && !row ? "grid-cols-2" : "grid-cols-1"}`}>
-                <label className="block space-y-1 font-medium text-slate-700">
-                  <span>Bahagian {selfName} (RM)</span>
+              <div className={`grid items-end gap-2.5 ${partnerActor && !row ? "grid-cols-2" : "grid-cols-1"}`}>
+                <label className="block min-w-0 space-y-1 font-medium text-slate-700">
+                  <span className="block truncate">{selfName} (RM)</span>
                   <input
                     name="personal"
                     inputMode="decimal"
                     required
+                    placeholder="0.00"
                     value={personal}
                     onChange={(e) => setPersonal(e.target.value)}
-                    className={`zaimu-money w-full rounded-xl border bg-white px-3 py-2 text-xs ${
+                    className={`zaimu-money h-9 w-full rounded-xl border bg-white px-3 text-xs ${
                       splitOverflow ? "border-rose-400 text-rose-700" : "border-slate-300"
                     }`}
                   />
                 </label>
                 {partnerActor && !row && (
-                  <div className="space-y-1">
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="font-medium text-slate-700">
-                        Bahagian {partnerActor.name} (RM)
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex items-center justify-between gap-1.5">
+                      <span className="truncate font-medium text-slate-700">
+                        {partnerActor.name} (RM)
                       </span>
-                      <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500">
+                      <span className="shrink-0 whitespace-nowrap rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500">
                         Auto
                       </span>
                     </div>
                     <div
                       aria-label={`Bahagian ${partnerActor.name} dikira automatik`}
-                      className="zaimu-money flex w-full cursor-not-allowed items-center rounded-xl border border-slate-200 bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-600"
+                      className="zaimu-money flex h-9 w-full cursor-not-allowed items-center rounded-xl border border-slate-200 bg-slate-100 px-3 text-xs font-semibold text-slate-600"
                     >
                       {(autoPartnerSen / 100).toFixed(2)}
                     </div>
