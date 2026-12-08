@@ -1,8 +1,8 @@
 import Link from "next/link";
 export function ModuleHeader({
   title,
-  back = "/dashboard",
-  backLabel = "Ringkasan",
+  back,
+  backLabel,
   subtitle = "Keluarga Zaimu · MYR",
 }: {
   title: string;
@@ -19,9 +19,11 @@ export function ModuleHeader({
         <h1 className="sm:mt-0.5">{title}</h1>
         <p>{subtitle}</p>
       </div>
-      <Link href={back} prefetch={false} className="zaimu-secondary shrink-0 text-xs">
-        ← {backLabel}
-      </Link>
+      {back && backLabel && (
+        <Link href={back} prefetch={false} className="zaimu-secondary shrink-0 text-xs">
+          ← {backLabel}
+        </Link>
+      )}
     </header>
   );
 }

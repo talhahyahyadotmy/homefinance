@@ -210,7 +210,6 @@ export function TransactionInlineForm({
   const [fundingMode, setFundingMode] = useState<FundingMode>(initialMode);
   const [creditDebtId, setCreditDebtId] = useState<string>(creditCards[0]?.id ?? "");
   const [personal, setPersonal] = useState(row ? (row.personal / 100).toFixed(2) : "0");
-  const [partnerAmount, setPartnerAmount] = useState("0");
   const [external, setExternal] = useState(row ? (externalSen / 100).toFixed(2) : "0");
 
   useEffect(() => {
@@ -335,10 +334,15 @@ export function TransactionInlineForm({
       ? 0
       : fundingMode === "credit"
         ? amountSen
-        : fundingMode === "split"
+        : fundingMode === "split" && row
           ? (parseMyrDraftToSen(external) ?? 0)
           : 0;
-  const jointSen = Math.max(0, amountSen - personalSen - extSen);
+  const autoPartnerSen =
+    isExpense && fundingMode === "split" && !row && partnerActor
+      ? Math.max(0, amountSen - personalSen)
+      : 0;
+  const splitOverflow =
+    isExpense && fundingMode === "split" && amountSen > 0 && personalSen + extSen > amountSen;
 
   const submittedPersonal = !isExpense
     ? "0"
@@ -351,7 +355,7 @@ export function TransactionInlineForm({
     ? "0"
     : fundingMode === "credit"
       ? amount.trim() || "0"
-      : fundingMode === "split"
+      : fundingMode === "split" && row
         ? external
         : "0";
 
@@ -577,10 +581,18 @@ export function TransactionInlineForm({
             </div>
           ) : fundingMode === "split" ? (
             <div className="space-y-2 pt-1">
-              {partnerActor && (
-                <input type="hidden" name="partner_user_id" value={partnerActor.userId} />
+              <input type="hidden" name="external" value={submittedExternal} />
+              {partnerActor && !row && (
+                <>
+                  <input type="hidden" name="partner_user_id" value={partnerActor.userId} />
+                  <input
+                    type="hidden"
+                    name="partner_amount"
+                    value={(autoPartnerSen / 100).toFixed(2)}
+                  />
+                </>
               )}
-              <div className={`grid gap-2.5 ${partnerActor && !row ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
+              <div className={`grid gap-2.5 ${partnerActor && !row ? "grid-cols-2" : "grid-cols-1"}`}>
                 <label className="block space-y-1 font-medium text-slate-700">
                   <span>Bahagian {selfName} (RM)</span>
                   <input
@@ -589,48 +601,47 @@ export function TransactionInlineForm({
                     required
                     value={personal}
                     onChange={(e) => setPersonal(e.target.value)}
-                    className="zaimu-money w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs"
+                    className={`zaimu-money w-full rounded-xl border bg-white px-3 py-2 text-xs ${
+                      splitOverflow ? "border-rose-400 text-rose-700" : "border-slate-300"
+                    }`}
                   />
                 </label>
                 {partnerActor && !row && (
-                  <label className="block space-y-1 font-medium text-slate-700">
-                    <span>Bahagian {partnerActor.name} (RM)</span>
-                    <input
-                      name="partner_amount"
-                      inputMode="decimal"
-                      value={partnerAmount}
-                      onChange={(e) => setPartnerAmount(e.target.value)}
-                      className="zaimu-money w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs"
-                    />
-                  </label>
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="font-medium text-slate-700">
+                        Bahagian {partnerActor.name} (RM)
+                      </span>
+                      <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500">
+                        Auto
+                      </span>
+                    </div>
+                    <div
+                      aria-label={`Bahagian ${partnerActor.name} dikira automatik`}
+                      className="zaimu-money flex w-full cursor-not-allowed items-center rounded-xl border border-slate-200 bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-600"
+                    >
+                      {(autoPartnerSen / 100).toFixed(2)}
+                    </div>
+                  </div>
                 )}
-                <label className="block space-y-1 font-medium text-slate-700">
-                  <span>Dana luar (RM · pilihan)</span>
-                  <input
-                    name="external"
-                    inputMode="decimal"
-                    value={external}
-                    onChange={(e) => setExternal(e.target.value)}
-                    className="zaimu-money w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs"
-                  />
-                </label>
               </div>
-              {amountSen > 0 && (
+              {splitOverflow ? (
+                <p className="text-[11px] font-semibold text-rose-600">
+                  Bahagian {selfName} melebihi jumlah perbelanjaan ({money(amountSen)}).
+                </p>
+              ) : partnerActor && !row ? (
+                <p className="text-[11px] text-slate-500">
+                  Isi bahagian <strong>{selfName}</strong> sahaja — baki untuk{" "}
+                  <strong>{partnerActor.name}</strong> dikira automatik.
+                </p>
+              ) : amountSen > 0 ? (
                 <p className="text-xs text-slate-600">
                   Baki automatik daripada <strong>Akaun Bersama</strong>:{" "}
                   <span className="zaimu-money font-bold text-slate-900">
-                    {money(
-                      Math.max(
-                        0,
-                        amountSen -
-                          personalSen -
-                          extSen -
-                          (!row && partnerActor ? (parseMyrDraftToSen(partnerAmount) ?? 0) : 0),
-                      ),
-                    )}
+                    {money(Math.max(0, amountSen - personalSen - extSen))}
                   </span>
                 </p>
-              )}
+              ) : null}
             </div>
           ) : (
             <>

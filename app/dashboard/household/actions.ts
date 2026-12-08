@@ -52,6 +52,38 @@ export async function revokePendingInvite(form: FormData) {
   finish(error ? "error" : "revoked");
 }
 
+export async function updateMemberDisplayName(form: FormData) {
+  const { db, user, member } = await uatContext();
+
+  const targetUserId = String(form.get("target_user_id") ?? "").trim();
+  const displayName = String(form.get("display_name") ?? "").trim();
+
+  if (!targetUserId || !/^[0-9a-f-]{36}$/i.test(targetUserId)) {
+    finish("error");
+  }
+  if (!displayName || displayName.length > 80) {
+    finish("invalid_name");
+  }
+  if (member.role !== "admin" && targetUserId !== user.id) {
+    finish("denied");
+  }
+
+  const { error } = await db.rpc("update_member_display_name", {
+    p_target_user_id: targetUserId,
+    p_display_name: displayName,
+  });
+
+  if (error) finish("error");
+
+  revalidatePath("/dashboard");
+  revalidatePath("/dashboard/bills");
+  revalidatePath("/dashboard/transactions");
+  revalidatePath("/dashboard/debts");
+  revalidatePath("/dashboard/reports");
+  revalidatePath("/dashboard/notifications");
+  finish("renamed");
+}
+
 export async function resetDummyData(form: FormData) {
   const { db, member, sandbox } = await uatContext();
   if (!sandbox || member.role !== "admin") finish("denied");

@@ -1,6 +1,12 @@
 import { ModuleHeader } from "../module-ui";
 import { uatContext } from "../../../lib/uat-context";
-import { invitePartner, lockDummyReset, resetDummyData, revokePendingInvite } from "./actions";
+import {
+  invitePartner,
+  lockDummyReset,
+  resetDummyData,
+  revokePendingInvite,
+  updateMemberDisplayName,
+} from "./actions";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -35,6 +41,10 @@ const statusMessages: Record<string, { kind: "ok" | "err"; text: string }> = {
   invited: {
     kind: "ok",
     text: "Akses jemputan pasangan telah diaktifkan! Pasangan anda kini boleh terus log masuk menggunakan Google.",
+  },
+  renamed: {
+    kind: "ok",
+    text: "Nama paparan ahli telah dikemas kini di seluruh Zaimu.",
   },
   revoked: {
     kind: "ok",
@@ -134,28 +144,63 @@ export default async function HouseholdPage({
             </div>
 
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              {members.map((m) => (
-                <div
-                  key={m.user_id}
-                  className="flex items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-slate-50/55 p-3.5"
-                >
-                  <div className="flex min-w-0 items-center gap-3">
-                    <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#1e3a5f] text-sm font-bold text-white">
-                      {m.display_name.slice(0, 1).toUpperCase()}
-                    </span>
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-bold text-slate-900">
-                        {m.display_name}
-                        {m.is_self && <span className="ml-1.5 text-xs font-normal text-slate-500">(Anda)</span>}
-                      </p>
-                      <p className="text-xs text-slate-500">
-                        {m.role === "admin" ? "Admin keluarga" : "Ahli keluarga · Hak rekod sama rata"}
-                      </p>
+              {members.map((m) => {
+                const canRename = m.is_self || member.role === "admin";
+                return (
+                  <div
+                    key={m.user_id}
+                    className="space-y-3 rounded-xl border border-slate-200/80 bg-slate-50/55 p-3.5"
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#1e3a5f] text-sm font-bold text-white">
+                          {m.display_name.slice(0, 1).toUpperCase()}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-bold text-slate-900">
+                            {m.display_name}
+                            {m.is_self && (
+                              <span className="ml-1.5 text-xs font-normal text-slate-500">(Anda)</span>
+                            )}
+                          </p>
+                          <p className="text-xs text-slate-500">
+                            {m.role === "admin"
+                              ? "Admin keluarga"
+                              : "Ahli keluarga · Hak rekod sama rata"}
+                          </p>
+                        </div>
+                      </div>
+                      <span className="zaimu-status" data-kind="paid">Aktif</span>
                     </div>
+
+                    {canRename && (
+                      <details className="border-t border-slate-200/70 pt-2.5 text-xs">
+                        <summary className="cursor-pointer select-none font-semibold text-blue-700 hover:text-blue-800">
+                          Sunting nama paparan
+                        </summary>
+                        <form
+                          action={updateMemberDisplayName}
+                          className="mt-2.5 flex items-center gap-2"
+                        >
+                          <input type="hidden" name="target_user_id" value={m.user_id} />
+                          <input
+                            name="display_name"
+                            required
+                            maxLength={80}
+                            defaultValue={m.display_name}
+                            placeholder="Nama paparan baharu"
+                            aria-label={`Nama paparan ${m.display_name}`}
+                            className="min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                          />
+                          <button type="submit" className="zaimu-action shrink-0 px-3 py-1.5 text-xs">
+                            Simpan
+                          </button>
+                        </form>
+                      </details>
+                    )}
                   </div>
-                  <span className="zaimu-status" data-kind="paid">Aktif</span>
-                </div>
-              ))}
+                );
+              })}
 
               {pending.map((inv) => (
                 <div

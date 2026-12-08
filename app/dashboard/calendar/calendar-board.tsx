@@ -171,14 +171,13 @@ export function CalendarBoard({
   const [viewMonth, setViewMonth] = useState((initM || 12) - 1);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [mobileMode, setMobileMode] = useState<"week" | "month">("week");
-  const [showPaid, setShowPaid] = useState(false);
 
   const effectiveRows = useMemo(
     () =>
-      showPaid && paidRows.length > 0
+      paidRows.length > 0
         ? [...rows, ...paidRows].sort((a, b) => a.due_on.localeCompare(b.due_on) || a.title.localeCompare(b.title))
         : rows,
-    [rows, paidRows, showPaid],
+    [rows, paidRows],
   );
 
   const byDate = useMemo(() => {
@@ -407,24 +406,9 @@ export function CalendarBoard({
             <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
               {selectedDate ? `Agenda ${selectedDate}` : "Agenda & Tindakan"}
             </h2>
-            <div className="flex items-center gap-2">
-              {paidRows.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setShowPaid((v) => !v)}
-                  className={`rounded-full border px-2 py-0.5 text-[10px] font-bold transition ${
-                    showPaid
-                      ? "border-emerald-300 bg-emerald-50 text-emerald-700"
-                      : "border-slate-200 bg-white text-slate-500 hover:border-emerald-200 hover:text-emerald-700"
-                  }`}
-                >
-                  {showPaid ? `PAID (${paidRows.length}) ✓` : `+ PAID (${paidRows.length})`}
-                </button>
-              )}
-              <span className="text-[11px] font-semibold text-slate-500">
-                {visibleRows.length} perkara
-              </span>
-            </div>
+            <span className="text-[11px] font-semibold text-slate-500">
+              {visibleRows.length} perkara
+            </span>
           </div>
 
           {visibleRows.length === 0 ? (
@@ -622,30 +606,15 @@ export function CalendarBoard({
                 {visibleRows.length} perkara — klik butang tindakan di setiap kad untuk terus urus.
               </p>
             </div>
-            <div className="flex items-center gap-1.5">
-              {paidRows.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setShowPaid((v) => !v)}
-                  className={`rounded-full border px-2.5 py-1 text-[11px] font-bold transition ${
-                    showPaid
-                      ? "border-emerald-300 bg-emerald-50 text-emerald-700"
-                      : "border-slate-200 bg-white text-slate-600 hover:border-emerald-200 hover:text-emerald-700"
-                  }`}
-                >
-                  {showPaid ? `PAID (${paidRows.length}) ✓` : `+ Tunjuk PAID (${paidRows.length})`}
-                </button>
-              )}
-              {selectedDate && (
-                <button
-                  type="button"
-                  onClick={() => setSelectedDate(null)}
-                  className="zaimu-secondary px-2.5 text-xs"
-                >
-                  Tunjuk semua
-                </button>
-              )}
-            </div>
+            {selectedDate && (
+              <button
+                type="button"
+                onClick={() => setSelectedDate(null)}
+                className="zaimu-secondary px-2.5 text-xs"
+              >
+                Tunjuk semua
+              </button>
+            )}
           </div>
 
           {visibleRows.length === 0 ? (
