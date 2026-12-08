@@ -198,6 +198,7 @@ export function TxWorkspace({
   const [selectedYear, setSelectedYear] = useState<string>(() => today.slice(0, 4));
   const [actorFilter, setActorFilter] = useState<string>("all");
   const [search, setSearch] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
 
@@ -427,21 +428,24 @@ export function TxWorkspace({
 
   return (
     <div className="space-y-5">
-      {/* 1) Header + Primary Action Anchor (1:1 Preview) */}
-      <header className="flex flex-col items-start gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
-        <div className="min-w-0">
-          <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-blue-700">
-            Buku Lejar Keluarga ✦
-          </p>
-          <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
-            Perbelanjaan
-          </h1>
-          <p className="mt-1 text-xs text-slate-500">
-            Pantau semua aliran tunai suami &amp; isteri, ulang rekod biasa dalam 1 klik.
-          </p>
+      {/* 1) Header + Primary Action Anchor */}
+      <header className="space-y-3 sm:flex sm:items-end sm:justify-between sm:gap-4 sm:space-y-0">
+        <div className="flex items-start justify-between gap-2 sm:block sm:min-w-0">
+          <div className="min-w-0">
+            <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-blue-700">
+              Buku Lejar Keluarga ✦
+            </p>
+            <h1 className="mt-0.5 text-2xl font-extrabold tracking-tight text-slate-900 sm:mt-1 sm:text-3xl">
+              Perbelanjaan
+            </h1>
+            <p className="mt-1 text-xs text-slate-500">
+              Pantau semua aliran tunai suami &amp; isteri, ulang rekod biasa dalam 1 klik.
+            </p>
+          </div>
+          {headerExtra && <div className="shrink-0 pt-0.5 sm:hidden">{headerExtra}</div>}
         </div>
 
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0 sm:flex-wrap sm:items-center">
           <button
             type="button"
             onClick={() => {
@@ -452,7 +456,7 @@ export function TxWorkspace({
                 openRecordDrawer(null);
               }
             }}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#1e3a5f] px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-600"
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#1e3a5f] px-3.5 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-600 sm:px-4"
           >
             <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
               {drawer === "record" ? <path d="M5 10h10" /> : <path d="M10 4v12M4 10h12" />}
@@ -472,7 +476,7 @@ export function TxWorkspace({
                 }, 40);
               }
             }}
-            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 shadow-2xs transition hover:border-blue-300 hover:bg-blue-50/60 hover:text-blue-800"
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700 shadow-2xs transition hover:border-blue-300 hover:bg-blue-50/60 hover:text-blue-800 sm:px-3.5"
           >
             <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M4 7h12m0 0-3-3m3 3-3 3M16 13H4m0 0 3 3m-3-3 3-3" />
@@ -480,7 +484,7 @@ export function TxWorkspace({
             <span>Pindah / Simpan</span>
           </button>
 
-          {headerExtra}
+          {headerExtra && <div className="hidden sm:block">{headerExtra}</div>}
         </div>
       </header>
 
@@ -682,6 +686,8 @@ export function TxWorkspace({
                 today={today}
                 categories={categories}
                 creditCards={creditCards}
+                partnerActor={actors.find((a) => !a.isPrimary) ?? null}
+                selfName={actors.find((a) => a.isPrimary)?.name ?? "Duit sendiri"}
                 historyHints={activeRows
                   .filter((r) => !r.deleted_at && r.kind === "expense")
                   .slice(0, 120)
@@ -744,39 +750,81 @@ export function TxWorkspace({
           })}
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="relative min-w-[12rem] flex-1 sm:max-w-xs">
-            <svg
-              className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-slate-400"
-              viewBox="0 0 20 20"
-              width="15"
-              height="15"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              aria-hidden="true"
-            >
-              <circle cx="9" cy="9" r="6" />
-              <path d="m14 14 3.5 3.5" />
-            </svg>
-            <input
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Cari petrol, taska, grocer..."
-              aria-label="Cari butiran perbelanjaan"
-              className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2 pr-3 !pl-9 text-xs text-slate-800 outline-none transition focus:border-blue-500 focus:bg-white"
-            />
-          </div>
+        <div className="space-y-2">
+          {searchOpen && (
+            <div className="relative flex items-center gap-1.5">
+              <div className="relative min-w-0 flex-1">
+                <svg
+                  className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-slate-400"
+                  viewBox="0 0 20 20"
+                  width="15"
+                  height="15"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  aria-hidden="true"
+                >
+                  <circle cx="9" cy="9" r="6" />
+                  <path d="m14 14 3.5 3.5" />
+                </svg>
+                <input
+                  type="search"
+                  autoFocus
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Cari petrol, taska, grocer..."
+                  aria-label="Cari butiran perbelanjaan"
+                  className="w-full rounded-xl border border-blue-300 bg-white py-2 pr-3 !pl-9 text-xs text-slate-800 outline-none ring-2 ring-blue-500/15"
+                />
+              </div>
+              <button
+                type="button"
+                aria-label="Tutup carian"
+                onClick={() => {
+                  setSearch("");
+                  setSearchOpen(false);
+                }}
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-800"
+              >
+                <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                  <path d="M5 5l10 10M15 5L5 15" />
+                </svg>
+              </button>
+            </div>
+          )}
 
           <div className="flex flex-wrap items-center justify-between gap-2">
-            {/* Compact Period Switcher (tucked inside filter bar per A2) */}
-            <div
-              className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-50 p-0.5 text-xs"
-              role="group"
-              aria-label="Tempoh rekod"
-            >
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                aria-label={searchOpen ? "Tutup kotak carian" : "Buka carian perbelanjaan"}
+                aria-expanded={searchOpen}
+                onClick={() => {
+                  if (searchOpen && !search) {
+                    setSearchOpen(false);
+                  } else {
+                    setSearchOpen((v) => !v);
+                  }
+                }}
+                className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border transition ${
+                  searchOpen || search
+                    ? "border-blue-300 bg-blue-50 text-blue-700"
+                    : "border-slate-200 bg-slate-50 text-slate-500 hover:border-blue-200 hover:bg-white hover:text-slate-800"
+                }`}
+              >
+                <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                  <circle cx="9" cy="9" r="6" />
+                  <path d="m14 14 3.5 3.5" />
+                </svg>
+              </button>
+
+              {/* Compact Period Switcher (tucked inside filter bar per A2) */}
+              <div
+                className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-50 p-0.5 text-xs"
+                role="group"
+                aria-label="Tempoh rekod"
+              >
               {periodMode === "month" ? (
                 <>
                   <button
@@ -852,6 +900,7 @@ export function TxWorkspace({
               >
                 Semua
               </button>
+            </div>
             </div>
 
             {/* Compact Symbol Actor Filter: Family SVG (Semua) + (T) + (S) */}

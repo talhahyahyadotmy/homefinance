@@ -174,6 +174,8 @@ export async function manageTransactionState(
     if (operation === "restore" && member.role !== "admin") {
       return fail("denied", "Hanya Admin boleh memulihkan rekod dipadam.");
     }
+    let partnerUserId: string | null = null;
+    let partnerSen = 0;
     let payload: Record<string, unknown> = {};
     if (operation === "create" || operation === "edit") {
       const description = validateTextLength(form.get("description"), 1, 240);
@@ -182,6 +184,8 @@ export async function manageTransactionState(
       const amount = parseMyrToSen(form.get("amount"), 7);
       const personal = parseMyrToSen(form.get("personal"), 7);
       const external = optionalSen(form.get("external"));
+      const rawPartnerUser = form.get("partner_user_id");
+      const rawPartnerSen = optionalSen(form.get("partner_amount"));
       const revision = form.get("revision");
       if (
         description === null ||
@@ -191,11 +195,16 @@ export async function manageTransactionState(
         amount <= 0 ||
         personal === null ||
         external === null ||
-        personal + external > amount ||
-        (kind === "income" && (personal !== 0 || external !== 0)) ||
+        rawPartnerSen === null ||
+        personal + external + rawPartnerSen > amount ||
+        (kind === "income" && (personal !== 0 || external !== 0 || rawPartnerSen !== 0)) ||
         (operation === "edit" && (typeof revision !== "string" || !/^\d{1,15}$/.test(revision)))
       ) {
         return fail("invalid", "Semak butiran, amaun, tarikh dan pecahan sumber dana.");
+      }
+      if (operation === "create" && rawPartnerSen > 0 && isUuid(rawPartnerUser)) {
+        partnerUserId = rawPartnerUser;
+        partnerSen = rawPartnerSen;
       }
       payload = {
         description,
@@ -223,6 +232,15 @@ export async function manageTransactionState(
         p_transaction: targetTxId,
         p_category: rawCategory,
       });
+    }
+    if (operation === "create" && partnerUserId && partnerSen > 0) {
+      const { error: splitErr } = await db.rpc("uat_apply_partner_split", {
+        p_household: sandbox.id,
+        p_transaction: targetTxId,
+        p_partner_user_id: partnerUserId,
+        p_partner_sen: partnerSen,
+      });
+      if (splitErr) return mapRpcError(splitErr);
     }
 
     const rawCreditDebtId = form.get("credit_debt_id");

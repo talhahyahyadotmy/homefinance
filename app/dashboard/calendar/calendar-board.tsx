@@ -112,6 +112,16 @@ function eventVisual(row: CalendarRow) {
       actionHref: "/dashboard/assets",
     };
   }
+  if (row.event_type === "paid_bill") {
+    return {
+      pill: "bg-emerald-50 text-emerald-700 border-emerald-200",
+      dot: "bg-emerald-500",
+      badgeBg: "bg-emerald-50 text-emerald-700",
+      tag: "PAID",
+      actionLabel: "Lihat sejarah ›",
+      actionHref: "/dashboard/bills",
+    };
+  }
   if (row.event_type === "projected_bill") {
     return {
       pill: "bg-sky-50 text-sky-700 border-sky-200",
@@ -150,33 +160,44 @@ function buildMonthGrid(year: number, monthIndex: number) {
 export function CalendarBoard({
   asOf,
   rows,
+  paidRows = [],
 }: {
   asOf: string;
   rows: CalendarRow[];
+  paidRows?: CalendarRow[];
 }) {
   const [initY, initM] = asOf.split("-").map(Number);
   const [viewYear, setViewYear] = useState(initY || 2026);
   const [viewMonth, setViewMonth] = useState((initM || 12) - 1);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [mobileMode, setMobileMode] = useState<"week" | "month">("week");
+  const [showPaid, setShowPaid] = useState(false);
+
+  const effectiveRows = useMemo(
+    () =>
+      showPaid && paidRows.length > 0
+        ? [...rows, ...paidRows].sort((a, b) => a.due_on.localeCompare(b.due_on) || a.title.localeCompare(b.title))
+        : rows,
+    [rows, paidRows, showPaid],
+  );
 
   const byDate = useMemo(() => {
     const map = new Map<string, CalendarRow[]>();
-    for (const r of rows) {
+    for (const r of effectiveRows) {
       const list = map.get(r.due_on) ?? [];
       list.push(r);
       map.set(r.due_on, list);
     }
     return map;
-  }, [rows]);
+  }, [effectiveRows]);
 
   const cells = useMemo(() => buildMonthGrid(viewYear, viewMonth), [viewYear, viewMonth]);
   const weekDays = useMemo(() => buildWeekStrip(asOf), [asOf]);
 
   const visibleRows = useMemo(() => {
-    if (!selectedDate) return rows;
-    return rows.filter((r) => r.due_on === selectedDate);
-  }, [rows, selectedDate]);
+    if (!selectedDate) return effectiveRows;
+    return effectiveRows.filter((r) => r.due_on === selectedDate);
+  }, [effectiveRows, selectedDate]);
 
   function shiftMonth(delta: number) {
     const next = new Date(Date.UTC(viewYear, viewMonth + delta, 1));
@@ -382,13 +403,28 @@ export function CalendarBoard({
 
         {/* Mobile Agenda & Tindakan (Immediately Visible Above The Fold) */}
         <section aria-label="Agenda dan tindakan mudah alih" className="space-y-2">
-          <div className="flex items-center justify-between px-0.5">
+          <div className="flex items-center justify-between gap-2 px-0.5">
             <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
               {selectedDate ? `Agenda ${selectedDate}` : "Agenda & Tindakan"}
             </h2>
-            <span className="text-[11px] font-semibold text-slate-500">
-              {visibleRows.length} perkara
-            </span>
+            <div className="flex items-center gap-2">
+              {paidRows.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setShowPaid((v) => !v)}
+                  className={`rounded-full border px-2 py-0.5 text-[10px] font-bold transition ${
+                    showPaid
+                      ? "border-emerald-300 bg-emerald-50 text-emerald-700"
+                      : "border-slate-200 bg-white text-slate-500 hover:border-emerald-200 hover:text-emerald-700"
+                  }`}
+                >
+                  {showPaid ? `PAID (${paidRows.length}) ✓` : `+ PAID (${paidRows.length})`}
+                </button>
+              )}
+              <span className="text-[11px] font-semibold text-slate-500">
+                {visibleRows.length} perkara
+              </span>
+            </div>
           </div>
 
           {visibleRows.length === 0 ? (
@@ -586,15 +622,30 @@ export function CalendarBoard({
                 {visibleRows.length} perkara — klik butang tindakan di setiap kad untuk terus urus.
               </p>
             </div>
-            {selectedDate && (
-              <button
-                type="button"
-                onClick={() => setSelectedDate(null)}
-                className="zaimu-secondary px-2.5 text-xs"
-              >
-                Tunjuk semua
-              </button>
-            )}
+            <div className="flex items-center gap-1.5">
+              {paidRows.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setShowPaid((v) => !v)}
+                  className={`rounded-full border px-2.5 py-1 text-[11px] font-bold transition ${
+                    showPaid
+                      ? "border-emerald-300 bg-emerald-50 text-emerald-700"
+                      : "border-slate-200 bg-white text-slate-600 hover:border-emerald-200 hover:text-emerald-700"
+                  }`}
+                >
+                  {showPaid ? `PAID (${paidRows.length}) ✓` : `+ Tunjuk PAID (${paidRows.length})`}
+                </button>
+              )}
+              {selectedDate && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedDate(null)}
+                  className="zaimu-secondary px-2.5 text-xs"
+                >
+                  Tunjuk semua
+                </button>
+              )}
+            </div>
           </div>
 
           {visibleRows.length === 0 ? (

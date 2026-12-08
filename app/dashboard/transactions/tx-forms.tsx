@@ -165,6 +165,8 @@ export function TransactionInlineForm({
   categories = [],
   creditCards = [],
   historyHints = [],
+  partnerActor = null,
+  selfName = "Duit sendiri",
   initialCategoryId = "",
   prefill = null,
   onCancel,
@@ -175,6 +177,8 @@ export function TransactionInlineForm({
   categories?: readonly CategoryOption[];
   creditCards?: readonly CreditCardOption[];
   historyHints?: readonly CategoryHistoryHint[];
+  partnerActor?: { userId: string; name: string } | null;
+  selfName?: string;
   initialCategoryId?: string;
   prefill?: TxPrefill | null;
   onCancel?: () => void;
@@ -206,6 +210,7 @@ export function TransactionInlineForm({
   const [fundingMode, setFundingMode] = useState<FundingMode>(initialMode);
   const [creditDebtId, setCreditDebtId] = useState<string>(creditCards[0]?.id ?? "");
   const [personal, setPersonal] = useState(row ? (row.personal / 100).toFixed(2) : "0");
+  const [partnerAmount, setPartnerAmount] = useState("0");
   const [external, setExternal] = useState(row ? (externalSen / 100).toFixed(2) : "0");
 
   useEffect(() => {
@@ -572,9 +577,12 @@ export function TransactionInlineForm({
             </div>
           ) : fundingMode === "split" ? (
             <div className="space-y-2 pt-1">
-              <div className="grid gap-2.5 sm:grid-cols-2">
+              {partnerActor && (
+                <input type="hidden" name="partner_user_id" value={partnerActor.userId} />
+              )}
+              <div className={`grid gap-2.5 ${partnerActor && !row ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
                 <label className="block space-y-1 font-medium text-slate-700">
-                  <span>Duit sendiri (RM)</span>
+                  <span>Bahagian {selfName} (RM)</span>
                   <input
                     name="personal"
                     inputMode="decimal"
@@ -584,8 +592,20 @@ export function TransactionInlineForm({
                     className="zaimu-money w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs"
                   />
                 </label>
+                {partnerActor && !row && (
+                  <label className="block space-y-1 font-medium text-slate-700">
+                    <span>Bahagian {partnerActor.name} (RM)</span>
+                    <input
+                      name="partner_amount"
+                      inputMode="decimal"
+                      value={partnerAmount}
+                      onChange={(e) => setPartnerAmount(e.target.value)}
+                      className="zaimu-money w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs"
+                    />
+                  </label>
+                )}
                 <label className="block space-y-1 font-medium text-slate-700">
-                  <span>Dana luar / orang lain (RM · pilihan)</span>
+                  <span>Dana luar (RM · pilihan)</span>
                   <input
                     name="external"
                     inputMode="decimal"
@@ -598,7 +618,17 @@ export function TransactionInlineForm({
               {amountSen > 0 && (
                 <p className="text-xs text-slate-600">
                   Baki automatik daripada <strong>Akaun Bersama</strong>:{" "}
-                  <span className="zaimu-money font-bold text-slate-900">{money(jointSen)}</span>
+                  <span className="zaimu-money font-bold text-slate-900">
+                    {money(
+                      Math.max(
+                        0,
+                        amountSen -
+                          personalSen -
+                          extSen -
+                          (!row && partnerActor ? (parseMyrDraftToSen(partnerAmount) ?? 0) : 0),
+                      ),
+                    )}
+                  </span>
                 </p>
               )}
             </div>

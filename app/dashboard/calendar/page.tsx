@@ -41,7 +41,7 @@ export default async function Calendar({
     await db.rpc("ensure_uat_current_month_bills", { p_household: sandbox.id });
   }
 
-  const [pageRes, dueDebtsRes, debtSettlementsRes] = sandbox
+  const [pageRes, dueDebtsRes, debtSettlementsRes, paidBillsRes] = sandbox
     ? await Promise.all([
         db.rpc("uat_calendar_page", {
           p_household: sandbox.id,
@@ -62,8 +62,16 @@ export default async function Calendar({
           .eq("household_id", sandbox.id)
           .is("transactions.deleted_at", null)
           .gte("transactions.occurred_on", monthStart),
+        db
+          .from("commitment_balances")
+          .select("id,commitment_id,due_on,amount_sen,paid_sen,outstanding_sen,commitments(name)")
+          .eq("household_id", sandbox.id)
+          .eq("period_start", monthStart)
+          .lte("outstanding_sen", 0)
+          .gt("paid_sen", 0)
+          .order("due_on", { ascending: true }),
       ])
-    : [null, null, null];
+    : [null, null, null, null];
 
   const pageData =
     sandbox && pageRes && !pageRes.error
@@ -89,11 +97,54 @@ export default async function Calendar({
         })
       : [];
 
+  const paidBillRows = (paidBillsRes?.data ?? []).map((b) => {
+    const comm = Array.isArray(b.commitments) ? b.commitments[0] : b.commitments;
+    const title =
+      comm && typeof comm === "object" && "name" in comm && comm.name
+        ? String(comm.name)
+        : "Bil selesai";
+    const amt = Number(b.paid_sen ?? b.amount_sen ?? 0);
+    return {
+      event_id: `paid-bill-${String(b.id)}`,
+      event_type: "paid_bill",
+      title,
+      due_on: String(b.due_on ?? monthStart),
+      amount_sen: String(amt),
+      amount: amt,
+      is_estimate: false,
+      date_status: "upcoming" as const,
+    };
+  });
+
   const mergedRows = pageData
     ? [...pageData.rows, ...debtCalendarRows].sort((a, b) =>
         a.due_on.localeCompare(b.due_on) || a.title.localeCompare(b.title),
       )
     : [];
+
+  let debtConfirmedSen = 0;
+  let debtOverdueSen = 0;
+  let debtUnknownCount = 0;
+  for (const row of debtCalendarRows) {
+    if (row.amount === null) {
+      debtUnknownCount += 1;
+    } else if (row.date_status === "past_date") {
+      debtOverdueSen += row.amount;
+    } else {
+      debtConfirmedSen += row.amount;
+    }
+  }
+
+  const mergedSummary = pageData
+    ? {
+        ...pageData.summary,
+        known: pageData.summary.known + debtConfirmedSen + debtOverdueSen,
+        confirmed: pageData.summary.confirmed + debtConfirmedSen,
+        priorDateKnown: pageData.summary.priorDateKnown + debtOverdueSen,
+        unknownCount: pageData.summary.unknownCount + debtUnknownCount,
+      }
+    : null;
+  const totalEventsCount = pageData ? pageData.matchedCount + debtCalendarRows.length : 0;
 
   const hasPrev = Boolean(pageData && pageData.offset > 0);
   const hasNext = Boolean(
@@ -293,7 +344,7 @@ export default async function Calendar({
           })()}
 
           {/* Interactive Modern Monthly Calendar Grid + Actionable Agenda */}
-          <CalendarBoard asOf={pageData.asOf} rows={mergedRows} />
+          <CalendarBoard asOf={pageData.asOf} rows={mergedRows} paidRows={paidBillRows} />
 
           {/* Pagination bar (shown cleanly when multi-page) */}
           {(hasPrev || hasNext) && (
@@ -323,22 +374,22 @@ export default async function Calendar({
             </nav>
           )}
 
-          {/* Collapsible Cash Simulator */}
+          {/* Collapsible Cash Simulator (includes Debt & BNPL!) */}
           <details className="zaimu-card p-4 sm:p-5">
             <summary className="text-sm font-bold text-slate-900">
               Simulator Baki Tunai — semak cukup atau tidak untuk {pageData.days} hari
             </summary>
             <p className="mt-1.5 text-xs text-slate-600">
-              Masukkan baki tunai yang anda ada dan pilih acara yang ingin dibayar dahulu. Simulasi ini tidak mengubah rekod pangkalan data.
+              Masukkan baki tunai yang anda ada dan pilih acara yang ingin dibayar dahulu (termasuk bil, hutang &amp; BNPL). Simulasi ini tidak mengubah rekod pangkalan data.
             </p>
             <div className="mt-3">
               <ForecastSimulator
                 key={pageData.days}
                 asOf={pageData.asOf}
                 until={pageData.until}
-                matchedCount={pageData.matchedCount}
-                summary={pageData.summary}
-                rows={pageData.rows}
+                matchedCount={totalEventsCount}
+                summary={mergedSummary ?? pageData.summary}
+                rows={mergedRows}
               />
             </div>
           </details>
