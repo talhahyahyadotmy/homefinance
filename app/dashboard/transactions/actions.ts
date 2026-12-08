@@ -560,33 +560,53 @@ export async function parseExpenseReceiptAction(
       };
     }
 
+    const cleanKey = apiKey.replace(/^["']|["']$/g, "").trim();
     const base64Data = Buffer.from(await file.arrayBuffer()).toString("base64");
     const safeMime = mime === "image/jpg" ? "image/jpeg" : mime || "image/jpeg";
     const prompt =
       'Extract Malaysian receipt details and reply ONLY with valid JSON: {"merchant":"short store or item name max 80 chars","amount":12.50,"date":"YYYY-MM-DD or null"}. Use the final total paid in MYR (Total / Grand Total / Jumlah). No markdown, no extra text.';
 
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [
-            {
-              parts: [
-                { text: prompt },
-                { inline_data: { mime_type: safeMime, data: base64Data } },
-              ],
-            },
-          ],
-          generationConfig: {
-            temperature: 0.1,
-            responseMimeType: "application/json",
-          },
-        }),
-      },
-    );
+    const models = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"];
+    let res: Response | null = null;
+    let lastErrBody = "";
 
+    for (const model of models) {
+      const attempt = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(cleanKey)}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [
+              {
+                parts: [
+                  { text: prompt },
+                  { inlineData: { mimeType: safeMime, data: base64Data } },
+                ],
+              },
+            ],
+            generationConfig: {
+              temperature: 0.1,
+              responseMimeType: "application/json",
+            },
+          }),
+        },
+      );
+      res = attempt;
+      if (attempt.ok) break;
+      lastErrBody = await attempt.text().catch(() => "");
+      // Retry next fallback model only on model-not-found or transient server errors
+      if (attempt.status !== 404 && attempt.status !== 503 && attempt.status !== 500) {
+        break;
+      }
+    }
+
+    if (!res) {
+      return {
+        ok: false,
+        message: "Gagal menghubungi enjin imbasan resit buat masa ini. Sila isi manual.",
+      };
+    }
     if (res.status === 429) {
       return {
         ok: false,
@@ -594,9 +614,20 @@ export async function parseExpenseReceiptAction(
       };
     }
     if (!res.ok) {
+      const keyErr =
+        res.status === 401 ||
+        res.status === 403 ||
+        /API_KEY_INVALID|API key not valid/i.test(lastErrBody);
+      if (keyErr) {
+        return {
+          ok: false,
+          message:
+            "Kunci GEMINI_API_KEY di Vercel tidak sah atau disekat. Semak semula kunci di Google AI Studio & Vercel.",
+        };
+      }
       return {
         ok: false,
-        message: "Gagal menghubungi enjin imbasan resit buat masa ini. Sila isi manual.",
+        message: `Gagal menghubungi enjin imbasan resit (HTTP ${res.status}). Sila isi manual.`,
       };
     }
 
