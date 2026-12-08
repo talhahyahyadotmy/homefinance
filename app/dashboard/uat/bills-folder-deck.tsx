@@ -22,6 +22,7 @@ export type FolderBillRow = {
   provider?: string | null;
   account_ref?: string | null;
   notes?: string | null;
+  frequency?: string | null;
 };
 
 const statusLabels: Record<BillStatus, string> = {
@@ -553,6 +554,7 @@ export function BillsFolderDeck({
                       outstandingLabel={(activeRow.outstanding / 100).toFixed(2)}
                       outstandingSen={activeRow.outstanding}
                       isEstimate={activeRow.is_estimate}
+                      allowAdvance={activeRow.frequency === "monthly"}
                       selfName={selfName}
                     />
                     {activeRow.paid === 0 && (

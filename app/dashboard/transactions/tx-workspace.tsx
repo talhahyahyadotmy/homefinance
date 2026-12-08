@@ -164,6 +164,7 @@ export function TxWorkspace({
   memberRole,
   manageTransactionAction,
   manageLinkedAction,
+  headerExtra,
 }: {
   today: string;
   selectedKind: HistoryKind;
@@ -178,6 +179,7 @@ export function TxWorkspace({
   memberRole: string;
   manageTransactionAction: (formData: FormData) => void | Promise<void>;
   manageLinkedAction: (formData: FormData) => void | Promise<void>;
+  headerExtra?: React.ReactNode;
 }) {
   const router = useRouter();
   const drawerRef = useRef<HTMLElement>(null);
@@ -477,6 +479,8 @@ export function TxWorkspace({
             </svg>
             <span>Pindah / Simpan</span>
           </button>
+
+          {headerExtra}
         </div>
       </header>
 
@@ -762,11 +766,11 @@ export function TxWorkspace({
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Cari petrol, taska, grocer..."
               aria-label="Cari butiran perbelanjaan"
-              className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2 pr-3 pl-9 text-xs text-slate-800 outline-none transition focus:border-blue-500 focus:bg-white"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2 pr-3 !pl-9 text-xs text-slate-800 outline-none transition focus:border-blue-500 focus:bg-white"
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             {/* Compact Period Switcher (tucked inside filter bar per A2) */}
             <div
               className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-50 p-0.5 text-xs"
@@ -850,46 +854,68 @@ export function TxWorkspace({
               </button>
             </div>
 
-            {/* Segmented Actor Filter (1:1 Preview) */}
+            {/* Compact Symbol Actor Filter: Family SVG (Semua) + (T) + (S) */}
             {actors.length > 0 && (
               <div
-                className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-0.5 text-xs"
+                className="inline-flex items-center gap-0.5 rounded-xl border border-slate-200 bg-slate-50 p-0.5 text-xs"
                 role="group"
                 aria-label="Tapis mengikut ahli"
               >
                 <button
                   type="button"
+                  title="Semua ahli keluarga"
+                  aria-label="Semua ahli keluarga"
+                  aria-pressed={actorFilter === "all"}
                   onClick={() => setActorFilter("all")}
-                  className={`whitespace-nowrap rounded-lg px-2.5 py-1.5 transition ${
+                  className={`inline-flex h-7 items-center justify-center gap-1 rounded-lg px-2 transition ${
                     actorFilter === "all"
-                      ? "bg-white font-semibold text-slate-900 shadow-2xs"
-                      : "font-medium text-slate-600 hover:text-slate-900"
+                      ? "bg-white font-semibold text-[#1e3a5f] shadow-2xs"
+                      : "text-slate-500 hover:text-slate-900"
                   }`}
                 >
-                  Semua
+                  <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <circle cx="7.5" cy="7" r="2.5" />
+                    <path d="M3 15.5c.5-2.3 2.2-3.5 4.5-3.5s4 1.2 4.5 3.5" />
+                    <circle cx="13.5" cy="7.5" r="2" />
+                    <path d="M13.5 12c1.7 0 3 .9 3.5 2.8" />
+                  </svg>
+                  <span className="hidden sm:inline">Semua</span>
                 </button>
-                {actors.map((a) => (
-                  <button
-                    key={a.userId}
-                    type="button"
-                    onClick={() => setActorFilter(a.userId)}
-                    className={`whitespace-nowrap rounded-lg px-2.5 py-1.5 transition ${
-                      actorFilter === a.userId
-                        ? "bg-white font-semibold text-slate-900 shadow-2xs"
-                        : "font-medium text-slate-600 hover:text-slate-900"
-                    }`}
-                  >
-                    {a.name}
-                  </button>
-                ))}
+                {actors.map((a) => {
+                  const active = actorFilter === a.userId;
+                  return (
+                    <button
+                      key={a.userId}
+                      type="button"
+                      title={a.name}
+                      aria-label={`Tapis ${a.name}`}
+                      aria-pressed={active}
+                      onClick={() => setActorFilter(a.userId)}
+                      className={`inline-flex h-7 items-center justify-center gap-1.5 rounded-lg px-1.5 transition sm:px-2 ${
+                        active
+                          ? "bg-white font-semibold text-slate-900 shadow-2xs"
+                          : "text-slate-600 hover:text-slate-900"
+                      }`}
+                    >
+                      <span
+                        className={`inline-flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-extrabold text-white ${
+                          a.isPrimary ? "bg-[#1e3a5f]" : "bg-sky-600"
+                        } ${active ? "ring-2 ring-blue-200" : "opacity-80"}`}
+                      >
+                        {a.initial}
+                      </span>
+                      <span className="hidden sm:inline">{a.name}</span>
+                    </button>
+                  );
+                })}
               </div>
             )}
           </div>
         </div>
       </section>
 
-      {/* 6) Separate Date-Grouped Fintech Activity Feed Cards (1:1 Preview) */}
-      <section id="active-transactions" className="space-y-4">
+      {/* 6) Separate Date-Grouped Fintech Activity Feed Cards (independently scrollable) */}
+      <section id="active-transactions" className="max-h-[540px] space-y-4 overflow-y-auto pr-1">
         {groupedByDate.length === 0 ? (
           <div className="zaimu-card flex flex-col items-center justify-center px-6 py-12 text-center">
             <div className="mb-4 flex h-20 w-20 items-center justify-center rounded-3xl bg-gradient-to-br from-blue-50 to-sky-100/70 text-blue-600">

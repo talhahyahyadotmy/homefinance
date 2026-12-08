@@ -13,7 +13,12 @@ import { parseMyrDraftToSen } from "../../../lib/malaysia-catalog";
 import { emitActionToast } from "../action-toast";
 import { ModernDatePicker } from "../modern-date-picker";
 import { ModernSelect } from "../custom-select";
-import { createCategoryState, manageTransactionState, recordTransferState } from "./actions";
+import {
+  createCategoryState,
+  manageTransactionState,
+  parseExpenseReceiptAction,
+  recordTransferState,
+} from "./actions";
 
 export type CategoryOption = {
   id: string;
@@ -255,6 +260,11 @@ export function TransactionInlineForm({
     }
   }, [state, row, today, onCancel, defaultCategoryId]);
 
+  const [receiptBusy, setReceiptBusy] = useState(false);
+  const [receiptNote, setReceiptNote] = useState<string | null>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
   function handleDescriptionChange(nextDesc: string) {
     setDescription(nextDesc);
     if (row || manualCategoryPicked || categories.length === 0) return;
@@ -269,6 +279,38 @@ export function TransactionInlineForm({
     } else {
       setCategoryId(defaultCategoryId);
       setAutoDetectedSource(null);
+    }
+  }
+
+  async function handleReceiptFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setReceiptBusy(true);
+    setReceiptNote(null);
+    try {
+      const fd = new FormData();
+      fd.append("receipt", file);
+      const res = await parseExpenseReceiptAction(fd);
+      if (!res.ok) {
+        setReceiptNote(res.message);
+        emitActionToast("error", "Imbasan Resit", res.message);
+        return;
+      }
+      if (res.description) {
+        handleDescriptionChange(res.description);
+      }
+      if (res.amount) {
+        setAmount(res.amount);
+      }
+      if (res.date && res.date <= today) {
+        setDate(res.date);
+      }
+      setReceiptNote(res.message);
+      emitActionToast("success", "Resit Diimbas", res.message);
+    } finally {
+      setReceiptBusy(false);
+      if (cameraInputRef.current) cameraInputRef.current.value = "";
+      if (fileInputRef.current) fileInputRef.current.value = "";
     }
   }
 
@@ -313,6 +355,60 @@ export function TransactionInlineForm({
       <input type="hidden" name="id" value={row?.id ?? txId} />
       <input type="hidden" name="operation" value={row ? "edit" : "create"} />
       {row && <input type="hidden" name="revision" value={row.revision} />}
+
+      {/* Hybrid Snap & Capture Resit Bar (Create Mode Only) */}
+      {!row && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-blue-200/80 bg-white/90 px-3 py-2.5 sm:col-span-2">
+          <div className="min-w-0">
+            <p className="font-bold text-slate-800">Snap &amp; Capture Resit</p>
+            <p className="text-[11px] text-slate-500">
+              Tangkap gambar resit atau muat naik PDF — auto-isi kedai, jumlah &amp; kategori.
+            </p>
+            {receiptNote && (
+              <p className="mt-1 text-[11px] font-semibold text-blue-700">{receiptNote}</p>
+            )}
+          </div>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <input
+              ref={cameraInputRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              onChange={handleReceiptFileChange}
+              className="hidden"
+              aria-label="Tangkap gambar resit dengan kamera"
+            />
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*,application/pdf,.pdf"
+              onChange={handleReceiptFileChange}
+              className="hidden"
+              aria-label="Muat naik gambar atau PDF resit"
+            />
+            <button
+              type="button"
+              disabled={receiptBusy}
+              onClick={() => cameraInputRef.current?.click()}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#1e3a5f] px-3 py-1.5 text-[11px] font-semibold text-white transition hover:bg-blue-600 disabled:opacity-50"
+            >
+              <svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M3 7a2 2 0 0 1 2-2h1.5L8 3.5h4L13.5 5H15a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z" />
+                <circle cx="10" cy="11" r="2.75" />
+              </svg>
+              <span>{receiptBusy ? "Mengimbas..." : "Tangkap Resit"}</span>
+            </button>
+            <button
+              type="button"
+              disabled={receiptBusy}
+              onClick={() => fileInputRef.current?.click()}
+              className="inline-flex items-center gap-1 rounded-xl border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-[11px] font-semibold text-blue-800 transition hover:bg-blue-100 disabled:opacity-50"
+            >
+              <span>Fail / PDF</span>
+            </button>
+          </div>
+        </div>
+      )}
 
       {row ? (
         <input type="hidden" name="kind" value={row.kind} />

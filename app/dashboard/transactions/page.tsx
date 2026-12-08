@@ -383,20 +383,6 @@ export default async function Transactions({
         <p role="alert">Data tidak lengkap atau tidak dapat dimuatkan.</p>
       ) : (
         <>
-          <div className="flex items-center justify-end gap-2">
-            {pendingDrafts.length > 0 && (
-              <p className="mr-auto text-xs font-semibold text-blue-700">
-                {pendingDrafts.length} draf automatik menunggu semakan
-              </p>
-            )}
-            <ExpenseAutomationModalButton
-              status={webhookStatus}
-              isAdmin={member.role === "admin"}
-              originUrl={appOrigin}
-              pendingDraftCount={pendingDrafts.length}
-            />
-          </div>
-
           <ExpenseDraftsInbox drafts={pendingDrafts} categories={categories} />
 
           <TxWorkspace
@@ -413,6 +399,14 @@ export default async function Transactions({
             memberRole={member.role}
             manageTransactionAction={manageTransaction}
             manageLinkedAction={manageLinkedTransaction}
+            headerExtra={
+              <ExpenseAutomationModalButton
+                status={webhookStatus}
+                isAdmin={member.role === "admin"}
+                originUrl={appOrigin}
+                pendingDraftCount={pendingDrafts.length}
+              />
+            }
           />
 
           {/* Server Pagination for Active Transactions (when >100 records) */}

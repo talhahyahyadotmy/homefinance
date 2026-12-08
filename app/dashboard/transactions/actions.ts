@@ -434,3 +434,189 @@ export async function dismissExpenseDraftState(
   }
 }
 
+export type ExpenseReceiptParseResult = {
+  ok: boolean;
+  message: string;
+  description?: string | null;
+  amount?: string | null;
+  date?: string | null;
+  source?: "pdf" | "gemini";
+};
+
+function sanitizeReceiptDate(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+  return null;
+}
+
+function sanitizeReceiptAmount(raw: unknown): string | null {
+  if (typeof raw === "number" && Number.isFinite(raw) && raw > 0 && raw < 10_000_000) {
+    return raw.toFixed(2);
+  }
+  if (typeof raw === "string") {
+    const cleaned = raw.replace(/[^0-9.]/g, "");
+    const n = Number.parseFloat(cleaned);
+    if (Number.isFinite(n) && n > 0 && n < 10_000_000) {
+      return n.toFixed(2);
+    }
+  }
+  return null;
+}
+
+export async function parseExpenseReceiptAction(
+  form: FormData,
+): Promise<ExpenseReceiptParseResult> {
+  try {
+    const { sandbox } = await uatContext();
+    if (!sandbox) {
+      return { ok: false, message: "Sila log masuk dahulu." };
+    }
+    const file = form.get("receipt");
+    if (!(file instanceof File) || file.size === 0) {
+      return { ok: false, message: "Sila pilih gambar atau fail PDF resit." };
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      return { ok: false, message: "Saiz fail terlalu besar (maksimum 8 MB)." };
+    }
+
+    const mime = (file.type || "").toLowerCase();
+    const isPdf = mime === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
+
+    // 1) Zero-cost local PDF parser (RM0, zero API quota!)
+    if (isPdf) {
+      const [{ extractPdfTextFromBytes }, { parseIncomingExpense }, { parseServiceReceiptText }] =
+        await Promise.all([
+          import("../../../lib/pdf-text"),
+          import("../../../lib/expense-parser.mjs"),
+          import("../../../lib/service-receipt-parser.mjs"),
+        ]);
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const extracted = await extractPdfTextFromBytes(bytes);
+      if (!extracted.ok || !extracted.text.trim()) {
+        return {
+          ok: false,
+          message: "PDF ini adalah imbasan gambar tanpa teks. Tangkap gambar resit untuk bacaan automatik.",
+        };
+      }
+      const exp = parseIncomingExpense({ subject: file.name, body: extracted.text });
+      const expDraft = !exp.ignored ? exp.draft : null;
+      const svc = parseServiceReceiptText(extracted.text);
+      const description =
+        (expDraft?.merchant && expDraft.merchant.trim()) ||
+        (svc?.merchant && svc.merchant.trim()) ||
+        null;
+      const amountSen =
+        (expDraft?.amountSen && Number(expDraft.amountSen) > 0 ? Number(expDraft.amountSen) : null) ??
+        (svc?.totalSen && svc.totalSen > 0 ? svc.totalSen : null);
+      const parsedDate = sanitizeReceiptDate(expDraft?.occurredOn ?? svc?.serviceDate ?? null);
+
+      if (!description && !amountSen) {
+        return {
+          ok: false,
+          message: "Teks PDF dibaca tetapi jumlah/nama kedai tidak jelas. Sila isi manual.",
+        };
+      }
+      return {
+        ok: true,
+        source: "pdf",
+        description,
+        amount: amountSen ? (amountSen / 100).toFixed(2) : null,
+        date: parsedDate,
+        message: "Resit PDF berjaya dibaca (RM0) — semak butiran sebelum simpan.",
+      };
+    }
+
+    // 2) Camera / Gallery Image via Gemini 2.5 Flash Vision (Google AI Studio Free Tier)
+    const allowedImages = new Set(["image/jpeg", "image/jpg", "image/png", "image/webp", "image/heic", "image/heif"]);
+    if (!allowedImages.has(mime) && !mime.startsWith("image/")) {
+      return { ok: false, message: "Format tidak disokong. Guna gambar (JPG/PNG/WebP) atau PDF." };
+    }
+
+    const apiKey = (process.env.GEMINI_API_KEY ?? "").trim();
+    if (!apiKey) {
+      return {
+        ok: false,
+        message:
+          "Gambar resit diterima, tetapi GEMINI_API_KEY belum dipasang di Vercel. Pasang kunci percuma Google AI Studio untuk imbasan gambar automatik (PDF sudah berfungsi RM0).",
+      };
+    }
+
+    const base64Data = Buffer.from(await file.arrayBuffer()).toString("base64");
+    const safeMime = mime === "image/jpg" ? "image/jpeg" : mime || "image/jpeg";
+    const prompt =
+      'Extract Malaysian receipt details and reply ONLY with valid JSON: {"merchant":"short store or item name max 80 chars","amount":12.50,"date":"YYYY-MM-DD or null"}. Use the final total paid in MYR (Total / Grand Total / Jumlah). No markdown, no extra text.';
+
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [
+            {
+              parts: [
+                { text: prompt },
+                { inline_data: { mime_type: safeMime, data: base64Data } },
+              ],
+            },
+          ],
+          generationConfig: {
+            temperature: 0.1,
+            responseMimeType: "application/json",
+          },
+        }),
+      },
+    );
+
+    if (res.status === 429) {
+      return {
+        ok: false,
+        message: "Had kuota percuma harian Gemini dicapai. Sila isi manual dahulu (direset esok).",
+      };
+    }
+    if (!res.ok) {
+      return {
+        ok: false,
+        message: "Gagal menghubungi enjin imbasan resit buat masa ini. Sila isi manual.",
+      };
+    }
+
+    const payload = (await res.json()) as {
+      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+    };
+    const rawText = payload?.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
+    const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+    if (!jsonMatch) {
+      return { ok: false, message: "Resit kurang jelas untuk dibaca. Sila isi manual." };
+    }
+    const parsed = JSON.parse(jsonMatch[0]) as {
+      merchant?: unknown;
+      amount?: unknown;
+      date?: unknown;
+    };
+    const description =
+      typeof parsed.merchant === "string" && parsed.merchant.trim()
+        ? parsed.merchant.trim().slice(0, 120)
+        : null;
+    const amount = sanitizeReceiptAmount(parsed.amount);
+    const parsedDate = sanitizeReceiptDate(parsed.date);
+
+    if (!description && !amount) {
+      return { ok: false, message: "Butiran resit tidak dapat dikenal pasti. Sila cuba gambar lebih jelas." };
+    }
+
+    return {
+      ok: true,
+      source: "gemini",
+      description,
+      amount,
+      date: parsedDate,
+      message: "Resit berjaya diimbas — semak butiran & kategori sebelum simpan.",
+    };
+  } catch (err) {
+    unstable_rethrow(err);
+    return { ok: false, message: "Gagal membaca resit. Cuba semula atau isi manual." };
+  }
+}
+

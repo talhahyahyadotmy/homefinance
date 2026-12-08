@@ -89,6 +89,7 @@ export function PayBillInlineForm({
   outstandingLabel,
   outstandingSen,
   isEstimate = false,
+  allowAdvance = false,
   selfName = "Duit Sendiri",
   onSuccess,
 }: {
@@ -96,6 +97,7 @@ export function PayBillInlineForm({
   outstandingLabel: string;
   outstandingSen?: number;
   isEstimate?: boolean;
+  allowAdvance?: boolean;
   selfName?: string;
   onSuccess?: () => void;
 }) {
@@ -151,7 +153,7 @@ export function PayBillInlineForm({
     <form action={formAction} className="space-y-4 text-xs">
       <input type="hidden" name="instance" value={instanceId} />
       <input type="hidden" name="request" value={requestId} />
-      <input type="hidden" name="advance_months" value={String(advanceMonths)} />
+      <input type="hidden" name="advance_months" value={allowAdvance ? String(advanceMonths) : "1"} />
 
       {isEstimate && (
         <p className="rounded-2xl border border-sky-200/80 bg-sky-50/75 px-3.5 py-2.5 leading-relaxed text-sky-950">
@@ -159,8 +161,8 @@ export function PayBillInlineForm({
         </p>
       )}
 
-      {/* Advance Prepayment (Bayaran Awal) Selector */}
-      {baseSen > 0 && (
+      {/* Advance Prepayment (Bayaran Awal) Selector — monthly bills only */}
+      {allowAdvance && baseSen > 0 && (
         <div className="space-y-1.5 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-2.5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-semibold text-slate-700">Tempoh bayaran</span>

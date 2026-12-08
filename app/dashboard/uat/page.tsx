@@ -132,7 +132,7 @@ export default async function UatPage({
             .limit(20),
           db
             .from("commitments")
-            .select("id,name,provider,account_ref,notes,archived_at")
+            .select("id,name,provider,account_ref,notes,frequency,archived_at")
             .eq("household_id", sandbox.id),
           db.rpc("get_uat_ebill_webhook_status", { p_household: sandbox.id }),
         ])
@@ -153,7 +153,7 @@ export default async function UatPage({
   const pageData = billsResult && !billsResult.error ? parseBillsPage(billsResult.data) : null;
   const commitmentMetaById = new Map<
     string,
-    { provider: string | null; account_ref: string | null; notes: string | null }
+    { provider: string | null; account_ref: string | null; notes: string | null; frequency: string | null }
   >();
   const activeCommitmentSummaries: Array<{ id: string; name: string; account_ref: string | null }> = [];
   for (const c of commitmentsRes?.data ?? []) {
@@ -161,6 +161,7 @@ export default async function UatPage({
       provider: c.provider ?? null,
       account_ref: c.account_ref ?? null,
       notes: c.notes ?? null,
+      frequency: c.frequency ?? null,
     });
     if (!c.archived_at) {
       activeCommitmentSummaries.push({
@@ -325,9 +326,6 @@ export default async function UatPage({
               originUrl={appOrigin}
             />
           )}
-          <Link href="/dashboard" prefetch={false} className="zaimu-secondary text-xs">
-            ← Ringkasan
-          </Link>
         </div>
       </header>
 
@@ -717,7 +715,7 @@ export default async function UatPage({
               historySlot={
                 <div id="payment-history" className="space-y-2.5">
                   {activePaymentsPage.rows.length ? (
-                    <div className="space-y-2">
+                    <div className="max-h-[460px] space-y-2 overflow-y-auto pr-1">
                       {activePaymentsPage.rows.map((t) => (
                         <div
                           key={t.id}
