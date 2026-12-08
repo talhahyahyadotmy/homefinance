@@ -286,14 +286,44 @@ export function TransactionInlineForm({
     }
   }
 
-  async function handleReceiptFileChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setReceiptBusy(true);
-    setReceiptNote(null);
+  async function compressReceiptImage(file: File): Promise<File> {
+    if (!file.type.startsWith("image/") || file.size <= 350_000) return file;
     try {
+      const bitmap = await createImageBitmap(file);
+      const maxDim = 1400;
+      const scale = Math.min(1, maxDim / Math.max(bitmap.width, bitmap.height));
+      const w = Math.max(1, Math.round(bitmap.width * scale));
+      const h = Math.max(1, Math.round(bitmap.height * scale));
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) {
+        bitmap.close();
+        return file;
+      }
+      ctx.drawImage(bitmap, 0, 0, w, h);
+      bitmap.close();
+      const blob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob(resolve, "image/jpeg", 0.82),
+      );
+      if (!blob || blob.size >= file.size) return file;
+      const baseName = file.name.replace(/\.[^.]+$/, "") || "receipt";
+      return new File([blob], `${baseName}.jpg`, { type: "image/jpeg" });
+    } catch {
+      return file;
+    }
+  }
+
+  async function handleReceiptFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const rawFile = e.target.files?.[0];
+    if (!rawFile) return;
+    setReceiptBusy(true);
+    setReceiptNote("Memampatkan & mengimbas resit...");
+    try {
+      const uploadFile = await compressReceiptImage(rawFile);
       const fd = new FormData();
-      fd.append("receipt", file);
+      fd.append("receipt", uploadFile);
       const res = await parseExpenseReceiptAction(fd);
       if (!res.ok) {
         setReceiptNote(res.message);
@@ -311,6 +341,11 @@ export function TransactionInlineForm({
       }
       setReceiptNote(res.message);
       emitActionToast("success", "Resit Diimbas", res.message);
+    } catch {
+      const msg =
+        "Gagal menghantar gambar resit ke server (fail terlalu besar atau sambungan terputus). Cuba semula.";
+      setReceiptNote(msg);
+      emitActionToast("error", "Imbasan Resit", msg);
     } finally {
       setReceiptBusy(false);
       if (cameraInputRef.current) cameraInputRef.current.value = "";

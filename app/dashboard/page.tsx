@@ -409,85 +409,22 @@ export default async function Dashboard() {
               </span>
             </div>
 
-            {/* Deep-Navy Hero Summary Anchor Card */}
-            <section
-              aria-label="Ringkasan komitmen bulan ini"
-              className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#1e3a5f] via-[#204473] to-[#1d4ed8] p-4 text-white shadow-md"
-            >
-              <IslamicCornerOrnament className="pointer-events-none absolute -top-8 -right-8 h-32 w-32 opacity-30" />
-
-              <div className="relative z-10 space-y-3">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <p className="text-[10px] font-semibold uppercase tracking-wider text-blue-200">
-                      Perlu Dibayar Bulan Ini
-                    </p>
-                    <p className="zaimu-money mt-0.5 text-2xl font-extrabold tracking-tight">
-                      {money(k?.required)}
-                    </p>
-                  </div>
-                  <Link
-                    href="/dashboard/bills"
-                    prefetch={false}
-                    className="rounded-lg bg-white/15 px-2.5 py-1 text-[10px] font-semibold text-white transition hover:bg-white/25"
-                  >
-                    Urus Bil ›
-                  </Link>
-                </div>
-
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between text-[11px] text-blue-100">
-                    <span>
-                      Bil diselesaikan ({k?.progress != null ? `${k.progress}%` : "—"})
-                    </span>
-                    <span className="zaimu-money font-bold">{money(k?.paid)}</span>
-                  </div>
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/20">
-                    <div
-                      className="h-full rounded-full bg-gradient-to-r from-sky-300 to-emerald-300 transition-all"
-                      style={{ width: `${progressPct}%` }}
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2 pt-0.5 text-[11px]">
-                  <Link
-                    href="/dashboard/transactions"
-                    prefetch={false}
-                    className="rounded-xl border border-white/15 bg-white/10 px-2.5 py-2 text-left transition hover:bg-white/20"
-                  >
-                    <span className="block text-[10px] text-blue-200">
-                      Aliran Keluar {shortMonth}
-                    </span>
-                    <strong className="zaimu-money text-xs">{money(c?.sum)}</strong>
-                  </Link>
-                  <Link
-                    href={k && k.arrears > 0 ? "/dashboard/bills?tab=overdue" : "/dashboard/bills"}
-                    prefetch={false}
-                    className="rounded-xl border border-white/15 bg-white/10 px-2.5 py-2 text-left transition hover:bg-white/20"
-                  >
-                    <span
-                      className={`block text-[10px] ${
-                        k && k.arrears > 0 ? "text-rose-200" : "text-blue-200"
-                      }`}
-                    >
-                      Tunggakan Lampau
-                    </span>
-                    <strong
-                      className={`zaimu-money text-xs ${
-                        k && k.arrears > 0 ? "text-rose-100" : "text-white"
-                      }`}
-                    >
-                      {k == null
-                        ? "—"
-                        : k.arrears > 0
-                          ? money(k.arrears)
-                          : "RM 0.00 · Tiada"}
-                    </strong>
-                  </Link>
-                </div>
-              </div>
-            </section>
+            {/* Swipeable Mobile Hero + 5 KPI Cards Carousel */}
+            <KpiCarousel
+              variant="mobile-hero"
+              items={[
+                {
+                  ...kpiCards[0],
+                  tag: "Perlu Dibayar Bulan Ini",
+                  hero: true,
+                  heroActionLabel: "Urus Bil ›",
+                  progressPct: k && k.progress != null ? progressPct : null,
+                  heroProgressLabel: `Bil diselesaikan (${k?.progress != null ? `${k.progress}%` : "—"})`,
+                  heroProgressRight: money(k?.paid),
+                },
+                ...kpiCards.slice(1),
+              ]}
+            />
 
             {/* Top 3 Perlu Perhatian Terdekat (Expandable) */}
             {attention ? (

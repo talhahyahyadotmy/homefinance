@@ -18,6 +18,10 @@ export type KpiCarouselItem = {
   iconPath: string;
   progressPct?: number | null;
   extraLine?: string | null;
+  hero?: boolean;
+  heroActionLabel?: string;
+  heroProgressLabel?: string;
+  heroProgressRight?: string;
 };
 
 const toneStyles: Record<
@@ -81,7 +85,13 @@ const toneStyles: Record<
   },
 };
 
-export function KpiCarousel({ items }: { items: KpiCarouselItem[] }) {
+export function KpiCarousel({
+  items,
+  variant = "desktop",
+}: {
+  items: KpiCarouselItem[];
+  variant?: "desktop" | "mobile-hero";
+}) {
   const [active, setActive] = useState(0);
   const trackRef = useRef<HTMLDivElement>(null);
   const cardRefs = useRef<Array<HTMLElement | null>>([]);
@@ -89,6 +99,7 @@ export function KpiCarousel({ items }: { items: KpiCarouselItem[] }) {
 
   const count = items.length;
   const safeActive = count > 0 ? Math.min(active, count - 1) : 0;
+  const isMobileHero = variant === "mobile-hero";
 
   function scrollToCard(idx: number) {
     if (count === 0) return;
@@ -131,47 +142,112 @@ export function KpiCarousel({ items }: { items: KpiCarouselItem[] }) {
   if (count === 0) return null;
 
   return (
-    <section aria-label="Ringkasan kewangan utama" className="space-y-2.5">
-      {/* Header + Controls */}
-      <div className="flex items-center justify-between gap-2 px-0.5">
-        <div className="flex items-center gap-2">
-          <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-            Ringkasan Kewangan
-          </h2>
-          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500 tabular-nums">
-            {safeActive + 1} / {count}
-          </span>
-        </div>
+    <section aria-label="Ringkasan kewangan utama" className={isMobileHero ? "space-y-2" : "space-y-2.5"}>
+      {/* Desktop Header + Controls */}
+      {!isMobileHero && (
+        <div className="flex items-center justify-between gap-2 px-0.5">
+          <div className="flex items-center gap-2">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+              Ringkasan Kewangan
+            </h2>
+            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500 tabular-nums">
+              {safeActive + 1} / {count}
+            </span>
+          </div>
 
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => scrollToCard(safeActive - 1)}
-            aria-label="Kad sebelumnya"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-sm font-bold text-slate-700 transition hover:border-blue-300 hover:bg-blue-50/50 hover:text-blue-700"
-          >
-            ‹
-          </button>
-          <button
-            type="button"
-            onClick={() => scrollToCard(safeActive + 1)}
-            aria-label="Kad seterusnya"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-sm font-bold text-slate-700 transition hover:border-blue-300 hover:bg-blue-50/50 hover:text-blue-700"
-          >
-            ›
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => scrollToCard(safeActive - 1)}
+              aria-label="Kad sebelumnya"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-sm font-bold text-slate-700 transition hover:border-blue-300 hover:bg-blue-50/50 hover:text-blue-700"
+            >
+              ‹
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollToCard(safeActive + 1)}
+              aria-label="Kad seterusnya"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-sm font-bold text-slate-700 transition hover:border-blue-300 hover:bg-blue-50/50 hover:text-blue-700"
+            >
+              ›
+            </button>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Horizontal Clean Focus Track (60fps GPU CSS transforms) */}
       <div
         ref={trackRef}
         onScroll={handleTrackScroll}
-        className="flex snap-x snap-mandatory items-stretch gap-3.5 overflow-x-auto px-1 py-2 scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className={`flex snap-x snap-mandatory items-stretch overflow-x-auto scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${
+          isMobileHero ? "gap-2.5 px-0.5 py-1" : "gap-3.5 px-1 py-2"
+        }`}
       >
         {items.map((item, idx) => {
           const isFocused = idx === safeActive;
           const t = toneStyles[item.tone];
+          const widthCls = isMobileHero ? "w-[85%] max-w-[320px]" : "w-[275px] sm:w-[290px]";
+
+          if (item.hero) {
+            return (
+              <article
+                key={item.id}
+                ref={(el) => {
+                  cardRefs.current[idx] = el;
+                }}
+                onClick={() => scrollToCard(idx)}
+                className={`relative flex ${widthCls} shrink-0 snap-center cursor-pointer flex-col justify-between overflow-hidden rounded-2xl bg-gradient-to-br from-[#1e3a5f] via-[#204473] to-[#1d4ed8] p-4 text-white shadow-md transition-[transform,opacity] duration-300 ease-out will-change-transform ${
+                  isFocused ? "scale-100 opacity-100" : "scale-[0.97] opacity-85"
+                }`}
+              >
+                <IslamicStarWatermark className="pointer-events-none absolute -top-7 -right-7 h-32 w-32 text-blue-200/30" />
+
+                <div className="relative z-10 flex items-start justify-between gap-2">
+                  <div>
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-blue-200">
+                      {item.tag}
+                    </p>
+                    <p className="zaimu-money mt-1 whitespace-nowrap text-2xl font-extrabold tracking-tight text-white">
+                      {item.value}
+                    </p>
+                  </div>
+                  <Link
+                    href={item.href}
+                    prefetch={false}
+                    aria-label={item.hrefLabel}
+                    onClick={(e) => e.stopPropagation()}
+                    className="shrink-0 rounded-lg bg-white/15 px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-white/25"
+                  >
+                    {item.heroActionLabel ?? "Urus ›"}
+                  </Link>
+                </div>
+
+                <div className="relative z-10 mt-3.5 space-y-1.5">
+                  {typeof item.progressPct === "number" && (
+                    <>
+                      <div className="flex items-center justify-between text-[11px] text-blue-100">
+                        <span>{item.heroProgressLabel ?? "Kemajuan bulan ini"}</span>
+                        {item.heroProgressRight && (
+                          <span className="zaimu-money font-bold text-white">
+                            {item.heroProgressRight}
+                          </span>
+                        )}
+                      </div>
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/20">
+                        <div
+                          className="h-full rounded-full bg-gradient-to-r from-sky-300 to-emerald-300 transition-all duration-500"
+                          style={{ width: `${Math.min(100, Math.max(0, item.progressPct))}%` }}
+                        />
+                      </div>
+                    </>
+                  )}
+                  <p className="truncate text-[11px] text-blue-100/90">{item.sub}</p>
+                </div>
+              </article>
+            );
+          }
+
           return (
             <article
               key={item.id}
@@ -179,10 +255,10 @@ export function KpiCarousel({ items }: { items: KpiCarouselItem[] }) {
                 cardRefs.current[idx] = el;
               }}
               onClick={() => scrollToCard(idx)}
-              className={`relative flex w-[275px] shrink-0 snap-center cursor-pointer flex-col justify-between overflow-hidden rounded-2xl border bg-gradient-to-br p-4 sm:w-[290px] sm:p-5 transition-[transform,opacity,box-shadow,border-color] duration-300 ease-out will-change-transform ${t.tintBg} ${
+              className={`relative flex ${widthCls} shrink-0 snap-center cursor-pointer flex-col justify-between overflow-hidden rounded-2xl border bg-gradient-to-br p-4 sm:p-5 transition-[transform,opacity,box-shadow,border-color] duration-300 ease-out will-change-transform ${t.tintBg} ${
                 isFocused
-                  ? `${t.activeBorder} scale-[1.02] opacity-100`
-                  : "border-slate-200/80 opacity-80 scale-[0.98] hover:opacity-100 hover:border-slate-300"
+                  ? `${t.activeBorder} ${isMobileHero ? "scale-100" : "scale-[1.02]"} opacity-100`
+                  : "border-slate-200/80 opacity-80 scale-[0.97] hover:opacity-100 hover:border-slate-300"
               }`}
             >
               {/* Subtle Islamic Geometric Star Watermark */}
