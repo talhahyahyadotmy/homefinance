@@ -566,36 +566,86 @@ export async function parseExpenseReceiptAction(
     const prompt =
       'Extract Malaysian receipt details and reply ONLY with valid JSON: {"merchant":"short store or item name max 80 chars","amount":12.50,"date":"YYYY-MM-DD or null"}. Use the final total paid in MYR (Total / Grand Total / Jumlah). No markdown, no extra text.';
 
-    const models = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"];
-    let res: Response | null = null;
-    let lastErrBody = "";
+    const requestBody = JSON.stringify({
+      contents: [
+        {
+          parts: [
+            { text: prompt },
+            { inlineData: { mimeType: safeMime, data: base64Data } },
+          ],
+        },
+      ],
+      generationConfig: {
+        temperature: 0.1,
+        responseMimeType: "application/json",
+      },
+    });
 
-    for (const model of models) {
-      const attempt = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(cleanKey)}`,
+    const callModel = async (modelPath: string) => {
+      const normalized = modelPath.startsWith("models/") ? modelPath : `models/${modelPath}`;
+      return fetch(
+        `https://generativelanguage.googleapis.com/v1beta/${normalized}:generateContent?key=${encodeURIComponent(cleanKey)}`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [
-              {
-                parts: [
-                  { text: prompt },
-                  { inlineData: { mimeType: safeMime, data: base64Data } },
-                ],
-              },
-            ],
-            generationConfig: {
-              temperature: 0.1,
-              responseMimeType: "application/json",
-            },
-          }),
+          body: requestBody,
         },
       );
+    };
+
+    const candidateModels: string[] = [
+      "gemini-flash-latest",
+      "gemini-2.5-flash",
+      "gemini-2.5-flash-lite",
+    ];
+    let res: Response | null = null;
+    let lastErrBody = "";
+    let discovered = false;
+
+    for (let i = 0; i < candidateModels.length; i++) {
+      const attempt = await callModel(candidateModels[i]);
       res = attempt;
       if (attempt.ok) break;
       lastErrBody = await attempt.text().catch(() => "");
-      // Retry next fallback model only on model-not-found or transient server errors
+
+      // On 404, dynamically discover live generateContent Flash models from Google's models endpoint
+      if (attempt.status === 404 && !discovered) {
+        discovered = true;
+        try {
+          const listRes = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(cleanKey)}`,
+          );
+          if (listRes.ok) {
+            const listJson = (await listRes.json()) as {
+              models?: Array<{ name?: string; supportedGenerationMethods?: string[] }>;
+            };
+            const liveFlash = (listJson.models ?? [])
+              .filter(
+                (m) =>
+                  typeof m.name === "string" &&
+                  Array.isArray(m.supportedGenerationMethods) &&
+                  m.supportedGenerationMethods.includes("generateContent") &&
+                  /gemini/i.test(m.name) &&
+                  !/embedding|aqa|tts|imagen|veo/i.test(m.name),
+              )
+              .map((m) => m.name as string)
+              .sort((a, b) => {
+                const score = (n: string) =>
+                  (/flash/i.test(n) ? 10 : 0) + (/lite/i.test(n) ? 2 : 0) + (/latest/i.test(n) ? 5 : 0);
+                return score(b) - score(a) || b.localeCompare(a);
+              });
+            for (const mName of liveFlash.slice(0, 4)) {
+              const short = mName.replace(/^models\//, "");
+              if (!candidateModels.includes(short) && !candidateModels.includes(mName)) {
+                candidateModels.push(mName);
+              }
+            }
+          }
+        } catch {
+          // ignore discovery error and continue remaining candidates
+        }
+      }
+
       if (attempt.status !== 404 && attempt.status !== 503 && attempt.status !== 500) {
         break;
       }
