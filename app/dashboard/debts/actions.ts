@@ -469,6 +469,7 @@ export async function reconcileDebtStatement(form: FormData) {
   const statementOn = form.get("statement_on");
   const balance = parseMyrToSen(cleanMyr(form.get("statement_balance")));
   const note = validateTextLength(form.get("note"), 0, 240);
+  const syncBalance = form.get("sync_balance") === "on";
   const { redirect } = await import("next/navigation");
   if (
     !sandbox ||
@@ -480,6 +481,15 @@ export async function reconcileDebtStatement(form: FormData) {
   ) {
     return redirect(path + "?status=invalid");
   }
+  if (syncBalance) {
+    const { error: adjErr } = await db.rpc("adjust_uat_debt_balance", {
+      p_household: sandbox.id,
+      p_debt_id: debtId,
+      p_target_remaining_sen: balance,
+      p_reason: note || `Penyelarasan penyata (${statementOn})`,
+    });
+    if (adjErr) return redirect(path + "?status=error");
+  }
   const { error } = await db.rpc("reconcile_uat_debt_statement", {
     p_household: sandbox.id,
     p_debt: debtId,
@@ -488,6 +498,8 @@ export async function reconcileDebtStatement(form: FormData) {
     p_note: note || null,
   });
   revalidatePath(path);
+  revalidatePath("/dashboard");
+  revalidatePath("/dashboard/calendar");
   return redirect(path + "?status=" + (error ? "error" : "reconciled"));
 }
 
@@ -503,6 +515,12 @@ export async function updateDebtMetaState(
   const debtId = form.get("debt");
   const name = validateTextLength(form.get("name"), 1, 120);
   const monthly = optSen(form.get("monthly"));
+  const remaining = optSen(form.get("remaining_balance"));
+  const initialRemainingRaw = form.get("initial_remaining_sen");
+  const initialRemainingSen =
+    typeof initialRemainingRaw === "string" && /^\d+$/.test(initialRemainingRaw.trim())
+      ? Number(initialRemainingRaw.trim())
+      : null;
   const dueDay = parseDueDay(form.get("due_day"));
   const owner = parseOwner(form.get("owner"));
   const category = parseCategory(form.get("category"));
@@ -519,6 +537,9 @@ export async function updateDebtMetaState(
   }
   if (!monthly.valid) {
     fieldErrors.monthly = "Ansuran bulanan tidak sah (cth: 580 atau 580.00).";
+  }
+  if (!remaining.valid) {
+    fieldErrors.remaining_balance = "Baki semasa tidak sah (cth: 1500 atau 1500.50).";
   }
   if (!dueDay.valid) {
     fieldErrors.due_day = "Due Date (haribulan) mesti antara 1 hingga 31.";
@@ -553,9 +574,24 @@ export async function updateDebtMetaState(
   }
 
   if (error) return mapRpcError(error);
+
+  if (
+    remaining.value !== null &&
+    (initialRemainingSen === null || remaining.value !== initialRemainingSen)
+  ) {
+    const { error: adjErr } = await db.rpc("adjust_uat_debt_balance", {
+      p_household: sandbox.id,
+      p_debt_id: debtId,
+      p_target_remaining_sen: remaining.value,
+      p_reason: "Suntingan baki semasa oleh ahli keluarga",
+    });
+    if (adjErr) return mapRpcError(adjErr);
+  }
+
   revalidatePath(path);
   revalidatePath("/dashboard");
-  return okSaved(debtId, "Maklumat pinjaman & Due Date dikemaskini.");
+  revalidatePath("/dashboard/calendar");
+  return okSaved(debtId, "Maklumat & baki pinjaman dikemaskini.");
 }
 
 export async function deleteDebtAccountState(

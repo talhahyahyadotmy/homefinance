@@ -193,6 +193,7 @@ export function DebtCardActions({
           <EditDebtMetaForm
             debtId={debtId}
             initialName={debtName}
+            initialRemainingSen={remainingSen}
             initialMonthlySen={monthlyInstallmentSen}
             initialDueDay={dueDay}
             initialLender={lender}
@@ -329,6 +330,24 @@ export function DebtCardActions({
                   : `Beza ${money(Math.abs(diffSen))} (${diffSen > 0 ? "penyata lebih tinggi" : "penyata lebih rendah"}) — semak faedah/keuntungan atau bayaran tertinggal.`}
               </span>
             </div>
+          )}
+
+          {hasLiveDiff && diffSen !== 0 && (
+            <label className="flex cursor-pointer items-start gap-2 rounded-xl border border-blue-200 bg-white px-3 py-2.5 text-xs text-slate-700">
+              <input
+                type="checkbox"
+                name="sync_balance"
+                className="mt-0.5 h-3.5 w-3.5 shrink-0 rounded border-slate-300 accent-[#1e3a5f]"
+              />
+              <span className="leading-snug">
+                <strong className="text-slate-900">
+                  Selaraskan baki Zaimu ikut penyata ini ({money(parsedSen)})
+                </strong>
+                <span className="mt-0.5 block text-[11px] text-slate-500">
+                  Kemas kini baki kad hutang terus supaya sepadan dengan app bank / SPayLater (sejarah bayaran dikekalkan).
+                </span>
+              </span>
+            </label>
           )}
 
           <label className="block space-y-1">

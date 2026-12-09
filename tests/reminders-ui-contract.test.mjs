@@ -166,7 +166,7 @@ test("more/page.tsx exposes Reminders and Opening to both members while keeping 
 
   assert.match(src, /"\/dashboard\/reminders"/);
   assert.doesNotMatch(src, /"\/dashboard\/opening"/);
-  assert.match(src, /member\.role\s*===\s*"admin"\s*\?\s*\[\["\/dashboard\/backup"/);
+  assert.match(src, /member\.role\s*===\s*"admin"\s*&&[\s\S]*?"\/dashboard\/backup"/);
 });
 
 test("app-shell.tsx includes Backup, Reminders, and Opening breadcrumbs while preserving 5 mobile tabs and desktop sidebar groups", () => {

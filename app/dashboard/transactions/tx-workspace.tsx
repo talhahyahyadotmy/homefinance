@@ -23,6 +23,7 @@ export type TxMeta = {
   categoryId: string;
   categoryName: string;
   fundingLabel: string;
+  expenseScope?: "household" | "business";
 };
 
 type PeriodMode = "month" | "year" | "all";
@@ -197,6 +198,7 @@ export function TxWorkspace({
   const [selectedMonth, setSelectedMonth] = useState<string>(() => today.slice(0, 7));
   const [selectedYear, setSelectedYear] = useState<string>(() => today.slice(0, 4));
   const [actorFilter, setActorFilter] = useState<string>("all");
+  const [scopeFilter, setScopeFilter] = useState<"all" | "household" | "business">("all");
   const [search, setSearch] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -287,13 +289,15 @@ export function TxWorkspace({
     return actors.map((a) => ({ ...a, count: counts.get(a.userId) ?? 0 }));
   }, [periodActiveRows, actors]);
 
-  // Active & Bin sets after period + actor + search (used for tab counts & feed)
+  // Active & Bin sets after period + actor + scope + search (used for tab counts & feed)
   const scopedActiveRows = useMemo(() => {
     const q = search.trim().toLowerCase();
     return periodActiveRows.filter((r) => {
       if (actorFilter !== "all" && r.recorded_by !== actorFilter) return false;
+      const meta = getMeta(r);
+      const rowScope = meta.expenseScope ?? "household";
+      if (scopeFilter !== "all" && rowScope !== scopeFilter) return false;
       if (q) {
-        const meta = getMeta(r);
         const actorName = actorById.get(r.recorded_by)?.name.toLowerCase() ?? "";
         if (
           !r.description.toLowerCase().includes(q) &&
@@ -305,7 +309,7 @@ export function TxWorkspace({
       }
       return true;
     });
-  }, [periodActiveRows, actorFilter, search, txMetaMap, actorById]);
+  }, [periodActiveRows, actorFilter, scopeFilter, search, txMetaMap, actorById]);
 
   const scopedBinRows = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -313,8 +317,10 @@ export function TxWorkspace({
       if (periodMode === "month" && !r.occurred_on.startsWith(selectedMonth)) return false;
       if (periodMode === "year" && !r.occurred_on.startsWith(selectedYear)) return false;
       if (actorFilter !== "all" && r.recorded_by !== actorFilter) return false;
+      const meta = getMeta(r);
+      const rowScope = meta.expenseScope ?? "household";
+      if (scopeFilter !== "all" && rowScope !== scopeFilter) return false;
       if (q) {
-        const meta = getMeta(r);
         const actorName = actorById.get(r.recorded_by)?.name.toLowerCase() ?? "";
         if (
           !r.description.toLowerCase().includes(q) &&
@@ -326,7 +332,7 @@ export function TxWorkspace({
       }
       return true;
     });
-  }, [deletedRows, periodMode, selectedMonth, selectedYear, actorFilter, search, txMetaMap, actorById]);
+  }, [deletedRows, periodMode, selectedMonth, selectedYear, actorFilter, scopeFilter, search, txMetaMap, actorById]);
 
   const tabCounts = useMemo(() => {
     const binDisplayCount =
@@ -688,6 +694,11 @@ export function TxWorkspace({
                 creditCards={creditCards}
                 partnerActor={actors.find((a) => !a.isPrimary) ?? null}
                 selfName={actors.find((a) => a.isPrimary)?.name ?? "Duit sendiri"}
+                defaultScope={
+                  (actors.find((a) => a.isPrimary)?.name ?? "").toLowerCase().includes("kakmin")
+                    ? "business"
+                    : "household"
+                }
                 historyHints={activeRows
                   .filter((r) => !r.deleted_at && r.kind === "expense")
                   .slice(0, 120)
@@ -960,6 +971,49 @@ export function TxWorkspace({
               </div>
             )}
           </div>
+
+          {/* Scope Filter Bar: Semua | Rumah | Bisnes */}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2">
+            <div
+              className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-50 p-0.5 text-[11px] font-semibold"
+              role="group"
+              aria-label="Tapis skop perbelanjaan"
+            >
+              {(
+                [
+                  ["all", "Semua Skop"],
+                  ["household", "Rumah Tangga"],
+                  ["business", "Bisnes Kakmin"],
+                ] as const
+              ).map(([val, label]) => (
+                <button
+                  key={val}
+                  type="button"
+                  aria-pressed={scopeFilter === val}
+                  onClick={() => setScopeFilter(val)}
+                  className={`rounded-lg px-2.5 py-1 transition ${
+                    scopeFilter === val
+                      ? val === "business"
+                        ? "bg-amber-600 text-white shadow-2xs"
+                        : "bg-white text-[#1e3a5f] shadow-2xs"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            {scopeFilter !== "all" && (
+              <span className="zaimu-money text-[11px] font-bold text-slate-700">
+                Jumlah ({scopeFilter === "business" ? "Bisnes" : "Rumah"}):{" "}
+                {money(
+                  scopedActiveRows
+                    .filter((r) => OUTFLOW_KINDS.has(r.kind))
+                    .reduce((sum, r) => sum + r.amount, 0),
+                )}
+              </span>
+            )}
+          </div>
         </div>
       </section>
 
@@ -1111,6 +1165,11 @@ export function TxWorkspace({
                                 <span className="truncate font-medium text-slate-500">
                                   {meta.categoryName}
                                 </span>
+                                {meta.expenseScope === "business" && (
+                                  <span className="shrink-0 whitespace-nowrap rounded-md border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[9.5px] font-bold text-amber-800">
+                                    Bisnes
+                                  </span>
+                                )}
                                 <span className="hidden text-slate-300 sm:inline" aria-hidden="true">·</span>
                                 <span className="hidden whitespace-nowrap text-slate-400 sm:inline">
                                   {KIND_DISPLAY[r.kind] ?? r.kind}
@@ -1214,12 +1273,13 @@ export function TxWorkspace({
                             {editingId === r.id && editable && (
                               <div className="rounded-xl border border-slate-200 bg-white p-3.5">
                                 <TransactionInlineForm
-                                  key={`${r.id}:${r.revision}:${extSen}`}
+                                  key={`${r.id}:${r.revision}:${extSen}:${meta.expenseScope ?? "household"}`}
                                   row={r}
                                   today={today}
                                   externalSen={extSen}
                                   categories={categories}
                                   initialCategoryId={meta.categoryId}
+                                  initialScope={meta.expenseScope}
                                   onCancel={() => setEditingId(null)}
                                 />
                               </div>

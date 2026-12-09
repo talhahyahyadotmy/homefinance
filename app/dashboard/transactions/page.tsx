@@ -203,6 +203,7 @@ export default async function Transactions({
   const externalMap: Record<string, number> = {};
   const txCategoryIdMap: Record<string, string> = {};
   const txCreditDebtIdMap: Record<string, string> = {};
+  const txScopeMap: Record<string, "household" | "business"> = {};
 
   if (sandbox && activePage && deletedPage && !activeResult?.error && !deletedResult?.error) {
     const allTxIds = [
@@ -212,7 +213,7 @@ export default async function Transactions({
     if (allTxIds.length > 0) {
       const txCatsRes = await db
         .from("transactions")
-        .select("id,category_id,credit_debt_id")
+        .select("id,category_id,credit_debt_id,expense_scope")
         .eq("household_id", sandbox.id)
         .in("id", allTxIds);
       if (!txCatsRes.error && txCatsRes.data) {
@@ -223,17 +224,23 @@ export default async function Transactions({
           if (row.credit_debt_id) {
             txCreditDebtIdMap[String(row.id)] = String(row.credit_debt_id);
           }
+          if (row.expense_scope === "business") {
+            txScopeMap[String(row.id)] = "business";
+          }
         }
       } else if (txCatsRes.error) {
         const fallbackCats = await db
           .from("transactions")
-          .select("id,category_id")
+          .select("id,category_id,credit_debt_id")
           .eq("household_id", sandbox.id)
           .in("id", allTxIds);
         if (!fallbackCats.error && fallbackCats.data) {
           for (const row of fallbackCats.data) {
             if (row.category_id) {
               txCategoryIdMap[String(row.id)] = String(row.category_id);
+            }
+            if (row.credit_debt_id) {
+              txCreditDebtIdMap[String(row.id)] = String(row.credit_debt_id);
             }
           }
         }
@@ -319,6 +326,7 @@ export default async function Transactions({
         categoryId: rawCatId,
         categoryName,
         fundingLabel,
+        expenseScope: txScopeMap[r.id] ?? "household",
       };
     }
   }

@@ -168,6 +168,8 @@ export function TransactionInlineForm({
   partnerActor = null,
   selfName = "Duit sendiri",
   initialCategoryId = "",
+  initialScope,
+  defaultScope = "household",
   prefill = null,
   onCancel,
 }: {
@@ -180,12 +182,17 @@ export function TransactionInlineForm({
   partnerActor?: { userId: string; name: string } | null;
   selfName?: string;
   initialCategoryId?: string;
+  initialScope?: "household" | "business";
+  defaultScope?: "household" | "business";
   prefill?: TxPrefill | null;
   onCancel?: () => void;
 }) {
   const defaultCategoryId = pickDefaultCategoryId(categories);
   const [txId, setTxId] = useState(() => row?.id ?? newUuid());
   const [kind, setKind] = useState<string>(row?.kind ?? prefill?.kind ?? "expense");
+  const [expenseScope, setExpenseScope] = useState<"household" | "business">(
+    initialScope ?? defaultScope,
+  );
   const [categoryId, setCategoryId] = useState<string>(
     initialCategoryId || prefill?.categoryId || defaultCategoryId,
   );
@@ -548,6 +555,51 @@ export function TransactionInlineForm({
             ariaLabel="Pilih kategori perbelanjaan"
             options={categories.map((c) => ({ value: c.id, label: c.name }))}
           />
+        </div>
+      )}
+
+      {/* Skop Perbelanjaan: Rumah Tangga vs Bisnes Kakmin */}
+      {isExpense && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-white/80 px-3.5 py-2.5 sm:col-span-2">
+          <input type="hidden" name="expense_scope" value={expenseScope} />
+          <div className="min-w-0">
+            <span className="block font-medium text-slate-700">Skop rekod</span>
+            <span className="block text-[11px] text-slate-500">
+              Asingkan belanja peribadi &amp; bisnes tanpa perlu 2 kategori.
+            </span>
+          </div>
+          <div
+            className="inline-flex shrink-0 rounded-xl border border-slate-200 bg-slate-50 p-0.5 text-[11px] font-semibold"
+            role="radiogroup"
+            aria-label="Skop perbelanjaan"
+          >
+            <button
+              type="button"
+              role="radio"
+              aria-checked={expenseScope === "household"}
+              onClick={() => setExpenseScope("household")}
+              className={`rounded-lg px-2.5 py-1 transition ${
+                expenseScope === "household"
+                  ? "bg-[#1e3a5f] text-white shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              Rumah Tangga
+            </button>
+            <button
+              type="button"
+              role="radio"
+              aria-checked={expenseScope === "business"}
+              onClick={() => setExpenseScope("business")}
+              className={`rounded-lg px-2.5 py-1 transition ${
+                expenseScope === "business"
+                  ? "bg-amber-600 text-white shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              Bisnes Kakmin
+            </button>
+          </div>
         </div>
       )}
 

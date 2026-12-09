@@ -527,6 +527,7 @@ export function SettleDebtForm({
 export function EditDebtMetaForm({
   debtId,
   initialName,
+  initialRemainingSen = null,
   initialMonthlySen,
   initialDueDay,
   initialLender,
@@ -538,6 +539,7 @@ export function EditDebtMetaForm({
 }: {
   debtId: string;
   initialName: string;
+  initialRemainingSen?: number | null;
   initialMonthlySen: number | null;
   initialDueDay: number | null;
   initialLender: string | null;
@@ -548,6 +550,11 @@ export function EditDebtMetaForm({
   onSaved?: () => void;
 }) {
   const [name, setName] = useState(initialName);
+  const [remainingBalance, setRemainingBalance] = useState(
+    initialRemainingSen !== null && initialRemainingSen >= 0
+      ? (initialRemainingSen / 100).toFixed(2)
+      : "",
+  );
   const [monthly, setMonthly] = useState(
     initialMonthlySen && initialMonthlySen > 0 ? (initialMonthlySen / 100).toFixed(2) : "",
   );
@@ -589,6 +596,11 @@ export function EditDebtMetaForm({
   return (
     <form action={formAction} className="space-y-3 text-xs">
       <input type="hidden" name="debt" value={debtId} />
+      <input
+        type="hidden"
+        name="initial_remaining_sen"
+        value={initialRemainingSen !== null ? String(initialRemainingSen) : ""}
+      />
       <ActionBanner state={state} />
 
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
@@ -601,6 +613,18 @@ export function EditDebtMetaForm({
             required
             maxLength={120}
             className={compactInput}
+          />
+        </label>
+
+        <label className="block space-y-1 font-medium text-slate-700">
+          <span>Baki Semasa (RM)</span>
+          <input
+            name="remaining_balance"
+            inputMode="decimal"
+            value={remainingBalance}
+            onChange={(e) => setRemainingBalance(e.target.value)}
+            placeholder="cth: 1500.00"
+            className={`${compactInput} zaimu-money`}
           />
         </label>
 

@@ -233,6 +233,17 @@ export async function manageTransactionState(
         p_category: rawCategory,
       });
     }
+    const rawScope = form.get("expense_scope");
+    if (
+      (operation === "create" || operation === "edit") &&
+      (rawScope === "household" || rawScope === "business")
+    ) {
+      await db.rpc("uat_set_transaction_scope", {
+        p_household: sandbox.id,
+        p_transaction: targetTxId,
+        p_scope: rawScope,
+      });
+    }
     if (operation === "create" && partnerUserId && partnerSen > 0) {
       const { error: splitErr } = await db.rpc("uat_apply_partner_split", {
         p_household: sandbox.id,
