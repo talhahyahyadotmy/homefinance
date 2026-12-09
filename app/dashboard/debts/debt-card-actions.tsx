@@ -1,9 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
+import type { ActionState } from "../../../lib/action-state";
 import type { ActorProfile } from "../../../lib/household-actors";
 import { parseMyrDraftToSen } from "../../../lib/malaysia-catalog";
+import { emitActionToast } from "../action-toast";
 import { ModernDatePicker } from "../modern-date-picker";
+import { deleteDebtAccountState } from "./actions";
 import { EditDebtMetaForm, SettleDebtForm } from "./debt-forms";
 
 function money(sen: number): string {
@@ -54,6 +57,26 @@ export function DebtCardActions({
 }) {
   const [panel, setPanel] = useState<"none" | "pay" | "reconcile" | "edit">("none");
   const [draft, setDraft] = useState("");
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [delState, delAction, isDeleting] = useActionState<ActionState | null, FormData>(
+    deleteDebtAccountState,
+    null,
+  );
+  const lastDelRef = useRef<ActionState | null>(null);
+
+  useEffect(() => {
+    if (!delState || delState === lastDelRef.current) return;
+    lastDelRef.current = delState;
+    emitActionToast(
+      delState.ok ? "success" : "error",
+      delState.ok ? "Akaun dipadam" : "Tidak dapat dipadam",
+      delState.message,
+    );
+    if (delState.ok) {
+      setConfirmDelete(false);
+      setPanel("none");
+    }
+  }, [delState]);
 
   const systemBalanceSen = remainingSen ?? 0;
   const parsedSen = parseMyrDraftToSen(draft);
@@ -179,6 +202,50 @@ export function DebtCardActions({
             actors={actors}
             onSaved={() => setPanel("none")}
           />
+
+          <div className="mt-3.5 border-t border-slate-200/80 pt-3">
+            {!confirmDelete ? (
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="text-[11px] text-slate-500">
+                  Tersalah cipta akaun ini?
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setConfirmDelete(true)}
+                  className="shrink-0 whitespace-nowrap rounded-lg border border-rose-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-rose-700 transition hover:bg-rose-50"
+                >
+                  Padam Akaun
+                </button>
+              </div>
+            ) : (
+              <form
+                action={delAction}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50/70 p-2.5 text-xs"
+              >
+                <input type="hidden" name="debt" value={debtId} />
+                <span className="text-[11px] font-medium text-rose-800">
+                  Padam <strong>{debtName}</strong>? (Hanya dibenarkan jika belum ada rekod bayaran aktif.)
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDelete(false)}
+                    disabled={isDeleting}
+                    className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-50"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isDeleting}
+                    className="rounded-lg bg-rose-600 px-3 py-1 text-[11px] font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
+                  >
+                    {isDeleting ? "Memadam..." : "Sah Padam"}
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
         </div>
       )}
 

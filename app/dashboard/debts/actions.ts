@@ -558,3 +558,45 @@ export async function updateDebtMetaState(
   return okSaved(debtId, "Maklumat pinjaman & Due Date dikemaskini.");
 }
 
+export async function deleteDebtAccountState(
+  _prev: ActionState | null,
+  form: FormData,
+): Promise<ActionState> {
+  try {
+    const { db, sandbox } = await uatContext();
+    if (!sandbox) return errInvalid({}, "Ruang keluarga tidak ditemui.");
+    const debtId = form.get("debt");
+    if (!isUuid(debtId)) return errInvalid({}, "ID akaun hutang tidak sah.");
+
+    const { error } = await db.rpc("delete_uat_debt_account", {
+      p_household: sandbox.id,
+      p_debt_id: debtId,
+    });
+    if (error) {
+      if (error.message?.includes("rekod bayaran aktif")) {
+        return errInvalid(
+          {},
+          "Akaun ini sudah mempunyai rekod bayaran aktif. Padam bayaran berkaitan di Perbelanjaan dahulu.",
+        );
+      }
+      if (error.message?.includes("perbelanjaan kredit aktif")) {
+        return errInvalid(
+          {},
+          "Akaun ini dipautkan pada perbelanjaan kredit aktif. Padam atau ubah transaksi tersebut dahulu.",
+        );
+      }
+      return mapRpcError(error);
+    }
+
+    revalidatePath(path);
+    revalidatePath("/dashboard");
+    revalidatePath("/dashboard/calendar");
+    revalidatePath("/dashboard/transactions");
+    return okSaved(debtId, "Akaun hutang telah dipadam.");
+  } catch (err) {
+    unstable_rethrow(err);
+    return errInvalid({}, "Gagal memadam akaun hutang.");
+  }
+}
+
+
