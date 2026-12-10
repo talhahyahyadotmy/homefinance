@@ -505,7 +505,7 @@ export function SettleDebtForm({
       <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
         <span className="text-[11px] text-slate-500">
           {direction === "payable"
-            ? "Baki bayaran diambil dari Akaun Bersama."
+            ? "Direkodkan sebagai bayaran hutang."
             : "Direkodkan sebagai kutipan masuk."}
         </span>
         <button

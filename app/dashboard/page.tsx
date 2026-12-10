@@ -342,7 +342,7 @@ export default async function Dashboard() {
       sub: partnerName
         ? `${selfName} ${money(youContribution)} · ${partnerName} ${money(partnerContribution)}`
         : `${selfName} ${money(youContribution)}`,
-      extraLine: jointContribution > 0 ? `Akaun Bersama: ${money(jointContribution)}` : null,
+      extraLine: null,
       badge: shortMonth,
       href: `/dashboard/reports?period=${period}`,
       hrefLabel: "Lihat nisbah sumbangan",
@@ -492,7 +492,7 @@ export default async function Dashboard() {
                     Sumbangan keluarga · {shortMonth}
                   </h2>
                   <p className="text-[10px] text-slate-500">
-                    Dana bersama dipaparkan berasingan
+                    Pecahan perbelanjaan mengikut ahli
                   </p>
                 </div>
                 <Link
@@ -683,7 +683,7 @@ export default async function Dashboard() {
                   Sumbangan keluarga
                 </h2>
                 <p className="mt-0.5 text-xs text-slate-500">
-                  Sumber dana bagi perbelanjaan {monthLabel}. Dana bersama kekal sebagai dana bersama.
+                  Sumber dana bagi perbelanjaan {monthLabel} mengikut ahli.
                 </p>
 
                 {c ? (

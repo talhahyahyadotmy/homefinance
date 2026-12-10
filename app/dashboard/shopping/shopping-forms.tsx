@@ -474,7 +474,7 @@ export function CheckoutShoppingListForm({
   const [requestId, setRequestId] = useState(() => newUuid());
   const [merchant, setMerchant] = useState("");
   const [buyDate, setBuyDate] = useState(today);
-  const [fundingMode, setFundingMode] = useState<"joint" | "personal" | "split" | "credit">("joint");
+  const [fundingMode, setFundingMode] = useState<"personal" | "split" | "credit">("personal");
   const [splitPersonal, setSplitPersonal] = useState("");
   const [creditDebtId, setCreditDebtId] = useState(() => creditCards[0]?.id ?? "");
   const defaultCategoryId = useMemo(() => {
@@ -489,15 +489,14 @@ export function CheckoutShoppingListForm({
   });
 
   const computedPersonal =
-    fundingMode === "joint" || fundingMode === "credit"
+    fundingMode === "credit"
       ? "0"
       : fundingMode === "personal"
         ? (totalSen / 100).toFixed(2)
         : splitPersonal || "0";
 
-  const fundingOptions: Array<readonly ["personal" | "joint" | "split" | "credit", string]> = [
+  const fundingOptions: Array<readonly ["personal" | "split" | "credit", string]> = [
     ["personal", "Duit Sendiri"],
-    ["joint", "Akaun Bersama"],
     ["split", "Kongsi Dana"],
     ...(creditCards.length > 0 ? ([["credit", "Kredit / PayLater"]] as const) : []),
   ];
@@ -553,7 +552,7 @@ export function CheckoutShoppingListForm({
 
       <div className="space-y-2 rounded-xl border border-slate-200/80 bg-white p-3">
         <p className="text-[11px] font-bold text-slate-700">Bayar guna duit mana?</p>
-        <div className={`grid gap-1.5 ${creditCards.length > 0 ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3"}`}>
+        <div className={`grid gap-1.5 ${creditCards.length > 0 ? "grid-cols-3" : "grid-cols-2"}`}>
           {fundingOptions.map(([mode, label]) => (
             <button
               key={mode}
@@ -590,7 +589,7 @@ export function CheckoutShoppingListForm({
               />
             </div>
             <p className="text-[11px] text-slate-400">
-              Baki daripada {totalLabel} akan diambil automatik daripada Akaun Bersama.
+              Masukkan bahagian duit sendiri anda daripada jumlah {totalLabel}.
             </p>
           </label>
         ) : fundingMode === "credit" && creditCards.length > 0 ? (
@@ -611,9 +610,7 @@ export function CheckoutShoppingListForm({
           </div>
         ) : (
           <p className="text-[11px] text-slate-500">
-            {fundingMode === "joint"
-              ? `100% (${totalLabel}) direkodkan daripada Akaun Bersama keluarga.`
-              : `100% (${totalLabel}) direkodkan daripada Duit Sendiri akaun yang sedang log masuk.`}
+            100% ({totalLabel}) direkodkan daripada Duit Sendiri akaun yang sedang log masuk.
           </p>
         )}
       </div>

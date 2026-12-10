@@ -199,7 +199,7 @@ export default async function Reports({
     label: b.label,
     amountSen: bucketTotals.get(b.key) ?? 0,
     color: b.color,
-  })).filter((item, idx) => idx < 3 || item.amountSen > 0);
+  })).filter((item) => item.key === "you" || item.key === "other_member" || item.amountSen > 0);
 
   const prevCatMap = new Map<string, number>();
   for (const pc of prevReport?.categories ?? []) {

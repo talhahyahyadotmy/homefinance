@@ -217,10 +217,10 @@ export function TransactionInlineForm({
   const initialMode: FundingMode = row
     ? externalSen > 0 || (row.personal > 0 && row.personal < row.amount)
       ? "split"
-      : row.personal > 0 && row.personal === row.amount
-        ? "personal"
-        : "joint"
-    : (prefill?.fundingMode ?? "joint");
+      : "personal"
+    : prefill?.fundingMode && prefill.fundingMode !== "joint"
+      ? prefill.fundingMode
+      : "personal";
 
   const [fundingMode, setFundingMode] = useState<FundingMode>(initialMode);
   const [creditDebtId, setCreditDebtId] = useState<string>(creditCards[0]?.id ?? "");
@@ -241,7 +241,11 @@ export function TransactionInlineForm({
       setManualCategoryPicked(false);
       setAutoDetectedSource(null);
     }
-    if (prefill.fundingMode) setFundingMode(prefill.fundingMode);
+    if (prefill.fundingMode && prefill.fundingMode !== "joint") {
+      setFundingMode(prefill.fundingMode);
+    } else {
+      setFundingMode("personal");
+    }
     setPersonal("");
     setExternal("0");
     setDate(today);
@@ -268,7 +272,7 @@ export function TransactionInlineForm({
         setAmount("");
         setPersonal("");
         setExternal("0");
-        setFundingMode("joint");
+        setFundingMode("personal");
         setCategoryId(defaultCategoryId);
         setManualCategoryPicked(false);
         setAutoDetectedSource(null);
@@ -627,7 +631,7 @@ export function TransactionInlineForm({
         <div className="space-y-2.5 rounded-xl border border-slate-200/80 bg-white/80 p-3 sm:col-span-2 sm:p-3.5">
           <span className="block font-medium text-slate-700">Bayar guna duit mana?</span>
           <div
-            className={`grid gap-1.5 sm:gap-2 ${hasCreditCards ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3"}`}
+            className={`grid gap-1.5 sm:gap-2 ${hasCreditCards ? "grid-cols-3" : "grid-cols-2"}`}
             role="radiogroup"
             aria-label="Sumber dana bayaran"
           >
@@ -635,13 +639,11 @@ export function TransactionInlineForm({
               hasCreditCards
                 ? ([
                     ["personal", "Sendiri", "Duit Sendiri"],
-                    ["joint", "Bersama", "Akaun Bersama"],
                     ["split", "Kongsi", "Kongsi Dana"],
                     ["credit", "PayLater", "Kredit / PayLater"],
                   ] as const)
                 : ([
                     ["personal", "Sendiri", "Duit Sendiri"],
-                    ["joint", "Bersama", "Akaun Bersama"],
                     ["split", "Kongsi", "Kongsi Dana"],
                   ] as const)
             ).map(([mode, shortLabel, fullLabel]) => {
@@ -744,7 +746,7 @@ export function TransactionInlineForm({
                 </p>
               ) : amountSen > 0 ? (
                 <p className="text-xs text-slate-600">
-                  Baki automatik daripada <strong>Akaun Bersama</strong>:{" "}
+                  Baki selebihnya:{" "}
                   <span className="zaimu-money font-bold text-slate-900">
                     {money(Math.max(0, amountSen - personalSen - extSen))}
                   </span>
@@ -756,9 +758,7 @@ export function TransactionInlineForm({
               <input type="hidden" name="personal" value={submittedPersonal} />
               <input type="hidden" name="external" value={submittedExternal} />
               <p className="text-[11px] text-slate-500">
-                {fundingMode === "personal"
-                  ? "100% direkodkan daripada dana peribadi anda."
-                  : "100% direkodkan daripada Akaun Bersama keluarga."}
+                100% direkodkan daripada dana peribadi anda.
               </p>
             </>
           )}

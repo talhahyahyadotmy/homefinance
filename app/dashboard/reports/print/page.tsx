@@ -89,7 +89,7 @@ export default async function PrintableReportPage({
     key: b.key,
     label: b.label,
     total: bucketTotals.get(b.key) ?? 0,
-  })).filter((b) => b.total > 0 || b.key === "you" || b.key === "joint");
+  })).filter((b) => b.total > 0 || b.key === "you" || b.key === "other_member");
   const denom = totals.reduce((a, b) => a + b.total, 0);
 
   const visibleCategories = (report?.categories ?? []).filter(

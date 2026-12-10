@@ -104,7 +104,7 @@ export function PayBillInlineForm({
   const [requestId, setRequestId] = useState(() => newUuid());
   const [amount, setAmount] = useState("");
   const [advanceMonths, setAdvanceMonths] = useState<number>(1);
-  const [fundingMode, setFundingMode] = useState<"joint" | "personal" | "split">("joint");
+  const [fundingMode, setFundingMode] = useState<"personal" | "split">("personal");
   const [personal, setPersonal] = useState("0");
   const [state, formAction, isPending] = useActionState<ActionState | null, FormData>(
     recordPaymentState,
@@ -124,7 +124,7 @@ export function PayBillInlineForm({
       setAmount("");
       setAdvanceMonths(1);
       setPersonal("0");
-      setFundingMode("joint");
+      setFundingMode("personal");
       setRequestId(newUuid());
       onSuccess?.();
     }
@@ -147,7 +147,7 @@ export function PayBillInlineForm({
   }
 
   const submittedPersonal =
-    fundingMode === "personal" ? amount.trim() || "0" : fundingMode === "joint" ? "0" : personal;
+    fundingMode === "personal" ? amount.trim() || "0" : personal;
 
   return (
     <form action={formAction} className="space-y-4 text-xs">
@@ -260,14 +260,13 @@ export function PayBillInlineForm({
       <div className="space-y-2 rounded-2xl border border-slate-200/80 bg-slate-50/80 p-3">
         <span className="block font-semibold text-slate-700">Bayar guna sumber dana mana?</span>
         <div
-          className="grid grid-cols-1 gap-1.5 sm:grid-cols-3"
+          className="grid grid-cols-2 gap-1.5"
           role="radiogroup"
           aria-label="Sumber dana bayaran bil"
         >
           {(
             [
               ["personal", `${selfName} (100%)`],
-              ["joint", "Akaun Bersama"],
               ["split", "Kongsi / Pecah"],
             ] as const
           ).map(([mode, label]) => {
@@ -294,7 +293,7 @@ export function PayBillInlineForm({
         {fundingMode === "split" ? (
           <div className="space-y-1 pt-1">
             <label htmlFor={`pay-personal-${instanceId}`} className="block font-medium text-slate-700">
-              Bahagian {selfName} (RM) — baki automatik daripada Akaun Bersama
+              Bahagian {selfName} (RM)
             </label>
             <div className="flex items-center rounded-xl border border-slate-200 bg-white px-3 py-1.5 focus-within:border-blue-500">
               <span className="mr-2 shrink-0 whitespace-nowrap text-[11px] font-bold text-slate-400">RM</span>
@@ -787,7 +786,7 @@ export function EditCommitmentMetaForm({
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             maxLength={300}
-            placeholder="cth: Kad perubatan keluarga · Akaun Bersama"
+            placeholder="cth: Kad perubatan keluarga"
             className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-blue-500 focus:outline-none"
           />
         </label>
