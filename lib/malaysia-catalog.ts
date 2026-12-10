@@ -7,8 +7,13 @@ export type CatalogItem = {
   /** Reference unit price in sen per normalized unit (kg, l, or unit). */
   refUnitSen: number;
   normalizedUnit: "kg" | "l" | "unit";
-  source: "Lotus's" | "Mydin" | "Watsons" | "Pasaran MY";
-  group: "Dapur & Basah" | "Barangan Kering" | "Penjagaan Diri & Skincare" | "Rumah & Kebersihan";
+  source: "Lotus's" | "Mydin" | "Watsons" | "Pasaran MY" | "Dapo Kakmin";
+  group:
+    | "Bahan Dapo Kakmin"
+    | "Dapur & Basah"
+    | "Barangan Kering"
+    | "Penjagaan Diri & Skincare"
+    | "Rumah & Kebersihan";
 };
 
 /**
@@ -118,6 +123,35 @@ export const MALAYSIA_CATALOG: readonly CatalogItem[] = [
   { name: "Plastik Sampah (Gulung)", unit: "unit", defaultQty: 1, refUnitSen: 590, normalizedUnit: "unit", source: "Mydin", group: "Rumah & Kebersihan" },
   { name: "Lampin Bayi (Diapers)", unit: "unit", defaultQty: 1, refUnitSen: 3290, normalizedUnit: "unit", source: "Lotus's", group: "Rumah & Kebersihan" },
   { name: "Tisu Basah Bayi (Wet Wipes)", unit: "unit", defaultQty: 1, refUnitSen: 1090, normalizedUnit: "unit", source: "Watsons", group: "Rumah & Kebersihan" },
+
+  // Bahan Dapo Kakmin (Rujukan Inventori Dapo Kakmin)
+  { name: "Beryls Dark Coin (1kg)", unit: "unit", defaultQty: 1, refUnitSen: 2090, normalizedUnit: "unit", source: "Dapo Kakmin", group: "Bahan Dapo Kakmin" },
+  { name: "Beryls Milk Coin (1kg)", unit: "unit", defaultQty: 1, refUnitSen: 1990, normalizedUnit: "unit", source: "Dapo Kakmin", group: "Bahan Dapo Kakmin" },
+  { name: "Beryls White Coin (500g)", unit: "unit", defaultQty: 1, refUnitSen: 1150, normalizedUnit: "unit", source: "Dapo Kakmin", group: "Bahan Dapo Kakmin" },
+  { name: "Biscoff Chunk (250g)", unit: "unit", defaultQty: 1, refUnitSen: 500, normalizedUnit: "unit", source: "Dapo Kakmin", group: "Bahan Dapo Kakmin" },
+  { name: "Biscoff Crumb (750g)", unit: "unit", defaultQty: 1, refUnitSen: 2890, normalizedUnit: "unit", source: "Dapo Kakmin", group: "Bahan Dapo Kakmin" },
+  { name: "Box Large (50 pcs)", unit: "unit", defaultQty: 1, refUnitSen: 1699, normalizedUnit: "unit", source: "Dapo Kakmin", group: "Bahan Dapo Kakmin" },
+  { name: "Box Small (50 pcs)", unit: "unit", defaultQty: 1, refUnitSen: 992, normalizedUnit: "unit", source: "Dapo Kakmin", group: "Bahan Dapo Kakmin" },
+  { name: "Caramel Syrup (623g)", unit: "unit", defaultQty: 1, refUnitSen: 1632, normalizedUnit: "unit", source: "Dapo Kakmin", group: "Bahan Dapo Kakmin" },
+  { name: "Cocoa Powder (100g)", unit: "unit", defaultQty: 1, refUnitSen: 250, normalizedUnit: "unit", source: "Dapo Kakmin", group: "Bahan Dapo Kakmin" },
+  { name: "Cream Cheese (500g)", unit: "unit", defaultQty: 1, refUnitSen: 1795, normalizedUnit: "unit", source: "Dapo Kakmin", group: "Bahan Dapo Kakmin" },
+  { name: "Essen Vanilla (25g)", unit: "unit", defaultQty: 1, refUnitSen: 95, normalizedUnit: "unit", source: "Dapo Kakmin", group: "Bahan Dapo Kakmin" },
+  { name: "Feuilloutine Crumb (1kg)", unit: "kg", defaultQty: 1, refUnitSen: 2600, normalizedUnit: "kg", source: "Dapo Kakmin", group: "Bahan Dapo Kakmin" },
+  { name: "Fresh Milk (1L)", unit: "l", defaultQty: 1, refUnitSen: 499, normalizedUnit: "l", source: "Dapo Kakmin", group: "Bahan Dapo Kakmin" },
+  { name: "Gula Kastor (1kg)", unit: "kg", defaultQty: 1, refUnitSen: 480, normalizedUnit: "kg", source: "Dapo Kakmin", group: "Bahan Dapo Kakmin" },
+  { name: "Hazelnut Drizzle Sauce (500g)", unit: "unit", defaultQty: 1, refUnitSen: 2349, normalizedUnit: "unit", source: "Dapo Kakmin", group: "Bahan Dapo Kakmin" },
+  { name: "Hazelnut Nibs (500g)", unit: "unit", defaultQty: 1, refUnitSen: 2889, normalizedUnit: "unit", source: "Dapo Kakmin", group: "Bahan Dapo Kakmin" },
+  { name: "Ice Cream Spoon (200 pcs)", unit: "unit", defaultQty: 1, refUnitSen: 475, normalizedUnit: "unit", source: "Dapo Kakmin", group: "Bahan Dapo Kakmin" },
+  { name: "Kuning Telur / Egg (10 biji)", unit: "unit", defaultQty: 1, refUnitSen: 800, normalizedUnit: "unit", source: "Dapo Kakmin", group: "Bahan Dapo Kakmin" },
+  { name: "Marie Chunk & Crumb (420g)", unit: "unit", defaultQty: 1, refUnitSen: 531, normalizedUnit: "unit", source: "Dapo Kakmin", group: "Bahan Dapo Kakmin" },
+  { name: "Mascarpone Cheese (500g)", unit: "unit", defaultQty: 1, refUnitSen: 1795, normalizedUnit: "unit", source: "Dapo Kakmin", group: "Bahan Dapo Kakmin" },
+  { name: "MD PP Singlet Bag (80 pcs)", unit: "unit", defaultQty: 1, refUnitSen: 950, normalizedUnit: "unit", source: "Dapo Kakmin", group: "Bahan Dapo Kakmin" },
+  { name: "Minyak Jagung (500g)", unit: "unit", defaultQty: 1, refUnitSen: 900, normalizedUnit: "unit", source: "Dapo Kakmin", group: "Bahan Dapo Kakmin" },
+  { name: "Nilla Wafer (1kg)", unit: "kg", defaultQty: 1, refUnitSen: 1573, normalizedUnit: "kg", source: "Dapo Kakmin", group: "Bahan Dapo Kakmin" },
+  { name: "Sticker Dapo Kakmin (500 pcs)", unit: "unit", defaultQty: 1, refUnitSen: 735, normalizedUnit: "unit", source: "Dapo Kakmin", group: "Bahan Dapo Kakmin" },
+  { name: "Tepung Custard (500g)", unit: "unit", defaultQty: 1, refUnitSen: 275, normalizedUnit: "unit", source: "Dapo Kakmin", group: "Bahan Dapo Kakmin" },
+  { name: "Whipping Cream 1030 (1L)", unit: "l", defaultQty: 1, refUnitSen: 1250, normalizedUnit: "l", source: "Dapo Kakmin", group: "Bahan Dapo Kakmin" },
+  { name: "Whipping Cream V (1L)", unit: "l", defaultQty: 1, refUnitSen: 1150, normalizedUnit: "l", source: "Dapo Kakmin", group: "Bahan Dapo Kakmin" },
 ];
 
 export type PriceHistoryRef = {
