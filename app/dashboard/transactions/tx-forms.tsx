@@ -588,11 +588,14 @@ export function TransactionInlineForm({
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
-              <svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0">
                 <path d="M3 9.5 10 3.5l7 6" />
                 <path d="M5 8.5V16a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V8.5" />
               </svg>
-              <span>Rumah Tangga</span>
+              <span className="whitespace-nowrap">
+                <span className="sm:hidden">Rumah</span>
+                <span className="hidden sm:inline">Rumah Tangga</span>
+              </span>
             </button>
             <button
               type="button"
@@ -605,12 +608,15 @@ export function TransactionInlineForm({
                   : "text-slate-600 hover:text-amber-700"
               }`}
             >
-              <svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0">
                 <rect x="2.5" y="6.5" width="15" height="10" rx="2" />
                 <path d="M7 6.5V5a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 13 5v1.5" />
                 <path d="M2.5 10.5h15" />
               </svg>
-              <span>Bisnes Kakmin</span>
+              <span className="whitespace-nowrap">
+                <span className="sm:hidden">Bisnes</span>
+                <span className="hidden sm:inline">Bisnes Kakmin</span>
+              </span>
             </button>
           </div>
         </div>
@@ -618,7 +624,7 @@ export function TransactionInlineForm({
 
       {/* Quick-Pick Funding Source Buttons (auto-hidden when Jenis = Pendapatan) */}
       {isExpense ? (
-        <div className="space-y-2.5 rounded-xl border border-slate-200/80 bg-white/80 p-3.5 sm:col-span-2">
+        <div className="space-y-2.5 rounded-xl border border-slate-200/80 bg-white/80 p-3 sm:col-span-2 sm:p-3.5">
           <span className="block font-medium text-slate-700">Bayar guna duit mana?</span>
           <div
             className={`grid gap-1.5 sm:gap-2 ${hasCreditCards ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3"}`}
@@ -628,17 +634,17 @@ export function TransactionInlineForm({
             {(
               hasCreditCards
                 ? ([
-                    ["personal", "Duit Sendiri"],
-                    ["joint", "Akaun Bersama"],
-                    ["split", "Kongsi Dana"],
-                    ["credit", "Kredit / PayLater"],
+                    ["personal", "Sendiri", "Duit Sendiri"],
+                    ["joint", "Bersama", "Akaun Bersama"],
+                    ["split", "Kongsi", "Kongsi Dana"],
+                    ["credit", "PayLater", "Kredit / PayLater"],
                   ] as const)
                 : ([
-                    ["personal", "Duit Sendiri"],
-                    ["joint", "Akaun Bersama"],
-                    ["split", "Kongsi Dana"],
+                    ["personal", "Sendiri", "Duit Sendiri"],
+                    ["joint", "Bersama", "Akaun Bersama"],
+                    ["split", "Kongsi", "Kongsi Dana"],
                   ] as const)
-            ).map(([mode, label]) => {
+            ).map(([mode, shortLabel, fullLabel]) => {
               const active = fundingMode === mode;
               return (
                 <button
@@ -647,7 +653,7 @@ export function TransactionInlineForm({
                   role="radio"
                   aria-checked={active}
                   onClick={() => setFundingMode(mode)}
-                  className={`rounded-xl border px-1.5 py-2 text-[11px] font-semibold leading-tight transition sm:px-2 sm:text-xs ${
+                  className={`whitespace-nowrap rounded-xl border px-2 py-2 text-[11px] font-semibold transition sm:text-xs ${
                     active
                       ? mode === "credit"
                         ? "border-violet-700 bg-violet-700 text-white shadow-xs"
@@ -655,7 +661,8 @@ export function TransactionInlineForm({
                       : "border-slate-200 bg-white text-slate-700 hover:border-blue-300 hover:bg-blue-50/50"
                   }`}
                 >
-                  {label}
+                  <span className="sm:hidden">{shortLabel}</span>
+                  <span className="hidden sm:inline">{fullLabel}</span>
                 </button>
               );
             })}
@@ -763,12 +770,12 @@ export function TransactionInlineForm({
         </>
       )}
 
-      <div className="flex flex-wrap items-center justify-end gap-2 pt-2 sm:col-span-2">
+      <div className="flex flex-nowrap items-center justify-end gap-2 pt-2 sm:col-span-2">
         {onCancel && (
           <button
             type="button"
             onClick={onCancel}
-            className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-50"
+            className="whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 sm:px-4"
           >
             Batal
           </button>
@@ -776,9 +783,9 @@ export function TransactionInlineForm({
         <button
           type="submit"
           disabled={isPending}
-          className="rounded-xl bg-[#1e3a5f] px-5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-blue-600 disabled:opacity-60"
+          className="whitespace-nowrap rounded-xl bg-[#1e3a5f] px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-blue-600 disabled:opacity-60 sm:px-5"
         >
-          {isPending ? "Menyimpan..." : row ? "Simpan Perubahan" : "Simpan Rekod"}
+          {isPending ? "Menyimpan..." : row ? "Simpan" : "Simpan Rekod"}
         </button>
       </div>
     </form>

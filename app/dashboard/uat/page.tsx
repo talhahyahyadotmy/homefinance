@@ -367,7 +367,7 @@ export default async function UatPage({
               <section
                 id="notifications"
                 aria-label="Makluman aktiviti pasangan"
-                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-blue-200/80 bg-gradient-to-r from-[#f0f6ff] to-white px-4 py-3 text-xs shadow-2xs"
+                className="flex flex-col gap-2.5 rounded-2xl border border-blue-200/80 bg-gradient-to-r from-[#f0f6ff] to-white px-3.5 py-3 text-xs shadow-2xs sm:flex-row sm:items-center sm:justify-between sm:px-4"
               >
                 <div className="flex min-w-0 flex-1 items-center gap-3">
                   <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#1e3a5f] text-white">
@@ -383,7 +383,7 @@ export default async function UatPage({
                       <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9 M10 21h4" />
                     </svg>
                   </span>
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="font-bold text-slate-900">
                         {latestUnread.event_type === "payment_recorded"
@@ -410,17 +410,17 @@ export default async function UatPage({
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex items-center justify-end gap-2 border-t border-blue-100/80 pt-2 sm:shrink-0 sm:border-t-0 sm:pt-0">
                   <form action={readNotification}>
                     <input type="hidden" name="notification" value={latestUnread.id} />
-                    <button className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-slate-700 transition hover:border-blue-300 hover:text-blue-700">
+                    <button className="whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-slate-700 transition hover:border-blue-300 hover:text-blue-700">
                       Tanda dibaca
                     </button>
                   </form>
                   <Link
                     href="/dashboard/notifications"
                     prefetch={false}
-                    className="text-[11px] font-bold text-blue-700 hover:underline"
+                    className="whitespace-nowrap text-[11px] font-bold text-blue-700 hover:underline"
                   >
                     Buka Inboks ›
                   </Link>

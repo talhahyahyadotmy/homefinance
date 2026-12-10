@@ -738,58 +738,40 @@ export function TxWorkspace({
         </section>
       )}
 
-      {/* 5) Counted Pill Tabs + Search Input + Compact Period Switcher + Actor Switcher (1:1 Preview) */}
+      {/* 5) Counted Pill Tabs + Search Input + Compact Period Switcher + Actor Switcher */}
       <section className="zaimu-card space-y-3 p-3.5 sm:p-4" aria-label="Tapis perbelanjaan">
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            aria-label="Skrol tab ke kiri"
-            onClick={() => tabStripRef.current?.scrollBy({ left: -200, behavior: "smooth" })}
-            className="inline-flex h-8 w-7 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-sm font-bold text-slate-500 transition hover:border-blue-300 hover:bg-white hover:text-slate-900"
-          >
-            ‹
-          </button>
-          <div
-            ref={tabStripRef}
-            className="no-scrollbar flex min-w-0 flex-1 flex-nowrap items-center gap-1.5 overflow-x-auto scroll-smooth"
-            role="tablist"
-            aria-label="Kategori aliran transaksi"
-          >
-            {tabs.map((item) => {
-              const active = tab === item.key;
-              return (
-                <button
-                  key={item.key}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => selectTab(item.key)}
-                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
-                    active
-                      ? "border-[#1e3a5f] bg-[#1e3a5f] text-white shadow-2xs"
-                      : "border-slate-200 bg-white text-slate-600 hover:border-blue-300 hover:bg-blue-50/50"
+        <div
+          ref={tabStripRef}
+          className="no-scrollbar flex flex-nowrap items-center gap-1.5 overflow-x-auto scroll-smooth"
+          role="tablist"
+          aria-label="Kategori aliran transaksi"
+        >
+          {tabs.map((item) => {
+            const active = tab === item.key;
+            return (
+              <button
+                key={item.key}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => selectTab(item.key)}
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+                  active
+                    ? "border-[#1e3a5f] bg-[#1e3a5f] text-white shadow-2xs"
+                    : "border-slate-200 bg-white text-slate-600 hover:border-blue-300 hover:bg-blue-50/50"
+                }`}
+              >
+                <span className="whitespace-nowrap">{item.label}</span>
+                <span
+                  className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold zaimu-money ${
+                    active ? "bg-white/20 text-white" : "bg-slate-100 text-slate-500"
                   }`}
                 >
-                  <span className="whitespace-nowrap">{item.label}</span>
-                  <span
-                    className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold zaimu-money ${
-                      active ? "bg-white/20 text-white" : "bg-slate-100 text-slate-500"
-                    }`}
-                  >
-                    {item.count}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-          <button
-            type="button"
-            aria-label="Skrol tab ke kanan"
-            onClick={() => tabStripRef.current?.scrollBy({ left: 200, behavior: "smooth" })}
-            className="inline-flex h-8 w-7 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-sm font-bold text-slate-500 transition hover:border-blue-300 hover:bg-white hover:text-slate-900"
-          >
-            ›
-          </button>
+                  {item.count}
+                </span>
+              </button>
+            );
+          })}
         </div>
 
         <div className="space-y-2">

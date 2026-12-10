@@ -155,17 +155,17 @@ export function BillsFolderDeck({
   const summaryText = useMemo(() => {
     const total = Math.max(totalGenerated, rows.length);
     if (tab === "all") {
-      return `Memaparkan ${filtered.length} daripada ${total} bil keseluruhan — klik mana-mana kad bil untuk urus di helaian terapung.`;
+      return `${filtered.length} bil aktif`;
     }
     if (tab === "overdue") {
-      return `${filtered.length} bil tertunggak daripada ${total} bil keseluruhan · Jumlah baki ${money(counts.overdueSen)}`;
+      return `${filtered.length} bil tertunggak · Baki ${money(counts.overdueSen)}`;
     }
     const labelMap: Record<Exclude<FolderTab, "all" | "overdue">, string> = {
       pending: "perlu bayar",
       estimate: "anggaran",
       paid: "selesai",
     };
-    return `${filtered.length} bil ${labelMap[tab]} daripada ${total} bil keseluruhan`;
+    return `${filtered.length} daripada ${total} bil (${labelMap[tab]})`;
   }, [tab, filtered.length, totalGenerated, rows.length, counts.overdueSen]);
 
   const activePct =

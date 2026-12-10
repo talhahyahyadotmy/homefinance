@@ -772,12 +772,12 @@ export function ShoppingWorkspace({
               }`}
             >
               {/* Active List Meta Bar */}
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="truncate text-sm font-extrabold text-slate-900">
-                      {activeList.name}
-                    </h2>
+              <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+                <div className="min-w-0 flex-1">
+                  <h2 className="truncate text-sm font-extrabold text-slate-900 sm:text-base">
+                    {activeList.name}
+                  </h2>
+                  <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
                     <span
                       className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
                         activeList.transaction_id
@@ -787,16 +787,20 @@ export function ShoppingWorkspace({
                     >
                       {activeList.transaction_id
                         ? "Sudah dibeli"
-                        : `${readyStrictCnt}/${listItems.length} sedia checkout`}
+                        : `${readyStrictCnt}/${listItems.length} sedia bayar`}
                     </span>
+                    <span aria-hidden="true">·</span>
+                    <span>{activeList.planned_on}</span>
+                    {activeList.merchant && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span className="truncate">{activeList.merchant}</span>
+                      </>
+                    )}
                   </div>
-                  <p className="mt-0.5 text-[11px] text-slate-500">
-                    Dirancang {activeList.planned_on}
-                    {activeList.merchant ? ` · ${activeList.merchant}` : ""}
-                  </p>
                 </div>
-                <div className="flex items-center gap-1.5 text-right">
-                  <p className="zaimu-money text-sm font-extrabold text-slate-900">
+                <div className="flex shrink-0 items-center gap-1.5 text-right">
+                  <p className="zaimu-money whitespace-nowrap text-sm font-extrabold text-slate-900 sm:text-base">
                     {money(totalEstSen)}
                   </p>
                   {!activeList.transaction_id && (
@@ -805,132 +809,146 @@ export function ShoppingWorkspace({
                 </div>
               </div>
 
-              {/* Interactive Quick Add Bar with Live Price Delta (1:1 Preview) */}
-              {!activeList.transaction_id && (
-                <div className="space-y-2.5 rounded-xl border border-blue-200/80 bg-blue-50/40 p-3.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="text-xs font-bold text-blue-950">
-                      Tambah Item Pantas (Taip untuk bandingan harga langsung)
-                    </p>
-                    <span className="text-[11px] font-medium text-blue-700">Katalog MY aktif</span>
-                  </div>
-                  <form action={addFormAction} className="grid grid-cols-1 gap-2 sm:grid-cols-12">
-                    <input type="hidden" name="operation" value="add_item" />
-                    <input type="hidden" name="list" value={activeList.id} />
-                    <input type="hidden" name="item" value={quickItemId} />
-
-                    <div className="relative sm:col-span-5">
-                      <input
-                        ref={quickInputRef}
-                        name="name"
-                        value={quickName}
-                        autoComplete="off"
-                        required
-                        maxLength={120}
-                        onFocus={() => setShowSuggestions(true)}
-                        onBlur={() => setTimeout(() => setShowSuggestions(false), 160)}
-                        onChange={(e) => {
-                          setQuickName(e.target.value);
-                          setShowSuggestions(true);
-                        }}
-                        placeholder="Taip cth: Ayam Segar, Beras..."
-                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
-                      />
-
-                      {showSuggestions && suggestions.length > 0 && (
-                        <ul
-                          role="listbox"
-                          aria-label="Cadangan barang Malaysia"
-                          className="zaimu-select-menu"
-                        >
-                          {suggestions.map((s) => (
-                            <li key={`${s.name}-${s.source}`}>
-                              <button
-                                type="button"
-                                onMouseDown={(e) => {
-                                  e.preventDefault();
-                                  setQuickName(s.name);
-                                  setQuickUnit(s.unit);
-                                  setQuickQty(String(s.defaultQty));
-                                  const factor =
-                                    s.unit === "g" || s.unit === "ml"
-                                      ? s.defaultQty / 1000
-                                      : s.defaultQty;
-                                  const estSen = Math.round(s.refUnitSen * factor);
-                                  if (estSen > 0) setQuickPrice((estSen / 100).toFixed(2));
-                                  setShowSuggestions(false);
-                                }}
-                                className="zaimu-select-option"
-                              >
-                                <span className="min-w-0 flex-1 text-left">
-                                  <span className="block truncate font-semibold text-slate-900">
-                                    {s.name}
-                                  </span>
-                                  <span className="block truncate text-[11px] text-slate-500">
-                                    {s.group} · {s.source}
-                                  </span>
-                                </span>
-                                <span className="zaimu-money shrink-0 text-[11px] font-semibold text-blue-700">
-                                  ~{money(s.refUnitSen)}/{s.normalizedUnit}
-                                </span>
-                              </button>
-                            </li>
-                          ))}
-                        </ul>
+              {/* Quick Add Bar */}
+              {!activeList.transaction_id && (() => {
+                const isPackUnit = quickUnit === "g" || quickUnit === "ml";
+                const rawUnitSen = parseMyrDraftToSen(quickPrice);
+                const safeQty = Number.isFinite(parsedQuickQty) && parsedQuickQty > 0 ? parsedQuickQty : 1;
+                const computedLineSen =
+                  rawUnitSen !== null
+                    ? isPackUnit
+                      ? rawUnitSen
+                      : Math.round(rawUnitSen * safeQty)
+                    : null;
+                const submittedEstimate =
+                  computedLineSen !== null ? (computedLineSen / 100).toFixed(2) : "";
+                return (
+                  <div className="space-y-2.5 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 sm:p-3.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs font-bold text-slate-800">Tambah Item</p>
+                      {!isPackUnit && rawUnitSen !== null && safeQty > 1 && computedLineSen !== null && (
+                        <span className="zaimu-money rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-bold text-blue-700">
+                          {safeQty} {quickUnit} × {money(rawUnitSen)} = {money(computedLineSen)}
+                        </span>
                       )}
                     </div>
+                    <form action={addFormAction} className="grid grid-cols-1 gap-2 sm:grid-cols-12">
+                      <input type="hidden" name="operation" value="add_item" />
+                      <input type="hidden" name="list" value={activeList.id} />
+                      <input type="hidden" name="item" value={quickItemId} />
+                      <input type="hidden" name="estimate" value={submittedEstimate} />
 
-                    <div className="sm:col-span-2">
-                      <input
-                        name="estimate"
-                        inputMode="decimal"
-                        value={quickPrice}
-                        onChange={(e) => setQuickPrice(e.target.value)}
-                        placeholder="Harga (RM)"
-                        aria-label="Anggaran harga RM"
-                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs zaimu-money"
-                      />
-                    </div>
+                      <div className="relative sm:col-span-5">
+                        <input
+                          ref={quickInputRef}
+                          name="name"
+                          value={quickName}
+                          autoComplete="off"
+                          required
+                          maxLength={120}
+                          onFocus={() => setShowSuggestions(true)}
+                          onBlur={() => setTimeout(() => setShowSuggestions(false), 160)}
+                          onChange={(e) => {
+                            setQuickName(e.target.value);
+                            setShowSuggestions(true);
+                          }}
+                          placeholder="Nama barang (cth: Ikan, Beras...)"
+                          className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
+                        />
 
-                    <div className="grid grid-cols-2 gap-1.5 sm:col-span-3">
-                      <input
-                        name="quantity"
-                        inputMode="decimal"
-                        value={quickQty}
-                        onChange={(e) => setQuickQty(e.target.value)}
-                        required
-                        aria-label="Kuantiti"
-                        className="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs zaimu-money"
-                      />
-                      <ModernSelect
-                        name="unit"
-                        defaultValue={quickUnit}
-                        onValueChange={setQuickUnit}
-                        ariaLabel="Unit barang"
-                        options={["unit", "kg", "g", "l", "ml"].map((u) => ({ value: u, label: u }))}
-                      />
-                    </div>
+                        {showSuggestions && suggestions.length > 0 && (
+                          <ul
+                            role="listbox"
+                            aria-label="Cadangan barang"
+                            className="zaimu-select-menu"
+                          >
+                            {suggestions.map((s) => (
+                              <li key={`${s.name}-${s.source}`}>
+                                <button
+                                  type="button"
+                                  onMouseDown={(e) => {
+                                    e.preventDefault();
+                                    setQuickName(s.name);
+                                    setQuickUnit(s.unit);
+                                    setQuickQty(String(s.defaultQty));
+                                    const isPack = s.unit === "g" || s.unit === "ml";
+                                    const priceSen = isPack
+                                      ? Math.round(s.refUnitSen * (s.defaultQty / 1000))
+                                      : s.refUnitSen;
+                                    if (priceSen > 0) setQuickPrice((priceSen / 100).toFixed(2));
+                                    setShowSuggestions(false);
+                                  }}
+                                  className="zaimu-select-option"
+                                >
+                                  <span className="min-w-0 flex-1 text-left">
+                                    <span className="block truncate font-semibold text-slate-900">
+                                      {s.name}
+                                    </span>
+                                    <span className="block truncate text-[11px] text-slate-500">
+                                      {s.group} · {s.source}
+                                    </span>
+                                  </span>
+                                  <span className="zaimu-money shrink-0 text-[11px] font-semibold text-blue-700">
+                                    ~{money(s.refUnitSen)}/{s.normalizedUnit}
+                                  </span>
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
 
-                    <div className="sm:col-span-2">
-                      <button
-                        type="submit"
-                        disabled={isAddPending}
-                        className="min-h-[40px] w-full rounded-xl bg-[#1e3a5f] px-3 py-2 text-xs font-semibold text-white transition hover:bg-blue-600"
-                      >
-                        {isAddPending ? "Simpan..." : "+ Tambah"}
-                      </button>
-                    </div>
-                  </form>
+                      <div className="sm:col-span-2">
+                        <input
+                          inputMode="decimal"
+                          value={quickPrice}
+                          onChange={(e) => setQuickPrice(e.target.value)}
+                          placeholder={isPackUnit ? "Harga (RM)" : "Harga / unit (RM)"}
+                          aria-label={isPackUnit ? "Harga pek RM" : "Harga seunit RM"}
+                          className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs zaimu-money"
+                        />
+                      </div>
 
-                  <LivePriceInsightPanel
-                    itemName={quickName}
-                    quantity={Number.isFinite(parsedQuickQty) ? parsedQuickQty : 0}
-                    unit={quickUnit}
-                    rawPrice={quickPrice}
-                    history={historyRefs}
-                  />
-                </div>
-              )}
+                      <div className="grid grid-cols-2 gap-1.5 sm:col-span-3">
+                        <input
+                          name="quantity"
+                          inputMode="decimal"
+                          value={quickQty}
+                          onChange={(e) => setQuickQty(e.target.value)}
+                          required
+                          aria-label="Kuantiti"
+                          className="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs zaimu-money"
+                        />
+                        <ModernSelect
+                          name="unit"
+                          defaultValue={quickUnit}
+                          onValueChange={setQuickUnit}
+                          ariaLabel="Unit barang"
+                          options={["unit", "kg", "g", "l", "ml"].map((u) => ({ value: u, label: u }))}
+                        />
+                      </div>
+
+                      <div className="sm:col-span-2">
+                        <button
+                          type="submit"
+                          disabled={isAddPending}
+                          className="min-h-[38px] w-full rounded-xl bg-[#1e3a5f] px-3 py-2 text-xs font-semibold text-white transition hover:bg-blue-600"
+                        >
+                          {isAddPending ? "Simpan..." : "+ Tambah"}
+                        </button>
+                      </div>
+                    </form>
+
+                    <LivePriceInsightPanel
+                      itemName={quickName}
+                      quantity={safeQty}
+                      unit={quickUnit}
+                      rawPrice={submittedEstimate}
+                      history={historyRefs}
+                    />
+                  </div>
+                );
+              })()}
 
               {/* Checklist Rows */}
               {listItems.length === 0 ? (
