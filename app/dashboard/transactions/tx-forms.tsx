@@ -380,8 +380,8 @@ export function TransactionInlineForm({
           ? (parseMyrDraftToSen(external) ?? 0)
           : 0;
   const autoPartnerSen =
-    isExpense && fundingMode === "split" && !row && partnerActor
-      ? Math.max(0, amountSen - personalSen)
+    isExpense && fundingMode === "split" && partnerActor
+      ? Math.max(0, amountSen - personalSen - extSen)
       : 0;
   const splitOverflow =
     isExpense && fundingMode === "split" && amountSen > 0 && personalSen + extSen > amountSen;
@@ -669,7 +669,7 @@ export function TransactionInlineForm({
           ) : fundingMode === "split" ? (
             <div className="space-y-2 pt-1">
               <input type="hidden" name="external" value={submittedExternal} />
-              {partnerActor && !row && (
+              {partnerActor && (
                 <>
                   <input type="hidden" name="partner_user_id" value={partnerActor.userId} />
                   <input
@@ -679,7 +679,7 @@ export function TransactionInlineForm({
                   />
                 </>
               )}
-              <div className={`grid items-end gap-2.5 ${partnerActor && !row ? "grid-cols-2" : "grid-cols-1"}`}>
+              <div className={`grid items-end gap-2.5 ${partnerActor ? "grid-cols-2" : "grid-cols-1"}`}>
                 <label className="block min-w-0 space-y-1 font-medium text-slate-700">
                   <span className="block truncate">{selfName} (RM)</span>
                   <input
@@ -694,7 +694,7 @@ export function TransactionInlineForm({
                     }`}
                   />
                 </label>
-                {partnerActor && !row && (
+                {partnerActor && (
                   <div className="min-w-0 space-y-1">
                     <div className="flex items-center justify-between gap-1.5">
                       <span className="truncate font-medium text-slate-700">
@@ -717,7 +717,7 @@ export function TransactionInlineForm({
                 <p className="text-[11px] font-semibold text-rose-600">
                   Bahagian {selfName} melebihi jumlah perbelanjaan ({money(amountSen)}).
                 </p>
-              ) : partnerActor && !row ? (
+              ) : partnerActor ? (
                 <p className="text-[11px] text-slate-500">
                   Isi bahagian <strong>{selfName}</strong> sahaja — baki untuk{" "}
                   <strong>{partnerActor.name}</strong> dikira automatik.

@@ -191,6 +191,10 @@ export default async function More() {
         <h2 className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500">
           Tetapan
         </h2>
+        <Link href="/dashboard/categories" prefetch={false} className="zaimu-more-link">
+          Urus Kategori Perbelanjaan
+          <span aria-hidden="true">›</span>
+        </Link>
         {member.role === "admin" && (
           <Link href="/dashboard/backup" prefetch={false} className="zaimu-more-link">
             Sandaran &amp; Pemulihan

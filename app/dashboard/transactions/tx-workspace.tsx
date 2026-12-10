@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { HistoryKind, HistoryPageRow } from "../../../lib/history-page.mjs";
@@ -201,6 +202,7 @@ export function TxWorkspace({
   const [scopeFilter, setScopeFilter] = useState<"all" | "household" | "business">("all");
   const [search, setSearch] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
+  const tabStripRef = useRef<HTMLDivElement>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
 
@@ -713,12 +715,21 @@ export function TxWorkspace({
                   setPrefill(null);
                 }}
               />
-              <details className="mt-3 border-t border-slate-200/70 pt-2.5">
-                <summary className="cursor-pointer text-xs font-semibold text-blue-700">
-                  + Tambah kategori keluarga baharu
-                </summary>
-                <AddCategoryMiniForm />
-              </details>
+              <div className="mt-3 flex flex-wrap items-start justify-between gap-2 border-t border-slate-200/70 pt-2.5">
+                <details className="min-w-0 flex-1">
+                  <summary className="cursor-pointer text-xs font-semibold text-blue-700">
+                    + Tambah kategori keluarga baharu
+                  </summary>
+                  <AddCategoryMiniForm />
+                </details>
+                <Link
+                  href="/dashboard/categories"
+                  prefetch={false}
+                  className="shrink-0 whitespace-nowrap text-xs font-semibold text-slate-600 transition hover:text-blue-700"
+                >
+                  Urus / Padam kategori ›
+                </Link>
+              </div>
             </>
           ) : (
             <TransferInlineForm today={today} onCancel={() => setDrawer("none")} />
@@ -728,37 +739,56 @@ export function TxWorkspace({
 
       {/* 5) Counted Pill Tabs + Search Input + Compact Period Switcher + Actor Switcher (1:1 Preview) */}
       <section className="zaimu-card space-y-3 p-3.5 sm:p-4" aria-label="Tapis perbelanjaan">
-        <div
-          className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-1 sm:flex-wrap sm:pb-0"
-          role="tablist"
-          aria-label="Kategori aliran transaksi"
-        >
-          {tabs.map((item) => {
-            const active = tab === item.key;
-            return (
-              <button
-                key={item.key}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => selectTab(item.key)}
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
-                  active
-                    ? "border-[#1e3a5f] bg-[#1e3a5f] text-white shadow-2xs"
-                    : "border-slate-200 bg-white text-slate-600 hover:border-blue-300 hover:bg-blue-50/50"
-                }`}
-              >
-                <span className="whitespace-nowrap">{item.label}</span>
-                <span
-                  className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold zaimu-money ${
-                    active ? "bg-white/20 text-white" : "bg-slate-100 text-slate-500"
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            aria-label="Skrol tab ke kiri"
+            onClick={() => tabStripRef.current?.scrollBy({ left: -200, behavior: "smooth" })}
+            className="inline-flex h-8 w-7 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-sm font-bold text-slate-500 transition hover:border-blue-300 hover:bg-white hover:text-slate-900"
+          >
+            ‹
+          </button>
+          <div
+            ref={tabStripRef}
+            className="no-scrollbar flex min-w-0 flex-1 flex-nowrap items-center gap-1.5 overflow-x-auto scroll-smooth"
+            role="tablist"
+            aria-label="Kategori aliran transaksi"
+          >
+            {tabs.map((item) => {
+              const active = tab === item.key;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => selectTab(item.key)}
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+                    active
+                      ? "border-[#1e3a5f] bg-[#1e3a5f] text-white shadow-2xs"
+                      : "border-slate-200 bg-white text-slate-600 hover:border-blue-300 hover:bg-blue-50/50"
                   }`}
                 >
-                  {item.count}
-                </span>
-              </button>
-            );
-          })}
+                  <span className="whitespace-nowrap">{item.label}</span>
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold zaimu-money ${
+                      active ? "bg-white/20 text-white" : "bg-slate-100 text-slate-500"
+                    }`}
+                  >
+                    {item.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <button
+            type="button"
+            aria-label="Skrol tab ke kanan"
+            onClick={() => tabStripRef.current?.scrollBy({ left: 200, behavior: "smooth" })}
+            className="inline-flex h-8 w-7 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-sm font-bold text-slate-500 transition hover:border-blue-300 hover:bg-white hover:text-slate-900"
+          >
+            ›
+          </button>
         </div>
 
         <div className="space-y-2">
@@ -1278,6 +1308,8 @@ export function TxWorkspace({
                                   today={today}
                                   externalSen={extSen}
                                   categories={categories}
+                                  partnerActor={actors.find((a) => !a.isPrimary) ?? null}
+                                  selfName={actors.find((a) => a.isPrimary)?.name ?? "Duit sendiri"}
                                   initialCategoryId={meta.categoryId}
                                   initialScope={meta.expenseScope}
                                   onCancel={() => setEditingId(null)}

@@ -202,7 +202,7 @@ export async function manageTransactionState(
       ) {
         return fail("invalid", "Semak butiran, amaun, tarikh dan pecahan sumber dana.");
       }
-      if (operation === "create" && rawPartnerSen > 0 && isUuid(rawPartnerUser)) {
+      if ((operation === "create" || operation === "edit") && rawPartnerSen > 0 && isUuid(rawPartnerUser)) {
         partnerUserId = rawPartnerUser;
         partnerSen = rawPartnerSen;
       }
@@ -244,7 +244,7 @@ export async function manageTransactionState(
         p_scope: rawScope,
       });
     }
-    if (operation === "create" && partnerUserId && partnerSen > 0) {
+    if ((operation === "create" || operation === "edit") && partnerUserId && partnerSen > 0) {
       const { error: splitErr } = await db.rpc("uat_apply_partner_split", {
         p_household: sandbox.id,
         p_transaction: targetTxId,
