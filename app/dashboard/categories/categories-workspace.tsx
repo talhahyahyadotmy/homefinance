@@ -185,23 +185,27 @@ export function CategoriesWorkspace({ categories }: { categories: ManagedCategor
         <p className="mt-0.5 text-xs text-slate-500">
           Kategori baharu akan terus tersedia di halaman Perbelanjaan untuk kedua-dua ahli keluarga.
         </p>
-        <form action={addAction} className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+        <form action={addAction} className="mt-3 flex items-center gap-2 text-xs">
           <input
             name="name"
             required
             maxLength={60}
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
-            placeholder="cth: Alat Elektrik, Modal Bisnes, Haiwan Peliharaan..."
+            placeholder="cth: Alat Elektrik, Modal Bisnes..."
             aria-label="Nama kategori baharu"
-            className="min-w-[200px] flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900"
+            className="h-10 min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3 text-xs text-slate-900"
           />
           <button
             type="submit"
             disabled={isAdding}
-            className="zaimu-action shrink-0 px-4 py-2 text-xs"
+            title="Tambah kategori baharu"
+            aria-label="Tambah kategori baharu"
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#1e3a5f] text-white shadow-xs transition hover:bg-blue-700 disabled:opacity-50"
           >
-            {isAdding ? "Menambah..." : "+ Tambah Kategori"}
+            <svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+              <path d="M10 4v12M4 10h12" />
+            </svg>
           </button>
         </form>
       </section>

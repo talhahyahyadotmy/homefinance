@@ -132,18 +132,26 @@ export function AddCategoryMiniForm() {
   }, [state]);
 
   return (
-    <form action={formAction} className="mt-2 flex flex-wrap items-center gap-2">
+    <form action={formAction} className="mt-2.5 flex items-center gap-2">
       <input
         name="name"
         value={name}
         onChange={(e) => setName(e.target.value)}
-        placeholder="Nama kategori baru (cth: Kucing / Hobi)"
+        placeholder="Nama kategori baru (cth: Alat Elektrik)"
         maxLength={60}
         required
-        className="min-w-[12rem] flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+        className="h-9 min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3 text-xs text-slate-900"
       />
-      <button type="submit" disabled={isPending} className="zaimu-secondary text-xs">
-        {isPending ? "Menambah..." : "+ Tambah"}
+      <button
+        type="submit"
+        disabled={isPending}
+        title="Tambah kategori"
+        aria-label="Tambah kategori baharu"
+        className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#1e3a5f] text-white shadow-xs transition hover:bg-blue-700 disabled:opacity-50"
+      >
+        <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+          <path d="M10 4v12M4 10h12" />
+        </svg>
       </button>
     </form>
   );
@@ -376,15 +384,13 @@ export function TransactionInlineForm({
       ? 0
       : fundingMode === "credit"
         ? amountSen
-        : fundingMode === "split" && row
-          ? (parseMyrDraftToSen(external) ?? 0)
-          : 0;
+        : 0;
   const autoPartnerSen =
     isExpense && fundingMode === "split" && partnerActor
-      ? Math.max(0, amountSen - personalSen - extSen)
+      ? Math.max(0, amountSen - personalSen)
       : 0;
   const splitOverflow =
-    isExpense && fundingMode === "split" && amountSen > 0 && personalSen + extSen > amountSen;
+    isExpense && fundingMode === "split" && amountSen > 0 && personalSen > amountSen;
 
   const submittedPersonal = !isExpense
     ? "0"
@@ -397,9 +403,7 @@ export function TransactionInlineForm({
     ? "0"
     : fundingMode === "credit"
       ? amount.trim() || "0"
-      : fundingMode === "split" && row
-        ? external
-        : "0";
+      : "0";
 
   return (
     <form action={formAction} className="mt-4 grid gap-3 sm:grid-cols-2 text-xs">
@@ -560,7 +564,7 @@ export function TransactionInlineForm({
 
       {/* Skop Perbelanjaan: Rumah Tangga vs Bisnes Kakmin */}
       {isExpense && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-white/80 px-3.5 py-2.5 sm:col-span-2">
+        <div className="flex flex-col gap-2 rounded-xl border border-slate-200/80 bg-white/80 px-3.5 py-2.5 sm:col-span-2 sm:flex-row sm:items-center sm:justify-between">
           <input type="hidden" name="expense_scope" value={expenseScope} />
           <div className="min-w-0">
             <span className="block font-medium text-slate-700">Skop rekod</span>
@@ -569,7 +573,7 @@ export function TransactionInlineForm({
             </span>
           </div>
           <div
-            className="inline-flex shrink-0 rounded-xl border border-slate-200 bg-slate-50 p-0.5 text-[11px] font-semibold"
+            className="grid w-full grid-cols-2 rounded-xl border border-slate-200 bg-slate-50 p-0.5 text-[11px] font-semibold sm:inline-flex sm:w-auto sm:shrink-0"
             role="radiogroup"
             aria-label="Skop perbelanjaan"
           >
@@ -578,26 +582,35 @@ export function TransactionInlineForm({
               role="radio"
               aria-checked={expenseScope === "household"}
               onClick={() => setExpenseScope("household")}
-              className={`rounded-lg px-2.5 py-1 transition ${
+              className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 transition ${
                 expenseScope === "household"
                   ? "bg-[#1e3a5f] text-white shadow-xs"
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
-              Rumah Tangga
+              <svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M3 9.5 10 3.5l7 6" />
+                <path d="M5 8.5V16a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V8.5" />
+              </svg>
+              <span>Rumah Tangga</span>
             </button>
             <button
               type="button"
               role="radio"
               aria-checked={expenseScope === "business"}
               onClick={() => setExpenseScope("business")}
-              className={`rounded-lg px-2.5 py-1 transition ${
+              className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 transition ${
                 expenseScope === "business"
                   ? "bg-amber-600 text-white shadow-xs"
-                  : "text-slate-600 hover:text-slate-900"
+                  : "text-slate-600 hover:text-amber-700"
               }`}
             >
-              Bisnes Kakmin
+              <svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <rect x="2.5" y="6.5" width="15" height="10" rx="2" />
+                <path d="M7 6.5V5a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 13 5v1.5" />
+                <path d="M2.5 10.5h15" />
+              </svg>
+              <span>Bisnes Kakmin</span>
             </button>
           </div>
         </div>
@@ -608,7 +621,7 @@ export function TransactionInlineForm({
         <div className="space-y-2.5 rounded-xl border border-slate-200/80 bg-white/80 p-3.5 sm:col-span-2">
           <span className="block font-medium text-slate-700">Bayar guna duit mana?</span>
           <div
-            className={`grid gap-2 ${hasCreditCards ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3"}`}
+            className={`grid gap-1.5 sm:gap-2 ${hasCreditCards ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3"}`}
             role="radiogroup"
             aria-label="Sumber dana bayaran"
           >
@@ -634,7 +647,7 @@ export function TransactionInlineForm({
                   role="radio"
                   aria-checked={active}
                   onClick={() => setFundingMode(mode)}
-                  className={`rounded-xl border px-2 py-2 text-xs font-semibold transition ${
+                  className={`rounded-xl border px-1.5 py-2 text-[11px] font-semibold leading-tight transition sm:px-2 sm:text-xs ${
                     active
                       ? mode === "credit"
                         ? "border-violet-700 bg-violet-700 text-white shadow-xs"

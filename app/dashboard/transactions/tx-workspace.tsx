@@ -715,20 +715,21 @@ export function TxWorkspace({
                   setPrefill(null);
                 }}
               />
-              <div className="mt-3 flex flex-wrap items-start justify-between gap-2 border-t border-slate-200/70 pt-2.5">
-                <details className="min-w-0 flex-1">
-                  <summary className="cursor-pointer text-xs font-semibold text-blue-700">
-                    + Tambah kategori keluarga baharu
+              <div className="mt-3 border-t border-slate-200/70 pt-2.5">
+                <details className="w-full">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-xs">
+                    <span className="font-semibold text-blue-700">+ Tambah kategori</span>
+                    <Link
+                      href="/dashboard/categories"
+                      prefetch={false}
+                      onClick={(e) => e.stopPropagation()}
+                      className="shrink-0 whitespace-nowrap font-semibold text-slate-600 transition hover:text-blue-700"
+                    >
+                      Urus kategori ›
+                    </Link>
                   </summary>
                   <AddCategoryMiniForm />
                 </details>
-                <Link
-                  href="/dashboard/categories"
-                  prefetch={false}
-                  className="shrink-0 whitespace-nowrap text-xs font-semibold text-slate-600 transition hover:text-blue-700"
-                >
-                  Urus / Padam kategori ›
-                </Link>
               </div>
             </>
           ) : (
@@ -944,106 +945,148 @@ export function TxWorkspace({
             </div>
             </div>
 
-            {/* Compact Symbol Actor Filter: Family SVG (Semua) + (T) + (S) */}
-            {actors.length > 0 && (
+            {/* Right Controls: Compact Actor Filter + Icon Scope Filter (Home / Briefcase) */}
+            <div className="flex flex-wrap items-center gap-2">
+              {actors.length > 0 && (
+                <div
+                  className="inline-flex items-center gap-0.5 rounded-xl border border-slate-200 bg-slate-50 p-0.5 text-xs"
+                  role="group"
+                  aria-label="Tapis mengikut ahli"
+                >
+                  <button
+                    type="button"
+                    title="Semua ahli keluarga"
+                    aria-label="Semua ahli keluarga"
+                    aria-pressed={actorFilter === "all"}
+                    onClick={() => setActorFilter("all")}
+                    className={`inline-flex h-7 items-center justify-center gap-1 rounded-lg px-2 transition ${
+                      actorFilter === "all"
+                        ? "bg-white font-semibold text-[#1e3a5f] shadow-2xs"
+                        : "text-slate-500 hover:text-slate-900"
+                    }`}
+                  >
+                    <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <circle cx="7.5" cy="7" r="2.5" />
+                      <path d="M3 15.5c.5-2.3 2.2-3.5 4.5-3.5s4 1.2 4.5 3.5" />
+                      <circle cx="13.5" cy="7.5" r="2" />
+                      <path d="M13.5 12c1.7 0 3 .9 3.5 2.8" />
+                    </svg>
+                    <span className="hidden lg:inline">Semua</span>
+                  </button>
+                  {actors.map((a) => {
+                    const active = actorFilter === a.userId;
+                    return (
+                      <button
+                        key={a.userId}
+                        type="button"
+                        title={a.name}
+                        aria-label={`Tapis ${a.name}`}
+                        aria-pressed={active}
+                        onClick={() => setActorFilter(a.userId)}
+                        className={`inline-flex h-7 items-center justify-center gap-1.5 rounded-lg px-1.5 transition lg:px-2 ${
+                          active
+                            ? "bg-white font-semibold text-slate-900 shadow-2xs"
+                            : "text-slate-600 hover:text-slate-900"
+                        }`}
+                      >
+                        <span
+                          className={`inline-flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-extrabold text-white ${
+                            a.isPrimary ? "bg-[#1e3a5f]" : "bg-sky-600"
+                          } ${active ? "ring-2 ring-blue-200" : "opacity-80"}`}
+                        >
+                          {a.initial}
+                        </span>
+                        <span className="hidden lg:inline">{a.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Compact Icon Scope Switcher: All (Grid) | Rumah Tangga (Home) | Bisnes Kakmin (Briefcase) */}
               <div
                 className="inline-flex items-center gap-0.5 rounded-xl border border-slate-200 bg-slate-50 p-0.5 text-xs"
                 role="group"
-                aria-label="Tapis mengikut ahli"
+                aria-label="Tapis skop perbelanjaan"
               >
                 <button
                   type="button"
-                  title="Semua ahli keluarga"
-                  aria-label="Semua ahli keluarga"
-                  aria-pressed={actorFilter === "all"}
-                  onClick={() => setActorFilter("all")}
+                  title="Semua skop"
+                  aria-label="Semua skop"
+                  aria-pressed={scopeFilter === "all"}
+                  onClick={() => setScopeFilter("all")}
                   className={`inline-flex h-7 items-center justify-center gap-1 rounded-lg px-2 transition ${
-                    actorFilter === "all"
+                    scopeFilter === "all"
                       ? "bg-white font-semibold text-[#1e3a5f] shadow-2xs"
                       : "text-slate-500 hover:text-slate-900"
                   }`}
                 >
-                  <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <circle cx="7.5" cy="7" r="2.5" />
-                    <path d="M3 15.5c.5-2.3 2.2-3.5 4.5-3.5s4 1.2 4.5 3.5" />
-                    <circle cx="13.5" cy="7.5" r="2" />
-                    <path d="M13.5 12c1.7 0 3 .9 3.5 2.8" />
+                  <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <rect x="3" y="3" width="5.5" height="5.5" rx="1.2" />
+                    <rect x="11.5" y="3" width="5.5" height="5.5" rx="1.2" />
+                    <rect x="3" y="11.5" width="5.5" height="5.5" rx="1.2" />
+                    <rect x="11.5" y="11.5" width="5.5" height="5.5" rx="1.2" />
                   </svg>
-                  <span className="hidden sm:inline">Semua</span>
+                  <span className="hidden md:inline">Semua</span>
                 </button>
-                {actors.map((a) => {
-                  const active = actorFilter === a.userId;
-                  return (
-                    <button
-                      key={a.userId}
-                      type="button"
-                      title={a.name}
-                      aria-label={`Tapis ${a.name}`}
-                      aria-pressed={active}
-                      onClick={() => setActorFilter(a.userId)}
-                      className={`inline-flex h-7 items-center justify-center gap-1.5 rounded-lg px-1.5 transition sm:px-2 ${
-                        active
-                          ? "bg-white font-semibold text-slate-900 shadow-2xs"
-                          : "text-slate-600 hover:text-slate-900"
-                      }`}
-                    >
-                      <span
-                        className={`inline-flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-extrabold text-white ${
-                          a.isPrimary ? "bg-[#1e3a5f]" : "bg-sky-600"
-                        } ${active ? "ring-2 ring-blue-200" : "opacity-80"}`}
-                      >
-                        {a.initial}
-                      </span>
-                      <span className="hidden sm:inline">{a.name}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-          {/* Scope Filter Bar: Semua | Rumah | Bisnes */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2">
-            <div
-              className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-50 p-0.5 text-[11px] font-semibold"
-              role="group"
-              aria-label="Tapis skop perbelanjaan"
-            >
-              {(
-                [
-                  ["all", "Semua Skop"],
-                  ["household", "Rumah Tangga"],
-                  ["business", "Bisnes Kakmin"],
-                ] as const
-              ).map(([val, label]) => (
                 <button
-                  key={val}
                   type="button"
-                  aria-pressed={scopeFilter === val}
-                  onClick={() => setScopeFilter(val)}
-                  className={`rounded-lg px-2.5 py-1 transition ${
-                    scopeFilter === val
-                      ? val === "business"
-                        ? "bg-amber-600 text-white shadow-2xs"
-                        : "bg-white text-[#1e3a5f] shadow-2xs"
-                      : "text-slate-600 hover:text-slate-900"
+                  title="Rumah Tangga"
+                  aria-label="Tapis Rumah Tangga"
+                  aria-pressed={scopeFilter === "household"}
+                  onClick={() => setScopeFilter("household")}
+                  className={`inline-flex h-7 items-center justify-center gap-1 rounded-lg px-2 transition ${
+                    scopeFilter === "household"
+                      ? "bg-white font-semibold text-[#1e3a5f] shadow-2xs"
+                      : "text-slate-500 hover:text-slate-900"
                   }`}
                 >
-                  {label}
+                  <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M3 9.5 10 3.5l7 6" />
+                    <path d="M5 8.5V16a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V8.5" />
+                  </svg>
+                  <span className="hidden md:inline">Rumah</span>
                 </button>
-              ))}
+                <button
+                  type="button"
+                  title="Bisnes Kakmin"
+                  aria-label="Tapis Bisnes Kakmin"
+                  aria-pressed={scopeFilter === "business"}
+                  onClick={() => setScopeFilter("business")}
+                  className={`inline-flex h-7 items-center justify-center gap-1 rounded-lg px-2 transition ${
+                    scopeFilter === "business"
+                      ? "bg-amber-600 font-semibold text-white shadow-2xs"
+                      : "text-slate-500 hover:text-amber-700"
+                  }`}
+                >
+                  <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <rect x="2.5" y="6.5" width="15" height="10" rx="2" />
+                    <path d="M7 6.5V5a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 13 5v1.5" />
+                    <path d="M2.5 10.5h15" />
+                  </svg>
+                  <span className="hidden md:inline">Bisnes</span>
+                </button>
+              </div>
             </div>
-            {scopeFilter !== "all" && (
-              <span className="zaimu-money text-[11px] font-bold text-slate-700">
-                Jumlah ({scopeFilter === "business" ? "Bisnes" : "Rumah"}):{" "}
+          </div>
+
+          {scopeFilter !== "all" && (
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50/80 px-3 py-1.5 text-[11px]">
+              <span className="font-medium text-slate-600">
+                Paparan ditapis:{" "}
+                <strong className={scopeFilter === "business" ? "text-amber-700" : "text-[#1e3a5f]"}>
+                  {scopeFilter === "business" ? "Bisnes Kakmin" : "Rumah Tangga"}
+                </strong>
+              </span>
+              <span className="zaimu-money font-bold text-slate-900">
                 {money(
                   scopedActiveRows
                     .filter((r) => OUTFLOW_KINDS.has(r.kind))
                     .reduce((sum, r) => sum + r.amount, 0),
                 )}
               </span>
-            )}
-          </div>
+            </div>
+          )}
         </div>
       </section>
 
@@ -1220,9 +1263,9 @@ export function TxWorkspace({
                         </button>
 
                         {open && (
-                          <div className="mt-3 space-y-3 rounded-xl border border-slate-200/80 bg-slate-50/80 px-3.5 py-2.5 text-xs">
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <div className="space-y-0.5 text-slate-500">
+                          <div className="mt-2.5 space-y-2.5 rounded-xl border border-slate-200/80 bg-slate-50/80 p-2.5 text-xs sm:px-3.5 sm:py-3">
+                            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                              <div className="space-y-0.5 text-[11px] text-slate-500">
                                 <p>
                                   Direkodkan oleh{" "}
                                   <strong className="text-slate-800">
@@ -1242,7 +1285,7 @@ export function TxWorkspace({
                                 )}
                               </div>
 
-                              <div className="flex flex-wrap items-center gap-2">
+                              <div className="flex items-center gap-1.5">
                                 {!r.deleted_at ? (
                                   <>
                                     {editable && (
@@ -1250,32 +1293,35 @@ export function TxWorkspace({
                                         <button
                                           type="button"
                                           onClick={() => triggerRepeat(r)}
-                                          className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 font-semibold text-blue-700 transition hover:bg-blue-100"
+                                          className="inline-flex flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-[11px] font-semibold text-blue-700 transition hover:bg-blue-100 sm:flex-none"
                                         >
                                           <svg viewBox="0 0 20 20" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                                             <path d="M16 10a6 6 0 1 1-1.76-4.24M16 4v3.5h-3.5" />
                                           </svg>
-                                          Ulang rekod
+                                          Ulang
                                         </button>
                                         <button
                                           type="button"
                                           onClick={() =>
                                             setEditingId((prev) => (prev === r.id ? null : r.id))
                                           }
-                                          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-semibold text-slate-700 transition hover:border-blue-300 hover:bg-blue-50/60"
+                                          className="flex-1 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-center text-[11px] font-semibold text-slate-700 transition hover:border-blue-300 hover:bg-blue-50/60 sm:flex-none"
                                         >
-                                          {editingId === r.id ? "Tutup Sunting" : "Sunting"}
+                                          {editingId === r.id ? "Tutup" : "Sunting"}
                                         </button>
                                       </>
                                     )}
-                                    <form action={r.protected_link ? manageLinkedAction : manageTransactionAction}>
+                                    <form
+                                      action={r.protected_link ? manageLinkedAction : manageTransactionAction}
+                                      className={editable ? "flex-1 sm:flex-none" : ""}
+                                    >
                                       <input type="hidden" name="id" value={r.id} />
                                       <input type="hidden" name="operation" value="soft_delete" />
                                       <button
                                         type="submit"
-                                        className="rounded-lg border border-rose-200 bg-white px-2.5 py-1.5 font-semibold text-rose-700 transition hover:bg-rose-50"
+                                        className="w-full whitespace-nowrap rounded-lg border border-rose-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-rose-700 transition hover:bg-rose-50"
                                       >
-                                        {r.protected_link ? "Padam invois berpaut" : "Padam"}
+                                        {r.protected_link ? "Padam invois" : "Padam"}
                                       </button>
                                     </form>
                                   </>
@@ -1301,7 +1347,7 @@ export function TxWorkspace({
                             </div>
 
                             {editingId === r.id && editable && (
-                              <div className="rounded-xl border border-slate-200 bg-white p-3.5">
+                              <div className="rounded-xl border border-slate-200/90 bg-white p-3 sm:p-4">
                                 <TransactionInlineForm
                                   key={`${r.id}:${r.revision}:${extSen}:${meta.expenseScope ?? "household"}`}
                                   row={r}
